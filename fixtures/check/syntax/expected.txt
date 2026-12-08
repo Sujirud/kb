@@ -1,0 +1,13 @@
+notes/s/bad-attribute/index.md:6:1 error syntax/parse-error
+  Invalid tag: Expected "[", "{", boolean, identifier, null, number, string, or variable but end of input found.
+
+notes/s/bad-attribute/index.md:8:1 error syntax/missing-opening
+  {% /callout %} has no matching opening tag.
+
+notes/s/stray-close/index.md:8:1 error syntax/missing-opening
+  {% /quiz %} has no matching opening tag.
+
+notes/s/unclosed/index.md:6:1 error syntax/missing-closing
+  {% callout %} has no closing {% /callout %}.
+
+4 errors, 3 notes checked.

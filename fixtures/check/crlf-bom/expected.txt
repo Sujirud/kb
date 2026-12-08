@@ -1,0 +1,4 @@
+notes/net/crlf-broken/index.md:7:1 error syntax/missing-closing
+  {% callout %} has no closing {% /callout %}.
+
+1 error, 2 notes checked.

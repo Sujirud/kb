@@ -1,0 +1,97 @@
+import Markdoc from '@markdoc/markdoc';
+import type { Node, ValidationError } from '@markdoc/markdoc';
+import { error, type Issue } from './issue.ts';
+
+/** 1-based line numbers, both ends included. */
+export interface Range {
+  start: number;
+  end: number;
+}
+
+/** A node of a note body; the rest of the system never sees Markdoc's own AST. */
+export interface KbNode {
+  type: string;
+  name?: string;
+  attributes: Record<string, unknown>;
+  children: KbNode[];
+  loc: Range;
+}
+
+/** Parses the whole note text, frontmatter included, so line numbers match the file. */
+export function parseBody(path: string, text: string): { body: KbNode; issues: Issue[] } {
+  const tokens = new Markdoc.Tokenizer().tokenize(text);
+  // Markdoc reads {% %} inside code fences as tags by default, which would break code samples
+  // such as Liquid or Jinja templates; without children a fence keeps only its raw content.
+  for (const token of tokens) if (token.type === 'fence') delete token.children;
+  const ast = Markdoc.parse(tokens);
+  const lines = text.split('\n');
+
+  const issues: Issue[] = [];
+  for (const node of [ast, ...ast.walk()]) {
+    for (const e of node.errors) issues.push(syntaxIssue(path, lines, node, e));
+  }
+  const [body] = convert(ast, { start: 1, end: lines.length });
+  return { body, issues };
+}
+
+function convert(node: Node, parent: Range): KbNode[] {
+  // "inline" only groups the inline children of a block; "error" nodes are reported as issues.
+  if (node.type === 'inline') return node.children.flatMap((child) => convert(child, parent));
+  if (node.type === 'error') return [];
+  const loc = range(node, parent);
+  const content = node.attributes.content;
+  if (node.type === 'text' && isMarkdocValue(content)) {
+    return [{ type: 'variable', attributes: { value: plain(content) }, children: [], loc }];
+  }
+  const kb: KbNode = {
+    type: node.type,
+    attributes: plain(node.attributes) as Record<string, unknown>,
+    children: node.children.flatMap((child) => convert(child, loc)),
+    loc,
+  };
+  if (node.tag !== undefined) kb.name = node.tag;
+  return [kb];
+}
+
+// Markdoc lines are 0-based with an exclusive end; a tag has [openStart, openEnd, closeStart, closeEnd].
+function range(node: Node, parent: Range): Range {
+  if (node.lines.length === 0) return parent;
+  const start = node.lines[0] + 1;
+  return { start, end: Math.max(start, node.lines[node.lines.length - 1]) };
+}
+
+interface MarkdocValue {
+  $$mdtype: string;
+  path?: (string | number)[];
+  name?: string;
+}
+
+function isMarkdocValue(value: unknown): value is MarkdocValue {
+  return typeof value === 'object' && value !== null && '$$mdtype' in value;
+}
+
+// Variables and functions become plain data, so components never handle Markdoc classes.
+function plain(value: unknown): unknown {
+  if (isMarkdocValue(value)) {
+    return value.$$mdtype === 'Variable' ? { variable: (value.path ?? []).join('.') } : { function: value.name };
+  }
+  if (Array.isArray(value)) return value.map(plain);
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, plain(v)]));
+  }
+  return value;
+}
+
+function syntaxIssue(path: string, lines: string[], node: Node, e: ValidationError): Issue {
+  const line = (node.lines[0] ?? 0) + 1;
+  const col = Math.max(0, lines[line - 1]?.indexOf('{%') ?? 0) + 1;
+  const rule = `syntax/${e.id}`;
+  if (node.type === 'tag' && e.id === 'missing-closing') {
+    return error(path, line, col, rule, `{% ${node.tag} %} has no closing {% /${node.tag} %}.`);
+  }
+  if (node.type === 'tag' && e.id === 'missing-opening') {
+    return error(path, line, col, rule, `{% /${node.tag} %} has no matching opening tag.`);
+  }
+  if (e.id === 'parse-error') return error(path, line, col, rule, `Invalid tag: ${e.message}`);
+  return error(path, line, col, rule, `Markdoc could not parse the tags on this line: ${e.message}.`);
+}

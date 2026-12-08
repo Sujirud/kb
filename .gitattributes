@@ -1,1 +1,4 @@
 * text=auto eol=lf
+
+# Fixtures that must keep CRLF line endings and byte order marks.
+fixtures/check/crlf-bom/** -text

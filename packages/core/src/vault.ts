@@ -1,0 +1,114 @@
+import { error, type Issue } from './issue.ts';
+import { parse, type Note } from './note.ts';
+
+/** Reads files by vault-relative path with "/"; text comes back as LF without a byte order mark. */
+export interface Vault {
+  /** Every file under the prefix, recursively, as vault-relative paths. */
+  list(prefix: string): Promise<string[]>;
+  read(path: string): Promise<string>;
+}
+
+export interface VaultModel {
+  /** Every file under notes/ except hidden ones. */
+  files: string[];
+  notes: Note[];
+}
+
+/** Slugs that would collide with paths of the website. */
+export const RESERVED_SLUGS = ['404', 'assets', 'search', 'vendor', 'widgets'];
+
+const NOTE = /^notes\/(?:.+\/)?[^/]+\/index\.md$/;
+const FOLDER_NAME = /^[a-z0-9-]+$/;
+const FILE_NAME = /^[a-z0-9-]+(\.[a-z0-9]+)*$/;
+
+export async function loadVault(vault: Vault): Promise<VaultModel> {
+  // Names starting with a dot belong to tools such as Finder (.DS_Store), not to the knowledge base.
+  const files = (await vault.list('notes')).filter((path) => !path.split('/').some((s) => s.startsWith('.'))).sort();
+  const notes = await Promise.all(files.filter((path) => NOTE.test(path)).map(async (path) => parse(path, await vault.read(path))));
+  return { files, notes };
+}
+
+/** All issues in the vault, or only those inside the given vault-relative files and folders. */
+export function validate(model: VaultModel, paths?: string[]): Issue[] {
+  const issues = [...model.notes.flatMap((note) => note.issues), ...nameIssues(model.files), ...structureIssues(model)];
+  return issues
+    .filter((issue) => inScope(issue.path, paths))
+    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.line - b.line || a.col - b.col));
+}
+
+export function inScope(path: string, scopes?: string[]): boolean {
+  if (scopes === undefined) return true;
+  return scopes.some((s) => s === '' || path === s || path.startsWith(s.endsWith('/') ? s : `${s}/`));
+}
+
+function nameIssues(files: string[]): Issue[] {
+  const issues: Issue[] = [];
+  const seen = new Set<string>();
+  for (const file of files) {
+    const segments = file.split('/');
+    for (let i = 1; i < segments.length; i++) {
+      const name = segments[i];
+      const isFile = i === segments.length - 1;
+      const path = isFile ? file : `${segments.slice(0, i + 1).join('/')}/`;
+      if (seen.has(path) || (isFile ? FILE_NAME : FOLDER_NAME).test(name)) continue;
+      seen.add(path);
+      const suggestion = suggestName(name, isFile);
+      const message = isFile
+        ? `File name "${name}" may only use a-z, 0-9 and "-" before the extension.`
+        : `Folder name "${name}" may only use a-z, 0-9 and "-".`;
+      const hint = suggestion
+        ? `Rename it to "${suggestion}".`
+        : isFile
+          ? 'Use an English name; Thai text belongs in the note itself.'
+          : "Use an English name; the Thai name belongs in the note's title.";
+      issues.push(error(path, 1, 1, 'path/invalid-name', message, hint));
+    }
+  }
+  return issues;
+}
+
+function suggestName(name: string, isFile: boolean): string | undefined {
+  const dot = isFile ? name.lastIndexOf('.') : -1;
+  const base = (dot > 0 ? name.slice(0, dot) : name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const extension = dot > 0 ? name.slice(dot).toLowerCase().replace(/[^.a-z0-9]/g, '') : '';
+  return base === '' ? undefined : base + extension;
+}
+
+function structureIssues(model: VaultModel): Issue[] {
+  const issues: Issue[] = [];
+  const folderOf = (path: string) => path.slice(0, path.lastIndexOf('/'));
+  const noteFolders = model.notes.map((note) => folderOf(note.path));
+
+  for (const file of model.files) {
+    if (!file.endsWith('.md') || NOTE.test(file)) continue;
+    const folder = folderOf(file);
+    const owner = noteFolders.find((f) => folder === f || folder.startsWith(`${f}/`));
+    const hint = owner
+      ? `Merge it into ${owner}/index.md, or move it to a note folder of its own.`
+      : `Move it to ${folder}/${file.slice(folder.length + 1, -'.md'.length)}/index.md.`;
+    issues.push(error(file, 1, 1, 'note/stray-markdown', 'Only index.md files are read as notes, so this file is ignored.', hint));
+  }
+
+  const bySlug = new Map<string, Note[]>();
+  for (const note of model.notes) {
+    const folder = folderOf(note.path);
+    const outer = noteFolders.find((f) => folder.startsWith(`${f}/`));
+    if (outer) {
+      issues.push(error(note.path, 1, 1, 'note/nested-note', `This note is inside the note ${outer}; a note cannot contain another note.`,
+        `Move the folder out, for example to ${folderOf(outer)}/${note.slug}.`));
+    }
+    if (RESERVED_SLUGS.includes(note.slug)) {
+      issues.push(error(note.path, 1, 1, 'note/reserved-slug', `Slug "${note.slug}" is reserved for a page of the website.`,
+        `Rename the folder; reserved slugs are ${RESERVED_SLUGS.slice(0, -1).join(', ')} and ${RESERVED_SLUGS[RESERVED_SLUGS.length - 1]}.`));
+    }
+    bySlug.set(note.slug, [...(bySlug.get(note.slug) ?? []), note]);
+  }
+  for (const [slug, notes] of bySlug) {
+    if (notes.length < 2) continue;
+    for (const note of notes) {
+      const others = notes.filter((n) => n !== note).map((n) => n.path).join(', ');
+      issues.push(error(note.path, 1, 1, 'note/duplicate-slug', `Slug "${slug}" is also used by ${others}; note folder names must be unique.`, 'Rename one of the folders.'));
+    }
+  }
+  return issues;
+}

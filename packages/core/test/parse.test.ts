@@ -1,0 +1,34 @@
+import { describe, expect, test } from 'vitest';
+import { parse, type KbNode } from '../src/index.ts';
+
+const note = (body: string) => parse('notes/net/tcp/index.md', `---\ntitle: T\nsummary: S\n---\n${body}`);
+const find = (node: KbNode, type: string): KbNode | undefined =>
+  node.type === type ? node : node.children.map((c) => find(c, type)).find(Boolean);
+
+describe('parse', () => {
+  test('takes the slug from the folder name', () => {
+    expect(note('').slug).toBe('tcp');
+  });
+
+  test('keeps code fences as raw text, even when they contain tags', () => {
+    const fence = find(note('```jinja\n{% for x in xs %}[[x]]{% endfor %}\n```\n').body, 'fence');
+    expect(fence?.attributes).toEqual({ content: '{% for x in xs %}[[x]]{% endfor %}\n', language: 'jinja' });
+    expect(fence?.children).toEqual([]);
+  });
+
+  test('gives tags their name, attributes and the file lines from opening to closing tag', () => {
+    const tag = find(note('\n{% callout\n  type="note" %}\nข้อความ\n{% /callout %}\n').body, 'tag');
+    expect(tag).toMatchObject({ name: 'callout', attributes: { type: 'note' }, loc: { start: 6, end: 9 } });
+  });
+
+  test('puts inline content directly under its block', () => {
+    const paragraph = find(note('ข้อความ **หนา**\n').body, 'paragraph');
+    expect(paragraph?.children.map((c) => c.type)).toEqual(['text', 'strong']);
+  });
+
+  test('turns Markdoc variables into plain data', () => {
+    const body = note('ค่า {% $user.name %}\n\n{% callout title=$t %}\nx\n{% /callout %}\n').body;
+    expect(find(body, 'variable')?.attributes).toEqual({ value: { variable: 'user.name' } });
+    expect(find(body, 'tag')?.attributes).toEqual({ title: { variable: 't' } });
+  });
+});

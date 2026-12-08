@@ -1,0 +1,25 @@
+notes/Networking/:1:1 error path/invalid-name
+  Folder name "Networking" may only use a-z, 0-9 and "-".
+  Rename it to "networking".
+
+notes/net/stray.md:1:1 error note/stray-markdown
+  Only index.md files are read as notes, so this file is ignored.
+  Move it to notes/net/stray/index.md.
+
+notes/net/udp/assets/My Diagram.svg:1:1 error path/invalid-name
+  File name "My Diagram.svg" may only use a-z, 0-9 and "-" before the extension.
+  Rename it to "my-diagram.svg".
+
+notes/net/udp/extra.md:1:1 error note/stray-markdown
+  Only index.md files are read as notes, so this file is ignored.
+  Merge it into notes/net/udp/index.md, or move it to a note folder of its own.
+
+notes/net/udp/sub/index.md:1:1 error note/nested-note
+  This note is inside the note notes/net/udp; a note cannot contain another note.
+  Move the folder out, for example to notes/net/sub.
+
+notes/net/ทีซีพี/:1:1 error path/invalid-name
+  Folder name "ทีซีพี" may only use a-z, 0-9 and "-".
+  Use an English name; the Thai name belongs in the note's title.
+
+6 errors, 4 notes checked.

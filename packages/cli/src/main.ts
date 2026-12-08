@@ -1,14 +1,20 @@
-interface Output {
-  write(text: string): unknown;
-}
+import { check } from './check.ts';
+import type { Output } from './output.ts';
 
 interface Command {
+  usage: string;
   summary: string;
   run(args: string[], out: Output, err: Output): Promise<number>;
 }
 
 const commands: Record<string, Command> = {
+  check: {
+    usage: 'check [paths]',
+    summary: 'Check every note, or report only on the given files and folders',
+    run: check,
+  },
   help: {
+    usage: 'help',
     summary: 'List the commands',
     async run(_args, out) {
       out.write(usage());
@@ -18,8 +24,8 @@ const commands: Record<string, Command> = {
 };
 
 function usage(): string {
-  const width = Math.max(...Object.keys(commands).map((name) => name.length));
-  const lines = Object.entries(commands).map(([name, c]) => `  ${name.padEnd(width)}  ${c.summary}`);
+  const width = Math.max(...Object.values(commands).map((c) => c.usage.length));
+  const lines = Object.values(commands).map((c) => `  ${c.usage.padEnd(width)}  ${c.summary}`);
   return `Usage: npx --no kb <command>\n\nCommands:\n${lines.join('\n')}\n`;
 }
 

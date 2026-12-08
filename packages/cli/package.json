@@ -4,5 +4,8 @@
   "type": "module",
   "bin": {
     "kb": "./bin/kb.ts"
+  },
+  "dependencies": {
+    "@kb/core": "*"
   }
 }

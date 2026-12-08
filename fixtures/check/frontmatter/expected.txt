@@ -1,0 +1,38 @@
+notes/fm/bad-yaml/index.md:3:17 error frontmatter/invalid-yaml
+  Frontmatter is not valid YAML: Flow sequence in block collection must be sufficiently indented and end with a ].
+
+notes/fm/list/index.md:2:1 error frontmatter/not-a-map
+  Frontmatter must be "key: value" lines.
+
+notes/fm/missing-fields/index.md:1:1 error frontmatter/missing-field
+  Frontmatter needs "title", the note's name as readers see it.
+
+notes/fm/missing-fields/index.md:1:1 error frontmatter/missing-field
+  Frontmatter needs "summary", one sentence on what the note explains.
+
+notes/fm/no-frontmatter/index.md:1:1 error frontmatter/missing
+  The file must start with frontmatter: a "---" line, then title and summary, then "---".
+
+notes/fm/typo/index.md:3:1 error frontmatter/missing-field
+  Frontmatter needs "summary", one sentence on what the note explains.
+  Did you mean "summary" instead of "sumary"?
+
+notes/fm/unclosed/index.md:1:1 error frontmatter/unclosed
+  Frontmatter has no closing "---" line.
+
+notes/fm/wrong-types/index.md:2:1 error frontmatter/invalid-field
+  "title" must be non-empty text.
+
+notes/fm/wrong-types/index.md:3:1 error frontmatter/invalid-field
+  "summary" must be non-empty text.
+
+notes/fm/wrong-types/index.md:4:1 error frontmatter/invalid-field
+  "tags" must be a list of text, like [first, second].
+
+notes/fm/wrong-types/index.md:5:1 error frontmatter/invalid-field
+  "aliases" must be a list of text, like [first, second].
+
+notes/fm/wrong-types/index.md:6:1 error frontmatter/invalid-field
+  "draft" must be true or false.
+
+12 errors, 7 notes checked.
