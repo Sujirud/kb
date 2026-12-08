@@ -10,7 +10,7 @@
   },
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p packages/core && tsc -p packages/cli"
+    "typecheck": "tsc -p packages/core && tsc -p packages/app && tsc -p packages/cli"
   },
   "devDependencies": {
     "@types/node": "24.19.4",

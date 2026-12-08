@@ -1,23 +1,19 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { inScope, loadVault, validate, type Issue } from '@kb/core';
-import { NodeVault } from './node-vault.ts';
 import type { Output } from './output.ts';
+import { openVault } from './vault.ts';
 
 export async function check(args: string[], out: Output, err: Output): Promise<number> {
   const cwd = process.cwd();
-  const root = findRoot(cwd);
-  if (root === undefined) {
-    err.write(`No notes/ folder in ${cwd} or its parents. Run kb inside the knowledge base.\n`);
-    return 2;
-  }
-  const vault = new NodeVault(root);
+  const vault = openVault(cwd, err);
+  if (vault === undefined) return 2;
   const scopes: string[] = [];
   for (const arg of args) {
     const full = path.resolve(cwd, arg);
     const vaultPath = vault.toVaultPath(full);
     if (vaultPath === undefined) {
-      err.write(`${arg} is outside the knowledge base at ${root}.\n`);
+      err.write(`${arg} is outside the knowledge base at ${vault.root}.\n`);
       return 2;
     }
     if (!existsSync(full)) {
@@ -44,13 +40,4 @@ function format(issue: Issue): string {
   const lines = [`${issue.path}:${issue.line}:${issue.col} ${issue.severity} ${issue.rule}`, `  ${issue.message}`];
   if (issue.hint) lines.push(`  ${issue.hint}`);
   return lines.join('\n');
-}
-
-/** The nearest folder, from start upwards, that holds notes/. */
-function findRoot(start: string): string | undefined {
-  for (let dir = start; ; dir = path.dirname(dir)) {
-    const notes = path.join(dir, 'notes');
-    if (existsSync(notes) && statSync(notes).isDirectory()) return dir;
-    if (path.dirname(dir) === dir) return undefined;
-  }
 }

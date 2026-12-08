@@ -6,6 +6,7 @@
     "kb": "./bin/kb.ts"
   },
   "dependencies": {
+    "@kb/app": "*",
     "@kb/core": "*"
   }
 }

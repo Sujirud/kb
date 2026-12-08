@@ -14,16 +14,20 @@ export interface VaultModel {
   notes: Note[];
 }
 
-/** Slugs that would collide with paths of the website. */
-export const RESERVED_SLUGS = ['404', 'assets', 'search', 'vendor', 'widgets'];
+/** Slugs that would collide with other paths of the app, on the website or on the local server. */
+export const RESERVED_SLUGS = ['404', 'api', 'assets', 'search', 'vendor', 'widgets'];
 
 const NOTE = /^notes\/(?:.+\/)?[^/]+\/index\.md$/;
 const FOLDER_NAME = /^[a-z0-9-]+$/;
 const FILE_NAME = /^[a-z0-9-]+(\.[a-z0-9]+)*$/;
 
+/** Names starting with a dot belong to tools such as Finder (.DS_Store) and editors, not to the knowledge base. */
+export function isHidden(path: string): boolean {
+  return path.split('/').some((s) => s.startsWith('.'));
+}
+
 export async function loadVault(vault: Vault): Promise<VaultModel> {
-  // Names starting with a dot belong to tools such as Finder (.DS_Store), not to the knowledge base.
-  const files = (await vault.list('notes')).filter((path) => !path.split('/').some((s) => s.startsWith('.'))).sort();
+  const files = (await vault.list('notes')).filter((path) => !isHidden(path)).sort();
   const notes = await Promise.all(files.filter((path) => NOTE.test(path)).map(async (path) => parse(path, await vault.read(path))));
   return { files, notes };
 }
@@ -98,7 +102,7 @@ function structureIssues(model: VaultModel): Issue[] {
         `Move the folder out, for example to ${folderOf(outer)}/${note.slug}.`));
     }
     if (RESERVED_SLUGS.includes(note.slug)) {
-      issues.push(error(note.path, 1, 1, 'note/reserved-slug', `Slug "${note.slug}" is reserved for a page of the website.`,
+      issues.push(error(note.path, 1, 1, 'note/reserved-slug', `Slug "${note.slug}" is reserved for a path of the app.`,
         `Rename the folder; reserved slugs are ${RESERVED_SLUGS.slice(0, -1).join(', ')} and ${RESERVED_SLUGS[RESERVED_SLUGS.length - 1]}.`));
     }
     bySlug.set(note.slug, [...(bySlug.get(note.slug) ?? []), note]);

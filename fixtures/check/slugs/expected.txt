@@ -1,6 +1,6 @@
 notes/a/search/index.md:1:1 error note/reserved-slug
-  Slug "search" is reserved for a page of the website.
-  Rename the folder; reserved slugs are 404, assets, search, vendor and widgets.
+  Slug "search" is reserved for a path of the app.
+  Rename the folder; reserved slugs are 404, api, assets, search, vendor and widgets.
 
 notes/a/tcp/index.md:1:1 error note/duplicate-slug
   Slug "tcp" is also used by notes/b/tcp/index.md; note folder names must be unique.

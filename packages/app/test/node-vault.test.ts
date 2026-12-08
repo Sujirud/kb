@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { NodeVault } from '../src/node-vault.ts';
+import { NodeVault } from '../node/node-vault.ts';
 
 describe('NodeVault on Windows paths', () => {
   const vault = new NodeVault('C:\\Users\\owner\\kb', path.win32);

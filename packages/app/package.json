@@ -1,0 +1,11 @@
+{
+  "name": "@kb/app",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./node": "./node/index.ts"
+  },
+  "dependencies": {
+    "@kb/core": "*"
+  }
+}
