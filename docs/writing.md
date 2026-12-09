@@ -1,0 +1,75 @@
+# Writing notes
+
+How to write and edit notes in `notes/`. Edit nothing outside `notes/` unless the owner approves it first; `docs/system.md` covers that work.
+
+## Before you write
+
+Look for a note on the same topic first, and extend it rather than start a second one. Every note's frontmatter has a `title` and a one-sentence `summary`, so listing them is a quick overview of the knowledge base. On macOS or Linux:
+
+```bash
+grep -r -m 2 -E "^(title|summary):" notes
+```
+
+In PowerShell:
+
+```powershell
+Get-ChildItem notes -Recurse -Filter index.md | Select-String '^(title|summary):'
+```
+
+## Where a note lives
+
+- A note is a folder holding one `index.md`: `notes/<topic>/<slug>/index.md`. Topic folders only group notes and can nest; a note directly under `notes/` is allowed and is listed as unsorted.
+- The note's folder name is its slug, and its URL on the public website is `/<slug>/`, without the topic folders. A slug is unique across the whole knowledge base, and these are reserved for the app: `404`, `api`, `assets`, `search`, `vendor`, `widgets`.
+- Names of every file and folder under `notes/` use only lowercase `a-z`, digits and `-`, plus the file extension. Thai belongs in `title`, never in a name.
+- A note never sits inside another note, and the only Markdown file in a note's folder is `index.md`; any other `.md` file is an error.
+- Files the note uses, such as images, go in its own folder (for example `assets/diagram.svg`). Every file in the folder is published with the note. Large data files and images stay out of the repository.
+
+## Frontmatter
+
+```yaml
+---
+title: TCP handshake
+summary: ทำไม TCP ต้องยืนยันการเชื่อมต่อ 3 ขั้นก่อนส่งข้อมูล
+tags: [networking, tcp]
+aliases: [three-way handshake]
+draft: true
+---
+```
+
+- `title` (required): the note's name as readers see it.
+- `summary` (required): one sentence on what the note explains. It is the page description on the public website and the line under the title in note lists.
+- `tags`, `aliases` (optional): lists of strings.
+- `draft` (optional): `true` keeps the note off the public website. The file itself is still in the public repository.
+
+## The body
+
+- Write one paragraph per line.
+- The title is the page's only first-level heading, so sections start at `##`. A `#` in the body is shown as a second-level heading anyway.
+- Every image has alt text, and the sentence before it says what to notice in it. Images use a path relative to the note's folder; images from other websites are blocked.
+- Code blocks are fenced and name their language, such as ` ```bash `.
+- Write no personal information: the repository and its history are public.
+
+Supported Markdown: headings, paragraphs, bold, italic, strikethrough (`~~text~~`), inline code, fenced code, links, images, nested ordered and unordered lists, tables, blockquotes and horizontal rules.
+
+A heading's anchor is its text in lowercase, with spaces turned into `-` and punctuation dropped; Thai text stays as it is. To fix an anchor, end the heading with `{% #my-id %}`.
+
+## After you write
+
+Run the check over the whole knowledge base, or only the notes you touched, and fix every error until it passes:
+
+```bash
+npx --no kb check
+```
+
+```bash
+npx --no kb check notes/programming/git-merge-conflict
+```
+
+Each error names the place, the rule and how to fix it:
+
+```text
+notes/programming/git-merge-conflict/index.md:1:1 error frontmatter/missing-field
+  Frontmatter needs "summary", one sentence on what the note explains.
+```
+
+The command exits with 0 when there are no errors, 1 when there are, and 2 when it was used wrongly (for example, run outside the knowledge base). Then tell the owner which files you changed. Do not commit.

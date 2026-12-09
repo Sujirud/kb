@@ -1,0 +1,87 @@
+# The system
+
+How kb is built, and the rules for changing anything outside `notes/`. Get the owner's approval before you edit code, docs or configuration; notes follow `docs/writing.md` instead.
+
+## Map
+
+```
+notes/                  the knowledge base (see docs/writing.md)
+packages/core/          parse and check notes: frontmatter, Markdoc, headings, the vault model
+packages/app/src/       the React app, built by Vite into packages/app/dist/
+packages/app/node/      the app's Node side: NodeVault, the local server, the app build, the public site build
+packages/cli/           the kb command, run from its .ts source
+fixtures/check/<case>/  a small vault and expected.txt, the exact kb check output for it
+.github/workflows/      publishes the public website on every push to main
+```
+
+- **One core for everything.** The app in the browser, the local server, `kb site` and `kb check` all read notes through `@kb/core`, so what the app shows and what the check accepts cannot drift apart. Core has no Node APIs; it reads files through a `Vault` adapter, and `NodeVault` in `packages/app/node/` is the one for the file system.
+- **The CLI depends on the app, never the reverse.** `kb serve` and `kb site` import `@kb/app/node`, so the server and the site build live in the app package; putting them in the CLI would make the two packages import each other.
+- **No build step for tools.** Node runs the CLI and core straight from TypeScript through type stripping. Only the browser app is built, and `kb serve` rebuilds it whenever its sources, core or `package-lock.json` are newer than the build.
+- **The vault root** is the nearest folder, from the current directory upwards, that holds `notes/`. That is why every case in `fixtures/check/` works as a vault of its own.
+
+## How the app reads notes
+
+The app reads the same two paths whether `kb serve` or the public website serves it:
+
+- `api/notes.json`: every note's path, slug and frontmatter, loaded once for the home page, the sidebar and finding a note by slug.
+- `api/files/<vault path>`: a note's file, fetched and parsed only when the note is opened.
+
+`kb serve` answers both from the disk and adds `api/events`, a server-sent event stream that reports changed files (bursts are merged after 200 ms of quiet) so open pages reload. `kb site` writes the same paths as static files; a site build (`import.meta.env.MODE === 'site'`) leaves the event stream out. Loading only frontmatter up front keeps the home page fast on a phone even with thousands of notes.
+
+`kb site` writes into `_site/` by default:
+
+- one `<slug>/index.html` per note: the built `index.html` with the note's title, its summary as the description and the CSP in a meta tag, so a shared link opens on that note;
+- `404.html`, `api/notes.json`, and the files of each note's folder under `api/files/`;
+- no draft: drafts are filtered out once, before pages, the list and files are written.
+
+The base path (`--base`) is set at build time, so moving the site to another address needs no code change. The workflow takes it from `actions/configure-pages`.
+
+## Security
+
+- **Local server**: listens on `127.0.0.1` only and checks `Host` on every request, which stops DNS rebinding. A request whose `Origin` is another site or `null` gets 403, and no response carries CORS headers, except files under `assets/fonts/`: those answer any origin with `Access-Control-Allow-Origin: *`, because documents with an opaque origin request fonts with `Origin: null`, and the same files are public on the website anyway. Only `GET` is served.
+- **Paths**: the server reads only under `notes/`, and rejects a path with an empty segment, a segment starting with `.`, or `/`, `\`, `:` or NUL inside a segment. Note files are sent with `Content-Security-Policy: sandbox`, so an HTML or SVG file opened directly cannot run script as the app.
+- **App pages** have the CSP `default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'` (`APP_CSP` in `packages/app/node/server.ts`): a header from the local server, a meta tag on the website because GitHub Pages cannot set headers. No inline script; `public/theme.js` sets the theme before the first paint.
+- **The website** cannot sandbox note files the same way. That is acceptable because every file comes from this repository, and the site has no cookies or secrets.
+
+## Code rules
+
+- Imports inside packages name the `.ts` extension, or Node cannot resolve them.
+- TypeScript stays erasable-only (no `enum`, `namespace` or parameter properties), because Node runs it through type stripping.
+- `packages/core` has no Node types and never imports `node:*` or `fs`. Paths inside core are vault-relative with `/`, and text is LF without a BOM; `NodeVault` is the only place that converts.
+- Nothing outside core imports Markdoc; other code receives `KbNode`, never the Markdoc AST.
+- Import Markdoc as a default import (`Markdoc.parse`): it is CommonJS, so named imports fail in Node.
+- Markdoc gives 0-based lines and no columns; core takes columns from the source line.
+- The CLI never imports a `.tsx` file: Node cannot run JSX.
+- Fonts live in `packages/app/public/assets/fonts/` with unhashed names, because the server's font exemption matches that path.
+- Dependencies are pinned exactly (`.npmrc` has `save-exact`), and Node is pinned by `.node-version`, so every machine and the workflow run the same Node and ICU.
+- npm scripts are plain Node, never shell-specific commands.
+- Error messages and AI-facing docs are English; UI text, `README.md` and `docs/manual.md` are Thai.
+- Comments explain why the code is the way it is, never its history. Code holds no to-do markers; unfinished work is tracked outside the repository. Docs describe current behavior in the present tense.
+- The repository is public: no secrets and no personal information anywhere.
+
+## Across operating systems
+
+- Names under `notes/` are lowercase, because macOS and Windows ignore case and git does not.
+- No symlinks.
+- `.gitattributes` sets `* text=auto eol=lf` and `.editorconfig` sets UTF-8 and LF. Core strips a BOM and turns CRLF into LF when it reads, and the tools write UTF-8 with LF.
+- On Windows, use the native shell (PowerShell 7 or Windows Terminal). With WSL, keep the repository and run everything on the same side.
+- The `NodeVault` tests convert paths with `path.win32`, since the system has not been run on Windows.
+
+## Tests
+
+```bash
+npm run typecheck
+npm test
+npm run test:e2e
+```
+
+- `npm run typecheck` runs `tsc` once per TypeScript project (core, app's Node side, app's browser side, e2e, cli), each extending `tsconfig.base.json`.
+- `npm test` runs Vitest over `packages/*/test/`. Core and CLI are tested against `fixtures/`, each case with its exact expected output, because error text is the interface AI agents read. To add a case, add a folder with `notes/` and `expected.txt` under `fixtures/check/`; the test runs every folder there.
+- Integration tests cover the server's Host and Origin checks (with the font exemption), its path checks, `NodeVault` with `path.win32`, and `kb site`.
+- `npm run test:e2e` runs Playwright smoke tests on Chromium and WebKit, against the local server and against the built site under a base path (`e2e/pages-server.ts` serves it the way GitHub Pages does). It needs the browsers once: `npx --no playwright install chromium webkit`.
+- Fixtures with CRLF or a BOM go under `fixtures/check/crlf-bom/`, which `.gitattributes` stores byte for byte.
+- No tests for styling, UI copy, library internals or private functions.
+
+## After a change
+
+Run `npm run typecheck`, `npm test` and `npx --no kb check`, and `npm run test:e2e` when the app changed. Tell the owner which files you changed, and keep code changes apart from note changes so they can be committed separately. Do not commit.
