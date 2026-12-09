@@ -128,11 +128,15 @@ test('seven open tabs all load, and all follow changes', async ({ context }) => 
   }
 });
 
-test('a link to a heading lands on it, even when the heading shares a name with part of the page', async ({ page }) => {
+test('a link to a heading lands on it, even when the heading shares a name with part of the page and components sit above it', async ({ page }) => {
   const filler = Array.from({ length: 80 }, (_, i) => `ย่อหน้าที่ ${i + 1}`).join('\n\n');
+  // The note ends soon after the heading, so the boxes are on screen with it: a box that showed after the page had
+  // scrolled would push the heading down, and the browser's scroll anchoring would not keep it in place.
+  const boxes = Array.from({ length: 6 }, (_, i) => `{% callout %}\nกล่องที่ ${i + 1}\n\nบรรทัดที่สอง\n{% /callout %}`).join('\n\n');
   await mkdir(path.join(root, 'notes/misc/long-note'), { recursive: true });
-  await writeFile(path.join(root, 'notes/misc/long-note/index.md'), `---\ntitle: Long\nsummary: s\n---\n\n${filler}\n\n## Root\n\nท้ายโน้ต\n`);
+  await writeFile(path.join(root, 'notes/misc/long-note/index.md'), `---\ntitle: Long\nsummary: s\n---\n\n${filler}\n\n${boxes}\n\n## Root\n\nท้ายโน้ต\n`);
   await page.goto(`${server.url}long-note/#root`);
+  await expect(page.getByRole('note')).toHaveCount(6);
   await expect(page.getByRole('heading', { name: 'Root' })).toBeInViewport();
 });
 
@@ -142,7 +146,8 @@ for (const [width, labels] of [[1280, ['แสดงแถบข้าง', 'ต
     await page.setViewportSize({ width, height: 800 });
     await page.goto(`${server.url}reading/`);
     if (width >= 900) await page.getByRole('button', { name: 'ซ่อนแถบข้าง' }).click();
-    await expect(page.getByRole('button', { name: labels[0] })).toBeVisible();
+    // The contents button comes with the note, after the rest of the bar.
+    for (const label of labels) await expect(page.getByRole('button', { name: label })).toBeVisible();
     // A tip is laid out while hidden, so its box can be measured without waiting for a hover.
     const tips = await page.locator('.bar [data-tip]').evaluateAll((buttons) => buttons.map((button) => {
       const box = button.getBoundingClientRect();
