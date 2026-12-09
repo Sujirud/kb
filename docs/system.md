@@ -82,7 +82,7 @@ npm run test:e2e
 - Integration tests cover the server's Host and Origin checks (with the font exemption), its path checks, `NodeVault` with `path.win32`, and `kb site`.
 - `npm run test:e2e` runs Playwright smoke tests on Chromium and WebKit, against the local server and against the built site under a base path (`e2e/pages-server.ts` serves it the way GitHub Pages does). It needs the browsers once: `npx --no playwright install chromium webkit`.
 - Fixtures with CRLF or a BOM go under `fixtures/check/crlf-bom/`, which `.gitattributes` stores byte for byte.
-- No tests for styling, UI copy, library internals or private functions.
+- No tests for styling, UI copy, library internals or private functions. The one exception is a regression test for a bug that shows only on a device the tests cannot drive, such as Safari on iOS: it checks the property behind the bug, never a value of the design.
 
 ## After a change
 

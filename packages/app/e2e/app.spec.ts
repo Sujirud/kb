@@ -205,13 +205,13 @@ test('the text size still changes when the browser blocks storage', async ({ pag
 });
 
 test('the top bar is fixed to the screen and blurs what passes behind it', async ({ page }) => {
-  // iOS moves a sticky bar along with the page when it bounces past its end, so the bar slid off the screen;
-  // a fixed bar stays put.
+  // iOS moves a sticky bar along with the page when it bounces past its end, which the tests cannot do;
+  // only a fixed bar stays on the screen.
   await page.goto(`${server.url}sequence-number/`);
   const bar = page.locator('.bar');
   await expect(bar).toHaveCSS('position', 'fixed');
-  // The built CSS once kept only the -webkit- form, which Chromium ignores.
-  await expect(bar).toHaveCSS('backdrop-filter', 'blur(4px)');
+  // Chromium reads only the standard property, so the built CSS must keep it beside the -webkit- form.
+  await expect(bar).not.toHaveCSS('backdrop-filter', 'none');
 });
 
 for (const [width, hideSidebar, left] of [[1280, false, 272], [1280, true, 0], [390, false, 0]] as const) {
@@ -232,7 +232,7 @@ for (const [width, hideSidebar, left] of [[1280, false, 272], [1280, true, 0], [
 }
 
 test('the hidden skip link casts no shadow into the page', async ({ page }) => {
-  // Its shadow reached past the top edge, and the top bar's blur smeared it into a dark patch on iOS.
+  // On iOS the top bar's blur smears a shadow above the screen's edge into a dark patch the tests cannot see.
   await page.goto(`${server.url}sequence-number/`);
   const link = page.locator('.skip-link');
   await expect(link).toHaveCSS('box-shadow', 'none');
