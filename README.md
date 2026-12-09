@@ -6,7 +6,7 @@
 
 ## โน้ตหนึ่งเรื่องมีอะไร
 
-โน้ตคือโฟลเดอร์ที่มีไฟล์ `index.md` อยู่ใต้โฟลเดอร์หัวข้อใน `notes/` เช่น `notes/programming/git-merge-conflict/index.md` ชื่อโฟลเดอร์ของโน้ต (slug) เป็น URL ของโน้ตบนเว็บ เช่น `/kb/git-merge-conflict/` ย้ายโน้ตไปหัวข้ออื่นได้โดย URL ไม่เปลี่ยน
+โน้ตคือโฟลเดอร์ที่มีไฟล์ `index.md` อยู่ใต้โฟลเดอร์หัวข้อใน `notes/` เช่น `notes/programming/git-merge-conflict/index.md` (โน้ตที่ยังไม่จัดหัวข้ออยู่ตรง `notes/` ได้) ชื่อโฟลเดอร์ของโน้ต (slug) เป็น URL ของโน้ตบนเว็บ เช่น `/kb/git-merge-conflict/` ย้ายโน้ตไปหัวข้ออื่นได้โดย URL ไม่เปลี่ยน
 
 ```markdown
 ---
