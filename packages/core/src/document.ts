@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { componentData, type DocumentContext, type Registry, type SomeComponent } from './component.ts';
+import { componentData, componentOf, type DocumentContext, type Registry, type SomeComponent } from './component.ts';
 import type { KbNode } from './markdoc.ts';
 
 /** Text with its marks, as a document block holds it. */
@@ -26,6 +26,8 @@ export type DocBlock =
   | { type: 'code'; language?: string; text: string }
   /** A picture from the note's folder, by its vault path. */
   | { type: 'image'; file: string; alt: string }
+  /** A diagram in Mermaid syntax, which the app draws in the browser as a light-theme SVG before an exporter reads the document. */
+  | { type: 'mermaid'; source: string }
   | { type: 'quote'; blocks: DocBlock[] }
   /** Content set apart from the text around it, such as a callout, in one of the tones a callout has. */
   | { type: 'box'; tone: 'note' | 'tip' | 'warning'; title?: Inline[]; blocks: DocBlock[] }
@@ -54,6 +56,7 @@ const docBlock: z.ZodType<DocBlock> = z.lazy(() =>
     }),
     z.strictObject({ type: z.literal('code'), language: z.string().optional(), text: z.string() }),
     z.strictObject({ type: z.literal('image'), file: z.string(), alt: z.string() }),
+    z.strictObject({ type: z.literal('mermaid'), source: z.string() }),
     z.strictObject({ type: z.literal('quote'), blocks: z.array(docBlock) }),
     z.strictObject({ type: z.literal('box'), tone: z.enum(['note', 'tip', 'warning']), title: z.array(inline).optional(), blocks: z.array(docBlock) }),
     z.strictObject({ type: z.literal('rule') }),
@@ -63,8 +66,8 @@ const docBlock: z.ZodType<DocBlock> = z.lazy(() =>
 const INLINE = new Set(['text', 'softbreak', 'hardbreak', 'strong', 'em', 's', 'code', 'link', 'image', 'variable']);
 
 /**
- * Turns nodes of a note body into document blocks. A component's tag becomes what its toDocument returns, checked
- * against DocBlock so a mistake shows up at its component; any other tag becomes its content.
+ * Turns nodes of a note body into document blocks. A component's tag or fence becomes what its toDocument returns,
+ * checked against DocBlock so a mistake shows up at its component; any other tag becomes its content.
  */
 export function toDocBlocks(nodes: KbNode[], registry: Registry): DocBlock[] {
   const context: DocumentContext = { blocks, inline: inlines };
@@ -86,6 +89,8 @@ export function toDocBlocks(nodes: KbNode[], registry: Registry): DocBlock[] {
 
   function block(node: KbNode): DocBlock[] {
     const a = node.attributes;
+    const definition = componentOf(registry, node);
+    if (definition) return component(definition, node);
     switch (node.type) {
       case 'paragraph':
         return paragraphs(node.children);
@@ -103,10 +108,6 @@ export function toDocBlocks(nodes: KbNode[], registry: Registry): DocBlock[] {
       }
       case 'table':
         return [table(node)];
-      case 'tag': {
-        const definition = node.name === undefined ? undefined : registry.components.get(node.name);
-        return definition ? component(definition, node) : blocks(node.children);
-      }
       case 'variable':
         return [];
       default:

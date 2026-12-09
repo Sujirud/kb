@@ -42,18 +42,22 @@ function list(registry: Registry): string {
   const width = Math.max(...components.map((c) => c.name.length));
   const categories = [...new Set(components.map((c) => c.category))].sort();
   const groups = categories.map((category) => {
-    const lines = components.filter((c) => c.category === category).map((c) => `  ${c.name.padEnd(width)}  ${c.summary}`);
+    const lines = components
+      .filter((c) => c.category === category)
+      .map((c) => `  ${c.name.padEnd(width)}  ${c.fence ? '[code fence] ' : ''}${c.summary}`);
     return `${category}\n${lines.join('\n')}`;
   });
   return [
-    'Components a note can use, by category. Write each as a tag: {% name %}...{% /name %}.',
+    'Components a note can use, by category. Write each as a tag, {% name %}...{% /name %}, or, where marked [code fence], as a code fence: ```name.',
     ...groups,
     `For one component's attributes, guide and examples: ${COMMAND} <name>`,
   ].join('\n\n') + '\n';
 }
 
 function page(component: SomeComponent, guide: string | undefined, examples: Example[]): string {
-  const sections = [`# ${component.name}`, component.summary, '## Attributes', attributeTable(component.name, component.attributes)];
+  const sections = [`# ${component.name}`, component.summary];
+  if (component.fence) sections.push('## Writing it', `Write it as a code fence in the language ${component.name}, \`\`\`${component.name}, which takes no attributes.`);
+  else sections.push('## Attributes', attributeTable(component.name, component.attributes));
   const childTags = Object.entries(component.childTags ?? {});
   if (childTags.length > 0) {
     sections.push('## Child tags', `These tags are used only inside {% ${component.name} %}.`);

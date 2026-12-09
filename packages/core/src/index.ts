@@ -2,8 +2,10 @@ export { z } from 'zod';
 export { attributeInfo, type AttributeInfo } from './attributes.ts';
 export {
   componentData,
+  componentOf,
   createRegistry,
   defineComponent,
+  defineFence,
   type ComponentData,
   type ComponentDefinition,
   type DocumentContext,

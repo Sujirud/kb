@@ -19,6 +19,7 @@ describe('kb catalog', () => {
   test.each([
     ['expected-catalog.txt', []],
     ['expected-catalog-callout.txt', ['callout']],
+    ['expected-catalog-mermaid.txt', ['mermaid']],
     ['expected-catalog-steps.txt', ['steps']],
   ])('prints %s', async (file, args) => {
     const result = await kb(vault, ...args);

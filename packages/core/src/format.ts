@@ -24,7 +24,7 @@ export function format(text: string, model: VaultModel): string {
         const { start, end } = node.open;
         rewrites.set(start, { end, lines: openingTag(lines.slice(start - 1, end), node.attributes, order) });
       }
-      if (model.registry.components.has(node.name)) within = [...inside, node.name];
+      if (model.registry.tags.has(node.name)) within = [...inside, node.name];
     }
     for (const child of node.children) visit(child, within);
   };

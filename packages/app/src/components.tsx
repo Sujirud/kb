@@ -1,4 +1,4 @@
-import { componentData, createRegistry, type KbNode, type SomeComponent, type ViewProps } from '@kb/core';
+import { componentData, componentOf, createRegistry, type KbNode, type SomeComponent, type ViewProps } from '@kb/core';
 import type { ComponentType, ReactNode } from 'react';
 
 /**
@@ -25,7 +25,7 @@ const views = new Map<SomeComponent, View>();
 export async function loadViews(body: KbNode): Promise<void> {
   const used = new Set<SomeComponent>();
   const visit = (node: KbNode) => {
-    const component = node.type === 'tag' && node.name !== undefined ? registry.components.get(node.name) : undefined;
+    const component = componentOf(registry, node);
     if (component && !views.has(component)) used.add(component);
     node.children.forEach(visit);
   };
@@ -33,7 +33,7 @@ export async function loadViews(body: KbNode): Promise<void> {
   await Promise.all([...used].map(async (component) => views.set(component, (await component.render()).default as View)));
 }
 
-/** A component's tag, shown by the component's view. */
+/** A component's tag or fence, shown by the component's view. */
 export function ComponentTag({ component, node, markdown }: { component: SomeComponent; node: KbNode; markdown: (nodes: KbNode[]) => ReactNode }) {
   let data;
   try {

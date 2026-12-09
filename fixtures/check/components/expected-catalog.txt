@@ -1,4 +1,7 @@
-Components a note can use, by category. Write each as a tag: {% name %}...{% /name %}.
+Components a note can use, by category. Write each as a tag, {% name %}...{% /name %}, or, where marked [code fence], as a code fence: ```name.
+
+diagram
+  mermaid  [code fence] A flowchart, sequence or other diagram in Mermaid syntax.
 
 structure
   steps    Numbered steps of a procedure, each with a title and optional hints.

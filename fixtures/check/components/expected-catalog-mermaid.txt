@@ -1,0 +1,32 @@
+# mermaid
+
+A flowchart, sequence or other diagram in Mermaid syntax.
+
+## Writing it
+
+Write it as a code fence in the language mermaid, ```mermaid, which takes no attributes.
+
+## When to use
+
+A process, an exchange of messages or a structure that reads better as boxes and arrows.
+
+## Examples
+
+### flowchart
+
+````markdoc
+```mermaid
+graph LR
+A[Start] --> B[End]
+```
+````
+
+### sequence
+
+````markdoc
+```mermaid
+sequenceDiagram
+Client->>Server: SYN
+Server->>Client: SYN-ACK
+```
+````

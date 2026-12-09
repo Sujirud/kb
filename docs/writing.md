@@ -67,7 +67,7 @@ A heading's anchor is its text in lowercase, with spaces turned into `-` and pun
 
 ## Components
 
-Components are Markdoc tags, such as `{% name %}` and `{% /name %}` around their content. Use only the ones `npx --no kb catalog` lists, with the attributes and child tags their pages give: `npx --no kb check` reports any other tag or attribute, a value the component does not accept, and a child tag used outside its component.
+Components are Markdoc tags, such as `{% name %}` and `{% /name %}` around their content, except those the catalog marks `[code fence]`, which are fenced code blocks in the language of their name, such as ` ```mermaid ` for a diagram. Use only the ones `npx --no kb catalog` lists, with the attributes and child tags their pages give: `npx --no kb check` reports any other tag or attribute, a value the component does not accept, a child tag used outside its component, and a code fence component written as a tag.
 
 - Every tag goes on a line of its own, with no other text on that line. An opening tag with many attributes may run over several lines.
 - Never indent a tag or its content to show nesting, not even a tag inside another tag. Inside a list item, indent both as far as the item's text.

@@ -83,17 +83,19 @@ export function tagIssues(path: string, text: string, body: KbNode, registry: Re
       const name = node.name;
       const parents = registry.parents.get(name) ?? [];
       const found = tagSchema(registry, name, inside);
-      component = registry.components.get(name);
+      component = registry.tags.get(name);
       if (component !== undefined) within = [...inside, name];
       if (found !== undefined) {
         checkAttributes(node, name, found.schema, found.page);
+      } else if (registry.fences.has(name)) {
+        report(tagAt(lines, node), 'component/fence-as-tag', `${name} is written as a code fence, not a tag: \`\`\`${name}`, seeCatalog(name));
       } else if (parents.length > 0) {
         const list = parents.map((p) => `{% ${p} %}`).join(' or ');
         report(tagAt(lines, node), 'component/misplaced-tag', `{% ${name} %} is used only inside ${list}.`, seeCatalog(parents[0]));
       } else {
         const around = inside.at(-1);
-        const allowed = inside.flatMap((c) => Object.keys(registry.components.get(c)?.childTags ?? {}));
-        const suggestion = closest(name, [...registry.components.keys(), ...allowed]);
+        const allowed = inside.flatMap((c) => Object.keys(registry.tags.get(c)?.childTags ?? {}));
+        const suggestion = closest(name, [...registry.tags.keys(), ...allowed]);
         const message = suggestion ? `Unknown tag "${name}". Did you mean "${suggestion}"?` : `Unknown tag "${name}".`;
         // Inside a component, its own page lists the child tags that may go here.
         report(tagAt(lines, node), 'component/unknown-tag', message, seeCatalog(around));
@@ -112,13 +114,13 @@ export function tagIssues(path: string, text: string, body: KbNode, registry: Re
  * the outermost in; undefined for a tag that no component defines or a child tag outside its component.
  */
 export function tagSchema(registry: Registry, name: string, inside: string[]): { schema: z.ZodObject; page: string } | undefined {
-  const component = registry.components.get(name);
+  const component = registry.tags.get(name);
   if (component !== undefined) return { schema: component.attributes, page: name };
   // A child tag takes the schema of the nearest component around it that defines it.
   const parents = registry.parents.get(name) ?? [];
   const parent = inside.findLast((c) => parents.includes(c));
   if (parent === undefined) return undefined;
-  const schema = registry.components.get(parent)?.childTags?.[name];
+  const schema = registry.tags.get(parent)?.childTags?.[name];
   return schema === undefined ? undefined : { schema, page: parent };
 }
 

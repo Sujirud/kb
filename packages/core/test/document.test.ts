@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { createRegistry, defineComponent, parse, toDocBlocks, z, type DocBlock } from '../src/index.ts';
+import { createRegistry, defineComponent, defineFence, parse, toDocBlocks, z, type DocBlock } from '../src/index.ts';
 
 const text = (value: string) => ({ type: 'text', text: value }) as const;
 const paragraph = (...values: string[]): DocBlock => ({ type: 'paragraph', text: values.map(text) });
@@ -23,7 +23,14 @@ const broken = defineComponent({
   toDocument: () => [{ type: 'video' } as unknown as DocBlock],
   render: view,
 });
-const registry = createRegistry({ box, broken });
+const mermaid = defineFence({
+  name: 'mermaid',
+  category: 'diagram',
+  summary: 'A diagram.',
+  toDocument: ({ children }) => [{ type: 'mermaid', source: children }],
+  render: view,
+});
+const registry = createRegistry({ box, broken, mermaid });
 
 const blocks = (body: string) => toDocBlocks(parse('notes/net/tcp/index.md', `---\ntitle: T\nsummary: S\n---\n${body}`, registry).body.children, registry);
 
@@ -77,5 +84,12 @@ describe('toDocBlocks', () => {
       { type: 'box', tone: 'note', title: [text('หัว')], blocks: [paragraph('ข้างใน'), { type: 'box', tone: 'note', blocks: [paragraph('ซ้อน')] }] },
     ]);
     expect(() => blocks('{% broken /%}\n')).toThrow(/^toDocument of broken returned blocks that are not DocBlocks:/);
+  });
+
+  test("gives a component's code fence the blocks of its toDocument, and leaves other fences as code", () => {
+    expect(blocks('```mermaid\ngraph LR\nA --> B\n```\n\n```js\nlet a;\n```\n')).toEqual([
+      { type: 'mermaid', source: 'graph LR\nA --> B' },
+      { type: 'code', language: 'js', text: 'let a;' },
+    ]);
   });
 });

@@ -90,15 +90,19 @@ notes/tags/unknown/index.md:10:1 error component/unknown-tag
   Unknown tag "chart".
   See: npx --no kb catalog
 
-notes/tags/unknown/index.md:15:1 error component/unknown-tag
+notes/tags/unknown/index.md:14:1 error component/fence-as-tag
+  mermaid is written as a code fence, not a tag: ```mermaid
+  See: npx --no kb catalog mermaid
+
+notes/tags/unknown/index.md:20:1 error component/unknown-tag
   Unknown tag "stpe". Did you mean "step"?
   See: npx --no kb catalog steps
 
-notes/tags/unknown/index.md:20:29 error tag/shared-line
+notes/tags/unknown/index.md:25:29 error tag/shared-line
   {% badge %} shares its line with other text, but every tag goes on a line of its own.
   See: docs/writing.md#components
 
-notes/tags/unknown/index.md:20:29 error component/unknown-tag
+notes/tags/unknown/index.md:25:29 error component/unknown-tag
   Unknown tag "badge".
   See: npx --no kb catalog
 
@@ -118,4 +122,4 @@ notes/tags/variables/index.md:10:27 error tag/variable
   title=$heading uses a Markdoc variable, which kb does not support; write the value itself.
   See: docs/writing.md#components
 
-30 errors, 7 notes checked.
+31 errors, 7 notes checked.

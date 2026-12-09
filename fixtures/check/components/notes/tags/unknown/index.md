@@ -11,6 +11,11 @@ summary: ชื่อที่พิมพ์ผิดได้คำแนะ�
 ไม่มีองค์ประกอบนี้
 {% /chart %}
 
+{% mermaid %}
+graph LR
+A --> B
+{% /mermaid %}
+
 {% steps %}
 {% stpe title="สลับตัวอักษร" %}
 tag ลูกที่พิมพ์ผิด

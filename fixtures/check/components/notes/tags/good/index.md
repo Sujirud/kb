@@ -21,6 +21,13 @@ callout ซ้อนใน step
 {% /step %}
 {% /steps %}
 
+แผนภาพเป็น code fence:
+
+```mermaid
+graph LR
+A --> B
+```
+
 tag ใน code fence เป็นข้อความธรรมดา:
 
 ```jinja

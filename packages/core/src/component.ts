@@ -5,7 +5,10 @@ import type { KbNode } from './markdoc.ts';
 /** What a component receives: its attributes as the schema reads them, defaults included, and its content. */
 export interface ComponentData<A = Record<string, unknown>, C = KbNode[]> {
   attributes: A;
-  /** What `children.extract` read from the tag, or the tag's child nodes when the component has no extract. */
+  /**
+   * What `children.extract` read from the tag, or the tag's child nodes when the component has no extract;
+   * for a component written as a code fence, the fence's text.
+   */
   children: C;
 }
 
@@ -31,6 +34,8 @@ export interface ComponentDefinition<A extends z.ZodObject = z.ZodObject, C = Kb
   category: string;
   /** One English sentence on what the component is for, shown in the catalog. */
   summary: string;
+  /** Written as a code fence in the language of its name, such as ```mermaid, instead of as a tag. */
+  fence?: boolean;
   /** The tag's attributes; the catalog builds its attribute table from this schema and each `describe`. */
   attributes: A;
   /** Tags used only inside this component, each with the schema of its attributes. */
@@ -48,12 +53,26 @@ export function defineComponent<A extends z.ZodObject, C = KbNode[]>(definition:
   return definition;
 }
 
+type FenceDefinition = Omit<ComponentDefinition<z.ZodObject<{}>, string>, 'fence' | 'attributes' | 'childTags' | 'children'>;
+
+/**
+ * Defines a component written as a code fence in the language of its name, such as ```mermaid: a fence has no
+ * attributes, and the component's content is the fence's text.
+ */
+export function defineFence(definition: FenceDefinition): ComponentDefinition<z.ZodObject<{}>, string> {
+  return { ...definition, fence: true, attributes: z.object({}) };
+}
+
 /** Any component, whatever its attributes and content, as the registry holds it. */
 export type SomeComponent = ComponentDefinition<z.ZodObject, unknown>;
 
 export interface Registry {
-  /** Every component by tag name, sorted by name. */
+  /** Every component by name, sorted by name. */
   components: ReadonlyMap<string, SomeComponent>;
+  /** The components written as tags, by tag name. */
+  tags: ReadonlyMap<string, SomeComponent>;
+  /** The components written as code fences, by the fence's language. */
+  fences: ReadonlyMap<string, SomeComponent>;
   /** For each child tag, the components it may be used inside. */
   parents: ReadonlyMap<string, string[]>;
 }
@@ -97,11 +116,20 @@ export function createRegistry(byFolder: Record<string, unknown>): Registry {
       parents.set(tag, [...(parents.get(tag) ?? []), definition.name]);
     }
   }
-  return { components, parents };
+  const written = (fence: boolean) => new Map([...components].filter(([, definition]) => Boolean(definition.fence) === fence));
+  return { components, tags: written(false), fences: written(true), parents };
 }
 
-/** Reads a component's tag with its schemas; throws when the attributes or the extracted content do not fit them. */
+/** The component that shows a node of a note body: a tag's component, or a code fence's; undefined for any other node. */
+export function componentOf(registry: Registry, node: KbNode): SomeComponent | undefined {
+  if (node.type === 'tag' && node.name !== undefined) return registry.tags.get(node.name);
+  if (node.type === 'fence' && typeof node.attributes.language === 'string') return registry.fences.get(node.attributes.language);
+  return undefined;
+}
+
+/** Reads a component's tag or fence with its schemas; throws when the attributes or the extracted content do not fit them. */
 export function componentData(definition: SomeComponent, node: KbNode): ComponentData<Record<string, unknown>, unknown> {
+  if (definition.fence) return { attributes: {}, children: String(node.attributes.content ?? '').replace(/\n$/, '') };
   const attributes = definition.attributes.parse(node.attributes);
   const children = definition.children ? definition.children.schema.parse(definition.children.extract(node)) : node.children;
   return { attributes, children };
