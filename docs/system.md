@@ -26,7 +26,7 @@ The app reads the same two paths whether `kb serve` or the public website serves
 - `api/notes.json`: every note's path, slug and frontmatter, loaded once for the home page, the sidebar and finding a note by slug.
 - `api/files/<vault path>`: a note's file, fetched and parsed only when the note is opened.
 
-`kb serve` answers both from the disk and adds `api/events`, a server-sent event stream that reports changed files (bursts are merged after 200 ms of quiet) so open pages reload. `kb site` writes the same paths as static files; a site build (`import.meta.env.MODE === 'site'`) leaves the event stream out. Loading only frontmatter up front keeps the home page fast on a phone even with thousands of notes.
+`kb serve` answers both from the disk and adds `api/events`, a server-sent event stream that reports changed files (bursts are merged after 200 ms of quiet) so open pages reload. Browsers allow only six connections to one server across all tabs, so one tab holds the stream under a Web Lock and passes each change to the other tabs through a `BroadcastChannel`. `kb site` writes the same paths as static files; a site build (`import.meta.env.MODE === 'site'`) leaves the event stream out. Loading only frontmatter up front keeps the home page fast on a phone even with thousands of notes.
 
 `kb site` writes into `_site/` by default:
 

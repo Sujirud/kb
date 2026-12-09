@@ -28,9 +28,33 @@ export async function loadNote(path: string, version: number): Promise<Note> {
   return parse(path, normalizeText(await (await get(fileUrl(path, version))).text()));
 }
 
-/** Calls onChange whenever files under notes/ change; returns a function that stops listening. */
+/**
+ * Calls onChange whenever files under notes/ change; returns a function that stops listening.
+ *
+ * Browsers open at most six connections to one server across all tabs, and an event stream holds one for good,
+ * so six open tabs would leave none for loading pages. One tab at a time holds a lock and the stream, and passes
+ * each change on to the other tabs; when it closes, the lock and the stream move to another tab.
+ */
 export function watchNotes(onChange: () => void): () => void {
-  const events = new EventSource(`${base}api/events`);
-  events.addEventListener('change', onChange);
-  return () => events.close();
+  const others = new BroadcastChannel('kb-changes');
+  others.addEventListener('message', onChange);
+  const stop = new AbortController();
+  navigator.locks
+    .request('kb-changes', { signal: stop.signal }, () => new Promise<void>((release) => {
+      const events = new EventSource(`${base}api/events`);
+      events.addEventListener('change', () => {
+        onChange();
+        others.postMessage(null);
+      });
+      stop.signal.addEventListener('abort', () => {
+        events.close();
+        release();
+      });
+    }))
+    // Stopping while another tab holds the lock rejects the wait for it.
+    .catch(() => undefined);
+  return () => {
+    stop.abort();
+    others.close();
+  };
 }

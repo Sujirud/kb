@@ -50,6 +50,18 @@ test('an open note follows changes to its file within a second', async ({ page }
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('เลขลำดับของ TCP', { timeout: 1000 });
 });
 
+test('seven open tabs all load, and all follow changes', async ({ context }) => {
+  // Browsers open at most six connections to one server, shared by every tab.
+  const pages = await Promise.all(Array.from({ length: 7 }, () => context.newPage()));
+  for (const page of pages) {
+    await page.goto(`${server.url}inbox-note/`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('โน้ตที่ยังไม่จัดหัวข้อ');
+  }
+  const file = path.join(root, 'notes/inbox-note/index.md');
+  await writeFile(file, (await readFile(file, 'utf8')).replace('title: โน้ตที่ยังไม่จัดหัวข้อ', 'title: โน้ตรอจัดหัวข้อ'));
+  for (const page of pages) await expect(page.getByRole('heading', { level: 1 })).toHaveText('โน้ตรอจัดหัวข้อ', { timeout: 1000 });
+});
+
 test('a page that matches no note says so and leads home', async ({ page }) => {
   await page.goto(`${server.url}no-such-note/`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('ไม่พบหน้านี้');
