@@ -21,8 +21,8 @@ describe('listNotes', () => {
       'notes/.trash/old/index.md': '---\ntitle: Old\nsummary: s\n---\n',
     });
     expect(await listNotes(vault)).toEqual([
-      { path: 'notes/net/tcp/index.md', slug: 'tcp', frontmatter: { title: 'TCP', summary: 's', tags: ['net'], aliases: [], draft: false } },
-      { path: 'notes/net/udp/index.md', slug: 'udp', frontmatter: { title: 'UDP', summary: 's', tags: [], aliases: [], draft: true } },
+      { path: 'notes/net/tcp/index.md', slug: 'tcp', topics: ['net'], frontmatter: { title: 'TCP', summary: 's', tags: ['net'], aliases: [], draft: false } },
+      { path: 'notes/net/udp/index.md', slug: 'udp', topics: ['net'], frontmatter: { title: 'UDP', summary: 's', tags: [], aliases: [], draft: true } },
     ]);
   });
 });

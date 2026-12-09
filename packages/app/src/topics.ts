@@ -1,11 +1,4 @@
-import type { NoteSummary } from '@kb/core';
-
-export interface NoteEntry {
-  slug: string;
-  title: string;
-  summary: string;
-  draft: boolean;
-}
+import { titleOf, type NoteSummary } from '@kb/core';
 
 /** A topic folder under notes/. The root has the name "" and holds the top-level topics. */
 export interface Folder {
@@ -13,7 +6,7 @@ export interface Folder {
   /** Folder names from the top-level topic down to this one. */
   path: string[];
   folders: Folder[];
-  notes: NoteEntry[];
+  notes: NoteSummary[];
   /** Notes inside, at any depth. */
   count: number;
 }
@@ -22,7 +15,7 @@ export interface Folder {
 export interface Section {
   /** Folder names below the top-level topic; empty for the topic itself. */
   path: string[];
-  notes: NoteEntry[];
+  notes: NoteSummary[];
 }
 
 const byTitle = new Intl.Collator('th');
@@ -31,11 +24,9 @@ const byTitle = new Intl.Collator('th');
 export function topicTree(notes: NoteSummary[]): Folder {
   const root: Folder = { name: '', path: [], folders: [], notes: [], count: 0 };
   for (const note of notes) {
-    // notes/<topic>/.../<slug>/index.md
-    const names = note.path.split('/').slice(1, -2);
     let folder = root;
     folder.count++;
-    for (const name of names) {
+    for (const name of note.topics) {
       let child = folder.folders.find((f) => f.name === name);
       if (!child) {
         child = { name, path: [...folder.path, name], folders: [], notes: [], count: 0 };
@@ -44,8 +35,7 @@ export function topicTree(notes: NoteSummary[]): Folder {
       folder = child;
       folder.count++;
     }
-    const { title, summary, draft } = note.frontmatter;
-    folder.notes.push({ slug: note.slug, title: title || note.slug, summary, draft });
+    folder.notes.push(note);
   }
   sort(root);
   return root;
@@ -53,7 +43,7 @@ export function topicTree(notes: NoteSummary[]): Folder {
 
 function sort(folder: Folder): void {
   folder.folders.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  folder.notes.sort((a, b) => byTitle.compare(a.title, b.title));
+  folder.notes.sort((a, b) => byTitle.compare(titleOf(a), titleOf(b)));
   folder.folders.forEach(sort);
 }
 

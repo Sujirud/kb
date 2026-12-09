@@ -1,13 +1,20 @@
 import { describe, expect, test } from 'vitest';
-import { parse, type KbNode } from '../src/index.ts';
+import { parse, titleOf, type KbNode } from '../src/index.ts';
 
 const note = (body: string) => parse('notes/net/tcp/index.md', `---\ntitle: T\nsummary: S\n---\n${body}`);
 const find = (node: KbNode, type: string): KbNode | undefined =>
   node.type === type ? node : node.children.map((c) => find(c, type)).find(Boolean);
 
 describe('parse', () => {
-  test('takes the slug from the folder name', () => {
-    expect(note('').slug).toBe('tcp');
+  test('takes the slug from the folder name and the topics from the folders above it', () => {
+    expect(note('')).toMatchObject({ slug: 'tcp', topics: ['net'] });
+    expect(parse('notes/net/transport/tcp/index.md', '')).toMatchObject({ slug: 'tcp', topics: ['net', 'transport'] });
+    expect(parse('notes/tcp/index.md', '')).toMatchObject({ slug: 'tcp', topics: [] });
+  });
+
+  test('names a note by its title, or by its slug when it has none', () => {
+    expect(titleOf(note(''))).toBe('T');
+    expect(titleOf(parse('notes/net/tcp/index.md', '---\nsummary: S\n---\n'))).toBe('tcp');
   });
 
   test('keeps code fences as raw text, even when they contain tags', () => {
@@ -42,5 +49,11 @@ describe('parse', () => {
       { level: 2, id: 'heading', text: '???' },
     ]);
     expect(find(note('## ทำไมต้อง SYN\n').body, 'heading')?.attributes.id).toBe('ทำไมต้อง-syn');
+  });
+
+  test('gives a # heading in the body the second level, since the title is the only first-level heading', () => {
+    const { body, headings } = note('# ส่วนแรก\n\n## ย่อย\n\n### ลึก\n');
+    expect(headings.map((h) => h.level)).toEqual([2, 2, 3]);
+    expect(find(body, 'heading')?.attributes.level).toBe(2);
   });
 });

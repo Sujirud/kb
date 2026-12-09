@@ -1,16 +1,18 @@
 import type { KbNode } from './markdoc.ts';
 
 export interface Heading {
+  /** 2 to 6, the level readers see: the title is the page's only first-level heading. */
   level: number;
   id: string;
   text: string;
 }
 
 /**
- * Lists the headings of a note body and stores each one's id on its node: the {% #id %} the author gave,
- * or one made from the text the way GitHub does, with -1, -2 for repeats, so heading links read like the heading.
+ * Lists the headings of a note body and stores on each node what readers see. The id is the {% #id %} the
+ * author gave, or one made from the text the way GitHub does, with -1, -2 for repeats, so heading links read
+ * like the heading. The level is at least 2, since the title is the page's only first-level heading.
  */
-export function assignHeadingIds(body: KbNode): Heading[] {
+export function resolveHeadings(body: KbNode): Heading[] {
   const headings: Heading[] = [];
   const used = new Set<string>();
   const visit = (node: KbNode): void => {
@@ -26,7 +28,9 @@ export function assignHeadingIds(body: KbNode): Heading[] {
       node.attributes.id = id;
     }
     used.add(id);
-    headings.push({ level: Number(node.attributes.level), id, text });
+    const level = Math.max(2, Number(node.attributes.level));
+    node.attributes.level = level;
+    headings.push({ level, id, text });
   };
   visit(body);
   return headings;

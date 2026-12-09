@@ -1,4 +1,4 @@
-import { parse } from '@kb/core';
+import { parse, titleOf } from '@kb/core';
 import { describe, expect, test } from 'vitest';
 import { sections, topicTree, type Folder } from '../src/topics.ts';
 
@@ -6,7 +6,7 @@ const note = (path: string, title: string) => parse(path, `---\ntitle: ${title}\
 const names = (folder: Folder): unknown => ({
   name: folder.name,
   count: folder.count,
-  notes: folder.notes.map((n) => n.title),
+  notes: folder.notes.map(titleOf),
   folders: folder.folders.map(names),
 });
 
@@ -35,7 +35,7 @@ describe('topic tree', () => {
 
   test('lists the folders of a topic that hold notes, the topic itself first, then depth first', () => {
     const networking = tree.folders[1];
-    expect(sections(networking).map((s) => [s.path.join('/'), s.notes.map((n) => n.title)])).toEqual([
+    expect(sections(networking).map((s) => [s.path.join('/'), s.notes.map(titleOf)])).toEqual([
       ['', ['DNS']],
       ['transport', ['TCP']],
       ['transport/reliability', ['การส่งซ้ำ']],

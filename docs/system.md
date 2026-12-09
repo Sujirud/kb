@@ -14,7 +14,7 @@ fixtures/check/<case>/  a small vault and expected.txt, the exact kb check outpu
 .github/workflows/      publishes the public website on every push to main
 ```
 
-- **One core for everything.** The app in the browser, the local server, `kb site` and `kb check` all read notes through `@kb/core`, so what the app shows and what the check accepts cannot drift apart. Core has no Node APIs; it reads files through a `Vault` adapter, and `NodeVault` in `packages/app/node/` is the one for the file system.
+- **One core for everything.** The app in the browser, the local server, `kb site` and `kb check` all read notes through `@kb/core`, so what the app shows and what the check accepts cannot drift apart. Core also settles what every reader sees of a note: its topics (the folders above it), its name (`titleOf`: the title, or the slug while the title is missing) and each heading's level and id, where a `#` in the body is level 2 because the title is the page's only first-level heading. Code outside core takes these from core and never works them out from the path or the frontmatter itself. Core has no Node APIs; it reads files through a `Vault` adapter, and `NodeVault` in `packages/app/node/` is the one for the file system.
 - **The CLI depends on the app, never the reverse.** `kb serve` and `kb site` import `@kb/app/node`, so the server and the site build live in the app package; putting them in the CLI would make the two packages import each other.
 - **No build step for tools.** Node runs the CLI and core straight from TypeScript through type stripping. Only the browser app is built, and `kb serve` rebuilds it whenever its sources, core or `package-lock.json` are newer than the build.
 - **The vault root** is the nearest folder, from the current directory upwards, that holds `notes/`. That is why every case in `fixtures/check/` works as a vault of its own.
@@ -23,7 +23,7 @@ fixtures/check/<case>/  a small vault and expected.txt, the exact kb check outpu
 
 The app reads the same two paths whether `kb serve` or the public website serves it:
 
-- `api/notes.json`: every note's path, slug and frontmatter, loaded once for the home page, the sidebar and finding a note by slug.
+- `api/notes.json`: every note's path, slug, topics and frontmatter, loaded once for the home page, the sidebar and finding a note by slug.
 - `api/files/<vault path>`: a note's file, fetched and parsed only when the note is opened.
 
 `kb serve` answers both from the disk and adds `api/events`, a server-sent event stream that reports changed files (bursts are merged after 200 ms of quiet) so open pages reload. Browsers allow only six connections to one server across all tabs, so one tab holds the stream under a Web Lock and passes each change to the other tabs through a `BroadcastChannel`. `kb site` writes the same paths as static files; a site build (`import.meta.env.MODE === 'site'`) leaves the event stream out. Loading only frontmatter up front keeps the home page fast on a phone even with thousands of notes.

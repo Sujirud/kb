@@ -50,7 +50,7 @@ export function App() {
   }
   if (!loaded) return null;
   return (
-    <Shell tree={tree} home={page === 'home'} current={note && { slug: note.slug, folders: note.path.split('/').slice(1, -2) }}>
+    <Shell tree={tree} home={page === 'home'} current={note}>
       {page === 'home' ? <Home tree={tree} /> : note ? <NotePage tree={tree} summary={note} version={loaded.version} /> : <Missing />}
     </Shell>
   );

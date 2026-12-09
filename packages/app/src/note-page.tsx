@@ -1,4 +1,4 @@
-import type { Heading, Note, NoteSummary } from '@kb/core';
+import { titleOf, type Heading, type Note, type NoteSummary } from '@kb/core';
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { CloseIcon, SettingsIcon, TocIcon } from './icons.tsx';
 import { NoteBody } from './markdown.tsx';
@@ -22,10 +22,8 @@ type ContentsPlace = 'shown' | 'hidden';
 export function NotePage({ tree, summary: listed, version }: { tree: Folder; summary: NoteSummary; version: number }) {
   const loaded = useNote(listed.path, version);
   const note = loaded && 'note' in loaded ? loaded.note : undefined;
-  const names = listed.path.split('/').slice(1, -2);
-  const { title, summary, tags, draft } = listed.frontmatter;
-  // A # heading in the body renders as h2, so it counts as one here too.
-  const contents = (note?.headings ?? []).filter((h) => h.level <= 3).map((h) => ({ ...h, level: Math.max(2, h.level) }));
+  const { summary, tags, draft } = listed.frontmatter;
+  const contents = (note?.headings ?? []).filter((h) => h.level <= 3);
   const hasContents = contents.filter((h) => h.level === 2).length >= 2;
 
   const sheet = useMedia(SHEET);
@@ -75,9 +73,9 @@ export function NotePage({ tree, summary: listed, version }: { tree: Folder; sum
       </BarTools>
       <main className="note" tabIndex={-1}>
         <header className="note-head">
-          {names.length > 0 && <Crumbs tree={tree} names={names} />}
+          {listed.topics.length > 0 && <Crumbs tree={tree} names={listed.topics} />}
           <h1 className="note-title">
-            {title || listed.slug}
+            {titleOf(listed)}
             {draft && <span className="badge badge-draft">draft</span>}
           </h1>
           {summary && <p className="summary">{summary}</p>}

@@ -1,22 +1,18 @@
+import { titleOf, type NoteSummary } from '@kb/core';
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronIcon, CloseIcon, MenuIcon, MoonIcon, SidebarIcon, SunIcon } from './icons.tsx';
 import { useMedia, usePref, useRootPref } from './prefs.ts';
 import { followLink, homeHref, noteHref } from './router.ts';
-import type { Folder, NoteEntry } from './topics.ts';
+import type { Folder } from './topics.ts';
 
 /** Below this width the sidebar is a drawer over the page. */
 const NARROW = '(max-width: 899px)';
 
-/** The note on screen: its slug, and the folders from the top-level topic down to it. */
-interface Current {
-  slug: string;
-  folders: string[];
-}
-
 interface ShellProps {
   tree: Folder;
-  current?: Current;
+  /** The note on screen, whose topic folders the sidebar opens. */
+  current?: NoteSummary;
   /** The home page has the logo as its heading, so the bar leaves it out. */
   home: boolean;
   children: ReactNode;
@@ -122,7 +118,7 @@ function skipToMain(event: MouseEvent<HTMLAnchorElement>): void {
   document.querySelector('main')?.focus();
 }
 
-function Tree({ tree, current }: { tree: Folder; current?: Current }) {
+function Tree({ tree, current }: { tree: Folder; current?: NoteSummary }) {
   return (
     <nav className="tree" aria-label="โน้ตทั้งหมด">
       <p className="kicker">หัวข้อ</p>
@@ -134,9 +130,9 @@ function Tree({ tree, current }: { tree: Folder; current?: Current }) {
   );
 }
 
-function FolderItem({ folder, current }: { folder: Folder; current?: Current }) {
+function FolderItem({ folder, current }: { folder: Folder; current?: NoteSummary }) {
   const details = useRef<HTMLDetailsElement>(null);
-  const holdsCurrent = current !== undefined && folder.path.every((name, i) => current.folders[i] === name);
+  const holdsCurrent = current !== undefined && folder.path.every((name, i) => current.topics[i] === name);
   // Opened here rather than through the open prop, so folders the reader opened stay open on the next page.
   useLayoutEffect(() => {
     if (holdsCurrent && details.current) details.current.open = true;
@@ -156,12 +152,12 @@ function FolderItem({ folder, current }: { folder: Folder; current?: Current }) 
   );
 }
 
-function NoteItem({ note, current }: { note: NoteEntry; current?: Current }) {
+function NoteItem({ note, current }: { note: NoteSummary; current?: NoteSummary }) {
   return (
     <li>
       <a href={noteHref(note.slug)} onClick={followLink} aria-current={note.slug === current?.slug ? 'page' : undefined}>
-        {note.title}
-        {note.draft && <span className="badge badge-draft">draft</span>}
+        {titleOf(note)}
+        {note.frontmatter.draft && <span className="badge badge-draft">draft</span>}
       </a>
     </li>
   );

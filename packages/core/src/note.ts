@@ -1,5 +1,5 @@
 import { readFrontmatter, type Frontmatter } from './frontmatter.ts';
-import { assignHeadingIds, type Heading } from './headings.ts';
+import { resolveHeadings, type Heading } from './headings.ts';
 import type { Issue } from './issue.ts';
 import { parseBody, type KbNode } from './markdoc.ts';
 
@@ -9,6 +9,8 @@ export interface NoteSummary {
   path: string;
   /** The note's folder name, unique across notes/ and used in links and URLs. */
   slug: string;
+  /** The topic folders the note sits in, from the top-level topic down; empty for a note directly in notes/. */
+  topics: string[];
   frontmatter: Frontmatter;
 }
 
@@ -22,16 +24,22 @@ export interface Note extends NoteSummary {
 export function parse(path: string, text: string): Note {
   const { frontmatter, issues: frontmatterIssues } = readFrontmatter(path, text);
   const { body, issues: bodyIssues } = parseBody(path, text);
-  const headings = assignHeadingIds(body);
-  return { path, slug: slugOf(path), frontmatter, body, headings, issues: [...frontmatterIssues, ...bodyIssues] };
+  const headings = resolveHeadings(body);
+  return { ...placeOf(path), frontmatter, body, headings, issues: [...frontmatterIssues, ...bodyIssues] };
 }
 
 /** Reads only the frontmatter, which is far faster than parse when listing every note. */
 export function summarize(path: string, text: string): NoteSummary {
-  return { path, slug: slugOf(path), frontmatter: readFrontmatter(path, text).frontmatter };
+  return { ...placeOf(path), frontmatter: readFrontmatter(path, text).frontmatter };
 }
 
-function slugOf(path: string): string {
+/** The note's name as readers see it: its title, or its slug while the title is missing, which kb check reports. */
+export function titleOf(note: NoteSummary): string {
+  return note.frontmatter.title || note.slug;
+}
+
+/** Where a note sits: notes/<topic>/.../<slug>/index.md. */
+function placeOf(path: string): Pick<NoteSummary, 'path' | 'slug' | 'topics'> {
   const segments = path.split('/');
-  return segments[segments.length - 2];
+  return { path, slug: segments[segments.length - 2], topics: segments.slice(1, -2) };
 }

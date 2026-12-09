@@ -1,6 +1,7 @@
+import { titleOf, type NoteSummary } from '@kb/core';
 import { Fragment, useEffect } from 'react';
 import { followLink, noteHref, scrollToHash } from './router.ts';
-import { sections, type Folder, type NoteEntry } from './topics.ts';
+import { sections, type Folder } from './topics.ts';
 
 /** Notes outside every topic folder. Topic ids are folder names, which never contain "_". */
 const UNSORTED_ID = '_unsorted';
@@ -84,17 +85,17 @@ function SubHead({ topic, path }: { topic: string; path: string[] }) {
   );
 }
 
-function NoteList({ notes }: { notes: NoteEntry[] }) {
+function NoteList({ notes }: { notes: NoteSummary[] }) {
   return (
     <ul className="note-list">
       {notes.map((note) => (
         <li key={note.slug}>
           <a href={noteHref(note.slug)} onClick={followLink}>
             <span className="nl-title">
-              {note.title}
-              {note.draft && <span className="badge badge-draft">draft</span>}
+              {titleOf(note)}
+              {note.frontmatter.draft && <span className="badge badge-draft">draft</span>}
             </span>
-            <span className="nl-sum">{note.summary}</span>
+            <span className="nl-sum">{note.frontmatter.summary}</span>
           </a>
         </li>
       ))}

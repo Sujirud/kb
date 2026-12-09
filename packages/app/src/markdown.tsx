@@ -30,8 +30,8 @@ function render(node: KbNode, context: Context, key: number): ReactNode {
     case 'paragraph':
       return <p key={key}>{inner()}</p>;
     case 'heading': {
-      // The note title is the only h1 of the page, so a # heading in the body reads as a section, like ##.
-      const level = Math.min(6, Math.max(2, Number(a.level)));
+      // Core gives the level readers see, 2 to 6.
+      const level = Number(a.level);
       const Heading = `h${level}` as 'h2';
       return <Heading key={key} id={String(a.id)}>{level === 2 ? <span className="hl">{inner()}</span> : inner()}</Heading>;
     }
