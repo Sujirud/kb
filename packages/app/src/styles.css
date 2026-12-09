@@ -34,7 +34,8 @@
   --r-sm: 6px; --r: 10px; --r-lg: 14px;
   --sidebar-w: 272px; --bar-h: 56px; --measure: 680px; --toc-w: 200px;
   --fs-body: 18px; --fs-small: 15px; --fs-caption: 14px;
-  --fs-h1: 44px; --fs-h2: 28px; --fs-h3: 22px;
+  --fs-h1: 44px; --fs-h2: 28px; --fs-h3: 22px; --fs-summary: 20px;
+  --text-scale: 1;  /* multiplies every font size in the note column, see .note */
 }
 [data-theme="dark"] {
   color-scheme: dark;
@@ -158,24 +159,27 @@ svg { display: block; max-width: 100%; height: auto; }
 /* ---------- Note page ---------- */
 .note-grid { display: grid; grid-template-columns: minmax(0, var(--measure)) var(--toc-w); gap: 56px; justify-content: center; padding: 24px 32px 120px; }
 .note-grid.toc-closed, .note-grid.no-toc { grid-template-columns: minmax(0, var(--measure)); }
-.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--fs-caption); color: var(--ink-2); }
+/* Every font size in the note column is a size times --text-scale, or an em of one, so that one value
+   sizes all of the note's text, components included. The bars, sidebar and contents keep their size. */
+.note { font-size: calc(var(--fs-body) * var(--text-scale)); }
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: calc(var(--fs-caption) * var(--text-scale)); color: var(--ink-2); }
 .crumbs a { color: inherit; text-decoration: none; }
 .crumbs a:hover { color: var(--ink); text-decoration: underline; }
 .path-sep { color: var(--ink-2); margin: 0 6px; }
 .crumbs .path-sep { margin: 0; }
-.note-title { margin: 8px 0 0; font-size: var(--fs-h1); line-height: 1.25; font-weight: 700; }
-.note-title .badge { vertical-align: 10px; margin-left: 8px; }
-.summary { margin: 12px 0 0; font-size: 20px; color: var(--ink-2); }
+.note-title { margin: 8px 0 0; font-size: calc(var(--fs-h1) * var(--text-scale)); line-height: 1.25; font-weight: 700; }
+.note-title .badge { vertical-align: 10px; margin-left: 8px; font-size: calc(13px * var(--text-scale)); }
+.summary { margin: 12px 0 0; font-size: calc(var(--fs-summary) * var(--text-scale)); color: var(--ink-2); }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 20px; }
-.tag { color: var(--ink-2); font-size: var(--fs-caption); }
+.tag { color: var(--ink-2); font-size: calc(var(--fs-caption) * var(--text-scale)); }
 .tag::before { content: "#"; }
 
 .prose { margin-top: 40px; }
 .prose > * { margin: 0; }
 .prose > * + * { margin-top: 1.1em; }
-.prose h2 { margin-top: 2.6em; font-size: var(--fs-h2); line-height: 1.35; font-weight: 700; }
-.prose h3 { margin-top: 2em; font-size: var(--fs-h3); line-height: 1.4; font-weight: 600; color: var(--pen); }
-.prose h4, .prose h5, .prose h6 { margin-top: 1.6em; font-size: var(--fs-body); line-height: 1.5; font-weight: 600; }
+.prose h2 { margin-top: 2.6em; font-size: calc(var(--fs-h2) * var(--text-scale)); line-height: 1.35; font-weight: 700; }
+.prose h3 { margin-top: 2em; font-size: calc(var(--fs-h3) * var(--text-scale)); line-height: 1.4; font-weight: 600; color: var(--pen); }
+.prose h4, .prose h5, .prose h6 { margin-top: 1.6em; font-size: 1em; line-height: 1.5; font-weight: 600; }
 .prose :is(h2, h3, h4, h5, h6) + * { margin-top: .6em; }
 .prose ol, .prose ul { padding-left: 1.4em; }
 .prose li + li { margin-top: .35em; }
@@ -188,11 +192,11 @@ svg { display: block; max-width: 100%; height: auto; }
 /* ligatures would show != as ≠, which is not what a reader types */
 .prose code { font-variant-ligatures: none; font-family: var(--font-mono); font-size: .84em; background: var(--code-bg); color: var(--code-ink); padding: .12em .38em; border-radius: 5px; }
 .prose pre { background: var(--pre-bg); color: var(--pre-ink); border-radius: var(--r); padding: 16px 20px; overflow-x: auto; position: relative; line-height: 1.6; }
-.prose pre::before { content: attr(data-lang); position: absolute; top: 6px; right: 12px; font-family: var(--font-mono); font-size: 12px; color: var(--pre-ink-2); }
-.prose pre code { background: none; padding: 0; color: inherit; font-size: 14px; }
-.prose table { width: 100%; border-collapse: collapse; font-size: 16px; }
+.prose pre::before { content: attr(data-lang); position: absolute; top: 6px; right: 12px; font-family: var(--font-mono); font-size: calc(12px * var(--text-scale)); color: var(--pre-ink-2); }
+.prose pre code { background: none; padding: 0; color: inherit; font-size: calc(14px * var(--text-scale)); }
+.prose table { width: 100%; border-collapse: collapse; font-size: calc(16px * var(--text-scale)); }
 .prose th, .prose td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
-.prose th { font-weight: 600; color: var(--ink-2); font-size: var(--fs-caption); }
+.prose th { font-weight: 600; color: var(--ink-2); font-size: calc(var(--fs-caption) * var(--text-scale)); }
 .table-wrap { overflow-x: auto; }
 
 /* contents */
@@ -251,10 +255,9 @@ svg { display: block; max-width: 100%; height: auto; }
   .sb-open .scrim { z-index: 45; }
 }
 @media (max-width: 640px) {
-  :root { --fs-body: 17px; --fs-h1: 34px; --fs-h2: 24px; --fs-h3: 20px; }
+  :root { --fs-body: 17px; --fs-h1: 34px; --fs-h2: 24px; --fs-h3: 20px; --fs-summary: 18px; }
   .bar { padding: 0 6px; }
   .note-grid { padding: 8px 20px 96px; }
-  .summary { font-size: 18px; }
   .prose pre { margin-inline: -20px; border-radius: 0; }
   .home { padding: 16px 20px 96px; }
   .home-title { font-size: 32px; }

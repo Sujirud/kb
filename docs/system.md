@@ -53,6 +53,7 @@ The base path (`--base`) is set at build time, so moving the site to another add
 - Markdoc gives 0-based lines and no columns; core takes columns from the source line.
 - The CLI never imports a `.tsx` file: Node cannot run JSX.
 - Fonts live in `packages/app/public/assets/fonts/` with unhashed names, because the server's font exemption matches that path.
+- Every font size in the note column is a size times `--text-scale`, or an em of one, never a fixed `px`: that one variable sizes all of a note's text, including every component in it. The sidebar, the top bar and the contents never use it.
 - Dependencies are pinned exactly (`.npmrc` has `save-exact`), and Node is pinned by `.node-version`, so every machine and the workflow run the same Node and ICU.
 - npm scripts are plain Node, never shell-specific commands.
 - Error messages and AI-facing docs are English; UI text, `README.md` and `docs/manual.md` are Thai.
