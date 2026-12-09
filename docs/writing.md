@@ -63,9 +63,28 @@ draft: true
 
 Supported Markdown: headings, paragraphs, bold, italic, strikethrough (`~~text~~`), inline code, fenced code, links, images, nested ordered and unordered lists, tables, blockquotes and horizontal rules.
 
-Components are Markdoc tags, such as `{% name %}` and `{% /name %}` around their content. Use only the ones `npx --no kb catalog` lists: `npx --no kb check` reports any other tag, and a tag that belongs inside a component when it is used anywhere else. Tags inside inline code and code fences are plain text.
-
 A heading's anchor is its text in lowercase, with spaces turned into `-` and punctuation dropped; Thai text stays as it is. To fix an anchor, end the heading with `{% #my-id %}`.
+
+## Components
+
+Components are Markdoc tags, such as `{% name %}` and `{% /name %}` around their content. Use only the ones `npx --no kb catalog` lists, with the attributes and child tags their pages give: `npx --no kb check` reports any other tag or attribute, a value the component does not accept, and a child tag used outside its component.
+
+- Every tag goes on a line of its own, with no other text on that line. An opening tag with many attributes may run over several lines.
+- Never indent a tag or its content to show nesting, not even a tag inside another tag. Inside a list item, indent both as far as the item's text.
+- Leave a blank line before and after a tag that is not inside another tag.
+- Attributes hold short values, such as a name from a list, a number or a path; sentences go inside the tag.
+- Markdoc variables and functions, such as `{% $name %}`, are not supported.
+- Tags inside inline code and code fences are plain text.
+
+```markdoc
+{% outer %}
+Text inside the outer tag.
+
+{% inner title="Short value" %}
+Text inside the inner tag, not indented.
+{% /inner %}
+{% /outer %}
+```
 
 ## After you write
 

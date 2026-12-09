@@ -23,7 +23,7 @@ export default defineComponent({
         body: step.children.filter((child) => !isTag(child, 'hint')),
         hints: step.children.filter((child) => isTag(child, 'hint')).flatMap((hint) => hint.children),
       })),
-    schema: z.array(z.object({ title: z.string(), minutes: z.int().optional(), body: nodes, hints: nodes })).min(1),
+    schema: z.array(z.object({ title: z.string(), minutes: z.int().optional(), body: nodes, hints: nodes })).min(1, 'it needs at least one {% step %}'),
   },
   toDocument: ({ children }, context) => [
     {

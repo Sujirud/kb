@@ -26,3 +26,29 @@ tag ใน code fence เป็นข้อความธรรมดา:
 ```jinja
 {% steps %}{% stpe %}
 ```
+
+{% callout
+   type="warning"
+   title="opening tag หลายบรรทัด" %}
+บรรทัดของ attribute ย่อหน้าได้
+{% /callout %}
+
+- tag ในรายการย่อหน้าเท่าข้อความของรายการ
+
+  {% callout %}
+  ข้อความใน callout
+  {% /callout %}
+
+- {% callout %}
+  tag ต่อจากเครื่องหมายของรายการ
+  {% /callout %}
+
+> {% callout %}
+> tag ใน blockquote
+> {% /callout %}
+
+- blockquote ในรายการ
+
+  > {% callout %}
+  > tag ใน blockquote ในรายการ
+  > {% /callout %}

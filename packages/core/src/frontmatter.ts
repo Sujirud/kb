@@ -1,5 +1,5 @@
 import { isMap, isScalar, LineCounter, parseDocument } from 'yaml';
-import { error, type Issue } from './issue.ts';
+import { error, seeGuide, type Issue } from './issue.ts';
 import { closest } from './suggest.ts';
 
 export interface Frontmatter {
@@ -21,11 +21,13 @@ const empty = (): Frontmatter => ({ title: '', summary: '', tags: [], aliases: [
 /** Reads the YAML between the first two "---" lines; the note text must already be normalized. */
 export function readFrontmatter(path: string, text: string): { frontmatter: Frontmatter; issues: Issue[] } {
   const lines = text.split('\n');
+  const issue = (line: number, col: number, rule: string, message: string) =>
+    error(path, line, col, `frontmatter/${rule}`, message, seeGuide('frontmatter'));
   if (lines[0] !== '---') {
-    return fail(error(path, 1, 1, 'frontmatter/missing', 'The file must start with frontmatter: a "---" line, then title and summary, then "---".'));
+    return fail(issue(1, 1, 'missing', 'The file must start with frontmatter: a "---" line, then title and summary, then "---".'));
   }
   const close = lines.indexOf('---', 1);
-  if (close === -1) return fail(error(path, 1, 1, 'frontmatter/unclosed', 'Frontmatter has no closing "---" line.'));
+  if (close === -1) return fail(issue(1, 1, 'unclosed', 'Frontmatter has no closing "---" line.'));
 
   // The YAML starts on line 2 of the file.
   const counter = new LineCounter();
@@ -37,11 +39,11 @@ export function readFrontmatter(path: string, text: string): { frontmatter: Fron
   if (doc.errors.length > 0) {
     const first = doc.errors[0];
     const { line, col } = at(first.pos[0]);
-    return fail(error(path, line, col, 'frontmatter/invalid-yaml', `Frontmatter is not valid YAML: ${first.message.replace(/\.$/, '')}.`));
+    return fail(issue(line, col, 'invalid-yaml', `Frontmatter is not valid YAML: ${first.message.replace(/\.$/, '')}.`));
   }
   if (doc.contents !== null && !isMap(doc.contents)) {
     const { line, col } = at(doc.contents.range?.[0] ?? 0);
-    return fail(error(path, line, col, 'frontmatter/not-a-map', 'Frontmatter must be "key: value" lines.'));
+    return fail(issue(line, col, 'not-a-map', 'Frontmatter must be "key: value" lines.'));
   }
 
   const keys = new Map<string, { line: number; col: number }>();
@@ -53,7 +55,7 @@ export function readFrontmatter(path: string, text: string): { frontmatter: Fron
   const issues: Issue[] = [];
   const invalid = (key: string, message: string) => {
     const { line, col } = keys.get(key)!;
-    issues.push(error(path, line, col, 'frontmatter/invalid-field', message));
+    issues.push(issue(line, col, 'invalid-field', message));
   };
 
   for (const [key, purpose] of Object.entries(required) as [keyof typeof required, string][]) {
@@ -61,8 +63,8 @@ export function readFrontmatter(path: string, text: string): { frontmatter: Fron
     if (!keys.has(key)) {
       const typo = closest(key, [...keys.keys()].filter((k) => !known.has(k)));
       const where = typo ? keys.get(typo)! : { line: 1, col: 1 };
-      const hint = typo ? `Did you mean "${key}" instead of "${typo}"?` : undefined;
-      issues.push(error(path, where.line, where.col, 'frontmatter/missing-field', `Frontmatter needs "${key}", ${purpose}.`, hint));
+      const suggestion = typo ? ` Did you mean "${key}" instead of "${typo}"?` : '';
+      issues.push(issue(where.line, where.col, 'missing-field', `Frontmatter needs "${key}", ${purpose}.${suggestion}`));
     } else if (typeof value !== 'string' || value.trim() === '') {
       invalid(key, `"${key}" must be non-empty text.`);
     } else {

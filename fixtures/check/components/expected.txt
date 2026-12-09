@@ -1,3 +1,79 @@
+notes/tags/attributes/index.md:6:12 error component/unknown-attribute
+  callout does not accept "tpye". Did you mean "type"?
+  See: npx --no kb catalog callout
+
+notes/tags/attributes/index.md:6:23 error component/unknown-attribute
+  callout does not accept "caption".
+  See: npx --no kb catalog callout
+
+notes/tags/attributes/index.md:10:12 error component/invalid-attribute
+  "type" of callout must be "note", "tip" or "warning".
+  See: npx --no kb catalog callout
+
+notes/tags/attributes/index.md:10:26 error component/invalid-attribute
+  "title" of callout must be string, at most 80 characters.
+  See: npx --no kb catalog callout
+
+notes/tags/attributes/index.md:14:1 error component/unknown-attribute
+  callout does not accept a value without a name; write it as name="value".
+  See: npx --no kb catalog callout
+
+notes/tags/attributes/index.md:19:1 error component/missing-attribute
+  step needs "title" (string, at most 60 characters).
+  See: npx --no kb catalog steps
+
+notes/tags/attributes/index.md:19:9 error component/invalid-attribute
+  "minutes" of step must be integer from 1 to 600.
+  See: npx --no kb catalog steps
+
+notes/tags/attributes/index.md:23:28 error component/unknown-attribute
+  step does not accept "time".
+  See: npx --no kb catalog steps
+
+notes/tags/attributes/index.md:30:4 error component/unknown-attribute
+  callout does not accept "titel". Did you mean "title"?
+  See: npx --no kb catalog callout
+
+notes/tags/attributes/index.md:34:1 error component/invalid-attribute
+  The attributes of callout do not fit: a warning needs a title.
+  See: npx --no kb catalog callout
+
+notes/tags/content/index.md:6:1 error component/invalid-content
+  The content of {% steps %} does not fit: it needs at least one {% step %}.
+  See: npx --no kb catalog steps
+
+notes/tags/layout/index.md:7:3 error tag/indented
+  {% step %} is indented 2 spaces; tags here are not indented, even inside other tags.
+  See: docs/writing.md#components
+
+notes/tags/layout/index.md:8:5 error tag/indented
+  The content of {% step %} is indented 4 spaces; content inside a tag here is not indented.
+  See: docs/writing.md#components
+
+notes/tags/layout/index.md:16:3 error tag/indented
+  {% /callout %} is indented 2 spaces; tags here are not indented, even inside other tags.
+  See: docs/writing.md#components
+
+notes/tags/layout/index.md:20:5 error tag/indented
+  {% callout %} is indented 4 spaces; tags here are indented 2 spaces, like the text of the list item, even inside other tags.
+  See: docs/writing.md#components
+
+notes/tags/layout/index.md:21:5 error tag/indented
+  The content of {% callout %} is indented 4 spaces; content inside a tag here is indented 2 spaces, like the text of the list item.
+  See: docs/writing.md#components
+
+notes/tags/layout/index.md:24:1 error tag/shared-line
+  {% callout %} shares its line with other text, but every tag goes on a line of its own.
+  See: docs/writing.md#components
+
+notes/tags/layout/index.md:31:25 error tag/shared-line
+  {% /callout %} shares its line with other text, but every tag goes on a line of its own.
+  See: docs/writing.md#components
+
+notes/tags/layout/index.md:33:1 error tag/shared-line
+  {% callout %} shares its line with other text, but every tag goes on a line of its own.
+  See: docs/writing.md#components
+
 notes/tags/misplaced/index.md:6:1 error component/misplaced-tag
   {% step %} is used only inside {% steps %}.
   See: npx --no kb catalog steps
@@ -18,8 +94,28 @@ notes/tags/unknown/index.md:15:1 error component/unknown-tag
   Unknown tag "stpe". Did you mean "step"?
   See: npx --no kb catalog steps
 
+notes/tags/unknown/index.md:20:29 error tag/shared-line
+  {% badge %} shares its line with other text, but every tag goes on a line of its own.
+  See: docs/writing.md#components
+
 notes/tags/unknown/index.md:20:29 error component/unknown-tag
   Unknown tag "badge".
   See: npx --no kb catalog
 
-6 errors, 3 notes checked.
+notes/tags/variables/index.md:6:14 error tag/variable
+  {% $name %} is a Markdoc variable, which kb does not support; write the text itself.
+  See: docs/writing.md#components
+
+notes/tags/variables/index.md:6:30 error tag/variable
+  {% $name %} is a Markdoc variable, which kb does not support; write the text itself.
+  See: docs/writing.md#components
+
+notes/tags/variables/index.md:8:1 error tag/function
+  {% upper() %} is a Markdoc function, which kb does not support; write the text itself.
+  See: docs/writing.md#components
+
+notes/tags/variables/index.md:10:27 error tag/variable
+  title=$heading uses a Markdoc variable, which kb does not support; write the value itself.
+  See: docs/writing.md#components
+
+30 errors, 7 notes checked.

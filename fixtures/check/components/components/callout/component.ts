@@ -4,10 +4,12 @@ export default defineComponent({
   name: 'callout',
   category: 'text',
   summary: 'A boxed note, tip or warning set apart from the text around it.',
-  attributes: z.object({
-    type: z.enum(['note', 'tip', 'warning']).default('note').describe('How strongly the box stands out'),
-    title: z.string().max(80).optional().describe('Heading at the top of the box'),
-  }),
+  attributes: z
+    .object({
+      type: z.enum(['note', 'tip', 'warning']).default('note').describe('How strongly the box stands out'),
+      title: z.string().max(80).optional().describe('Heading at the top of the box'),
+    })
+    .refine((a) => a.type !== 'warning' || a.title !== undefined, 'a warning needs a title'),
   toDocument: ({ attributes, children }, context) => [
     { type: 'box', ...(attributes.title && { title: [{ type: 'text', text: attributes.title }] }), blocks: context.blocks(children) },
   ],

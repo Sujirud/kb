@@ -1,4 +1,5 @@
 export { z } from 'zod';
+export { attributeInfo, type AttributeInfo } from './attributes.ts';
 export {
   componentData,
   createRegistry,

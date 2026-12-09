@@ -14,3 +14,13 @@ export function error(path: string, line: number, col: number, rule: string, mes
     ? { path, line, col, severity: 'error', rule, message }
     : { path, line, col, severity: 'error', rule, message, hint };
 }
+
+/** The last line of an error that sends the author to a section of the guide for writing notes. */
+export function seeGuide(section: 'frontmatter' | 'components'): string {
+  return `See: docs/writing.md#${section}`;
+}
+
+/** The last line of an error that sends the author to the catalog, or to one component's page in it. */
+export function seeCatalog(component?: string): string {
+  return component === undefined ? 'See: npx --no kb catalog' : `See: npx --no kb catalog ${component}`;
+}

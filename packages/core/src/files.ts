@@ -1,5 +1,6 @@
 import { error, type Issue } from './issue.ts';
 import type { KbNode } from './markdoc.ts';
+import { escapeRegExp, locate, type Position } from './position.ts';
 
 /** A file in the note's folder that the note uses, such as a picture, and where the note names it. */
 export interface FileReference {
@@ -58,10 +59,7 @@ function insideFolder(src: string): string | undefined {
 }
 
 /** Where the src is written: an inline node only knows the lines of its paragraph, so look for it there. */
-function position(lines: string[], node: KbNode, src: string): { line: number; col: number } {
-  for (let line = node.loc.start; line <= node.loc.end; line++) {
-    const at = lines[line - 1]?.indexOf(`](${src}`) ?? -1;
-    if (at >= 0) return { line, col: at + 3 };
-  }
-  return { line: node.loc.start, col: 1 };
+function position(lines: string[], node: KbNode, src: string): Position {
+  const at = locate(lines, node.loc.start, node.loc.end, new RegExp(escapeRegExp(`](${src}`)));
+  return at ? { line: at.line, col: at.col + 2 } : { line: node.loc.start, col: 1 };
 }

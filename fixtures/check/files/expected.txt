@@ -1,6 +1,5 @@
 notes/net/pictures/index.md:12:13 error file/missing
-  Image file "asets/ok.svg" does not exist in this note's folder.
-  Did you mean "assets/ok.svg"?
+  Image file "asets/ok.svg" does not exist in this note's folder. Did you mean "assets/ok.svg"?
 
 notes/net/pictures/index.md:16:10 error file/missing
   Image file "none.svg" does not exist in this note's folder.

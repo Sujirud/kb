@@ -1,6 +1,7 @@
 import Markdoc from '@markdoc/markdoc';
 import type { Node, ValidationError } from '@markdoc/markdoc';
 import { error, type Issue } from './issue.ts';
+import { layoutIssues } from './layout.ts';
 
 /** 1-based line numbers, both ends included. */
 export interface Range {
@@ -26,9 +27,14 @@ export function parseBody(path: string, text: string): { body: KbNode; issues: I
   const ast = Markdoc.parse(tokens);
   const lines = text.split('\n');
 
-  const issues: Issue[] = [];
+  const { issues, shared } = layoutIssues(path, lines, ast);
   for (const node of [ast, ...ast.walk()]) {
-    for (const e of node.errors) issues.push(syntaxIssue(path, lines, node, e));
+    for (const e of node.errors) {
+      // A tag on a line with other text leaves Markdoc unable to pair it, which the layout error already says.
+      const pairing = e.id === 'missing-closing' || e.id === 'missing-opening';
+      if (pairing && (node.type === 'tag' ? shared.has(node.tag ?? '') : shared.size > 0)) continue;
+      issues.push(syntaxIssue(path, lines, node, e));
+    }
   }
   const [body] = convert(ast, { start: 1, end: lines.length });
   return { body, issues };

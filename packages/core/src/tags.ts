@@ -1,49 +1,177 @@
-import type { Registry } from './component.ts';
-import { error, type Issue } from './issue.ts';
+import { z } from 'zod';
+import { attributeInfo } from './attributes.ts';
+import { componentData, type Registry, type SomeComponent } from './component.ts';
+import { error, seeCatalog, seeGuide, type Issue } from './issue.ts';
 import type { KbNode } from './markdoc.ts';
+import { escapeRegExp, locate, type Position } from './position.ts';
 import { closest } from './suggest.ts';
 
-const CATALOG = 'npx --no kb catalog';
-
 /**
- * Reports each tag that no component defines, and each child tag outside the component it belongs to.
- * A child tag counts as inside anywhere within its component, as an explain inside a question inside a quiz.
+ * Checks each tag against the registry: that a component defines it and it sits where it may, its attributes against
+ * the schema of its component or child tag, and the content its component reads from it.
+ * Markdoc variables and functions are reported too, since nothing gives them a value.
  */
 export function tagIssues(path: string, text: string, body: KbNode, registry: Registry): Issue[] {
   const lines = text.split('\n');
   const issues: Issue[] = [];
+  const found = new Set<string>();
+  const report = (at: Position, rule: string, message: string, hint: string) => {
+    issues.push(error(path, at.line, at.col, rule, message, hint));
+  };
+
+  const checkAttributes = (node: KbNode, tag: string, schema: z.ZodObject, page: string) => {
+    const hint = seeCatalog(page);
+    const known = Object.keys(schema.shape);
+    const written: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(node.attributes)) {
+      const dynamic = dynamicValue(value);
+      if (!known.includes(key)) {
+        report(attributeAt(lines, node, key), 'component/unknown-attribute', unknownAttribute(tag, key, known), hint);
+      } else if (dynamic !== undefined) {
+        const message = `${key}=${spelled(dynamic)} uses ${describe(dynamic)}; write the value itself.`;
+        report(attributeAt(lines, node, key), `tag/${dynamic.kind}`, message, seeGuide('components'));
+      } else {
+        written[key] = value;
+      }
+    }
+    const result = schema.safeParse(written);
+    if (result.success) return;
+    const info = attributeInfo(schema);
+    const reported = new Set<string>();
+    for (const issue of result.error.issues) {
+      const key = issue.path[0];
+      if (typeof key !== 'string') {
+        // A rule over several attributes cannot judge them while one of them is reported above.
+        if (Object.keys(written).length === Object.keys(node.attributes).length) {
+          report(tagAt(lines, node), 'component/invalid-attribute', `The attributes of ${tag} do not fit: ${sentence(issue.message)}`, hint);
+        }
+        continue;
+      }
+      // An attribute left out of `written` was reported above, unless the author never wrote it.
+      if (reported.has(key) || (key in node.attributes && !(key in written))) continue;
+      reported.add(key);
+      const type = info.find((a) => a.name === key)?.type ?? 'another value';
+      if (key in written) report(attributeAt(lines, node, key), 'component/invalid-attribute', `"${key}" of ${tag} must be ${type}.`, hint);
+      else report(tagAt(lines, node), 'component/missing-attribute', `${tag} needs "${key}" (${type}).`, hint);
+    }
+  };
+
+  const checkContent = (node: KbNode, component: SomeComponent) => {
+    try {
+      componentData(component, node);
+    } catch (thrown) {
+      if (!(thrown instanceof z.ZodError)) throw thrown;
+      const message = `The content of {% ${component.name} %} does not fit: ${sentence(thrown.issues[0]?.message ?? 'invalid')}`;
+      report(tagAt(lines, node), 'component/invalid-content', message, seeCatalog(component.name));
+    }
+  };
+
   const visit = (node: KbNode, inside: string[]): void => {
+    if (node.type === 'variable') {
+      const dynamic = dynamicValue(node.attributes.value);
+      if (dynamic !== undefined) {
+        const pattern = dynamic.kind === 'variable' ? `\\{%\\s*\\$${escapeRegExp(dynamic.name)}` : `\\{%\\s*${escapeRegExp(dynamic.name)}\\s*\\(`;
+        const at = locate(lines, node.loc.start, node.loc.end, new RegExp(pattern), found) ?? { line: node.loc.start, col: 1 };
+        report(at, `tag/${dynamic.kind}`, `{% ${spelled(dynamic)} %} is ${describe(dynamic)}; write the text itself.`, seeGuide('components'));
+      }
+      return;
+    }
     let within = inside;
+    let component: SomeComponent | undefined;
+    const before = issues.length;
     if (node.type === 'tag' && node.name !== undefined) {
       const name = node.name;
-      const report = (rule: string, message: string, hint: string) => {
-        issues.push(error(path, node.loc.start, column(lines[node.loc.start - 1] ?? '', name), rule, message, hint));
-      };
       const parents = registry.parents.get(name) ?? [];
-      if (registry.components.has(name)) {
+      // A child tag takes the schema of the nearest component around it that defines it.
+      const parent = inside.findLast((c) => parents.includes(c));
+      component = registry.components.get(name);
+      if (component !== undefined) {
         within = [...inside, name];
-      } else if (parents.some((parent) => inside.includes(parent))) {
-        // A child tag of the component around it.
+        checkAttributes(node, name, component.attributes, name);
+      } else if (parent !== undefined) {
+        const schema = registry.components.get(parent)?.childTags?.[name];
+        if (schema !== undefined) checkAttributes(node, name, schema, parent);
       } else if (parents.length > 0) {
-        const list = parents.map((parent) => `{% ${parent} %}`).join(' or ');
-        report('component/misplaced-tag', `{% ${name} %} is used only inside ${list}.`, `See: ${CATALOG} ${parents[0]}`);
+        const list = parents.map((p) => `{% ${p} %}`).join(' or ');
+        report(tagAt(lines, node), 'component/misplaced-tag', `{% ${name} %} is used only inside ${list}.`, seeCatalog(parents[0]));
       } else {
         const around = inside.at(-1);
         const allowed = inside.flatMap((c) => Object.keys(registry.components.get(c)?.childTags ?? {}));
         const suggestion = closest(name, [...registry.components.keys(), ...allowed]);
         const message = suggestion ? `Unknown tag "${name}". Did you mean "${suggestion}"?` : `Unknown tag "${name}".`;
         // Inside a component, its own page lists the child tags that may go here.
-        report('component/unknown-tag', message, around ? `See: ${CATALOG} ${around}` : `See: ${CATALOG}`);
+        report(tagAt(lines, node), 'component/unknown-tag', message, seeCatalog(around));
       }
     }
     for (const child of node.children) visit(child, within);
+    // The content is read only from a tag that is right in itself, so one mistake gives one error.
+    if (component !== undefined && issues.length === before) checkContent(node, component);
   };
   visit(body, []);
   return issues;
 }
 
-/** Where the tag opens on its line, 1-based. */
-function column(line: string, name: string): number {
-  const at = line.search(new RegExp(`\\{%\\s*${name}(?![\\w-])`));
-  return (at >= 0 ? at : Math.max(0, line.indexOf('{%'))) + 1;
+function unknownAttribute(tag: string, key: string, known: string[]): string {
+  // Markdoc reads a value written without a name, as in {% callout "Note" %}, as the attribute "primary".
+  if (key === 'primary') return `${tag} does not accept a value without a name; write it as name="value".`;
+  const suggestion = closest(key, known);
+  return `${tag} does not accept "${key}".${suggestion ? ` Did you mean "${suggestion}"?` : ''}`;
+}
+
+interface Dynamic {
+  kind: 'variable' | 'function';
+  name: string;
+}
+
+/** The first Markdoc variable or function in a value, which the parser keeps as { variable } or { function }. */
+function dynamicValue(value: unknown): Dynamic | undefined {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const dynamic = dynamicValue(item);
+      if (dynamic !== undefined) return dynamic;
+    }
+    return undefined;
+  }
+  if (typeof value !== 'object' || value === null) return undefined;
+  const record = value as Record<string, unknown>;
+  if (typeof record.variable === 'string') return { kind: 'variable', name: record.variable };
+  if (typeof record.function === 'string') return { kind: 'function', name: record.function };
+  for (const item of Object.values(record)) {
+    const dynamic = dynamicValue(item);
+    if (dynamic !== undefined) return dynamic;
+  }
+  return undefined;
+}
+
+function describe(dynamic: Dynamic): string {
+  return `a Markdoc ${dynamic.kind}, which kb does not support`;
+}
+
+function spelled(dynamic: Dynamic): string {
+  return dynamic.kind === 'variable' ? `$${dynamic.name}` : `${dynamic.name}()`;
+}
+
+/** Where the tag opens, on the first line of its node. */
+function tagAt(lines: string[], node: KbNode): Position {
+  const line = lines[node.loc.start - 1] ?? '';
+  const at = line.search(new RegExp(`\\{%\\s*${escapeRegExp(node.name ?? '')}(?![\\w-])`));
+  return { line: node.loc.start, col: (at >= 0 ? at : Math.max(0, line.indexOf('{%'))) + 1 };
+}
+
+/** Where `key=` is written in the opening tag, which may run over several lines; the tag itself when it is not found. */
+function attributeAt(lines: string[], node: KbNode, key: string): Position {
+  // Markdoc reads #id, .class and an unnamed value as attributes too, so those have no "key=" to find.
+  const pattern = new RegExp(`(?<![\\w$-])${escapeRegExp(key)}\\s*=`);
+  for (let line = node.loc.start; line <= node.loc.end; line++) {
+    const text = lines[line - 1] ?? '';
+    const at = text.search(pattern);
+    if (at >= 0) return { line, col: at + 1 };
+    if (text.includes('%}')) break;
+  }
+  return tagAt(lines, node);
+}
+
+/** Zod's message as the end of a sentence. */
+function sentence(message: string): string {
+  return `${message.replace(/\.$/, '')}.`;
 }

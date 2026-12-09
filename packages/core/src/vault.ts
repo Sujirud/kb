@@ -100,8 +100,10 @@ function missingFileIssues(model: VaultModel): Issue[] {
       const written = reference.path.slice(folder.length);
       const name = written.slice(written.lastIndexOf('/') + 1);
       const sameName = inFolder.filter((file) => file.slice(file.lastIndexOf('/') + 1) === name);
-      const hint = sameName.length === 1 ? `Did you mean "${sameName[0]}"?` : 'Paths start from the note\'s folder, as in assets/diagram.svg.';
-      issues.push(error(note.path, reference.line, reference.col, 'file/missing', `Image file "${written}" does not exist in this note's folder.`, hint));
+      const message = `Image file "${written}" does not exist in this note's folder.`;
+      issues.push(sameName.length === 1
+        ? error(note.path, reference.line, reference.col, 'file/missing', `${message} Did you mean "${sameName[0]}"?`)
+        : error(note.path, reference.line, reference.col, 'file/missing', message, 'Paths start from the note\'s folder, as in assets/diagram.svg.'));
     }
   }
   return issues;
