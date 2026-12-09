@@ -91,16 +91,33 @@ for (const [width, label] of [[1280, 'แสดงแถบข้าง'], [800,
   });
 }
 
-test('the top bar is opaque and blurs nothing behind it', async ({ page }) => {
-  // On iOS 26, a sticky element with a backdrop filter loses its content while the page bounces past its end.
+test('the top bar is fixed and opaque, with nothing blurred behind it', async ({ page }) => {
+  // iOS moves a sticky bar along with the page when it bounces past its end, so the bar slid off the screen;
+  // a fixed bar stays put. A backdrop filter on the sticky bar lost the buttons and left only the blur.
   await page.goto(`${server.url}sequence-number/`);
   const bar = await page.locator('.bar').evaluate((element) => {
     const style = getComputedStyle(element);
-    return { filter: style.backdropFilter || style.getPropertyValue('-webkit-backdrop-filter'), background: style.backgroundColor };
+    return { position: style.position, filter: style.backdropFilter || style.getPropertyValue('-webkit-backdrop-filter'), background: style.backgroundColor };
   });
-  expect(bar.filter).toBe('none');
-  expect(bar.background).toMatch(/^rgb\(/);
+  expect(bar).toEqual({ position: 'fixed', filter: 'none', background: expect.stringMatching(/^rgb\(/) });
 });
+
+for (const [width, hideSidebar, left] of [[1280, false, 272], [1280, true, 0], [390, false, 0]] as const) {
+  test(`the top bar spans the reading column and covers nothing at ${width}px${hideSidebar ? ' with the sidebar hidden' : ''}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`${server.url}sequence-number/`);
+    if (hideSidebar) await page.getByRole('button', { name: 'ซ่อนแถบข้าง' }).click();
+    const bar = await page.locator('.bar').evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return { top: box.top, left: box.left, right: box.right, bottom: box.bottom, viewport: document.documentElement.clientWidth };
+    });
+    expect(bar.top).toBe(0);
+    expect(bar.left).toBe(left);
+    expect(bar.right).toBe(bar.viewport);
+    const crumbs = await page.getByRole('navigation', { name: 'หัวข้อ' }).boundingBox();
+    expect(crumbs!.y).toBeGreaterThanOrEqual(bar.bottom);
+  });
+}
 
 test('a page that matches no note says so and leads home', async ({ page }) => {
   await page.goto(`${server.url}no-such-note/`);
