@@ -1,20 +1,24 @@
-import type { Heading, Note } from '@kb/core';
+import type { Heading, Note, NoteSummary } from '@kb/core';
 import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
 import { CloseIcon, SettingsIcon, TocIcon } from './icons.tsx';
 import { NoteBody } from './markdown.tsx';
 import { useMedia, usePref } from './prefs.ts';
-import { followLink, homeHref } from './router.ts';
+import { followLink, homeHref, scrollToHash } from './router.ts';
 import { BarTools } from './shell.tsx';
 import { sections, type Folder } from './topics.ts';
+import { loadNote } from './vault.ts';
 
 /** Below this width the contents leave the side of the note and open as a sheet from the bottom. */
 const SHEET = '(max-width: 1179px)';
 
-export function NotePage({ tree, note, version }: { tree: Folder; note: Note; version: number }) {
-  const names = note.path.split('/').slice(1, -2);
-  const { title, summary, tags, draft } = note.frontmatter;
+/** The head comes from the note list at once; the body follows when the note file has loaded. */
+export function NotePage({ tree, summary: listed, version }: { tree: Folder; summary: NoteSummary; version: number }) {
+  const loaded = useNote(listed.path, version);
+  const note = loaded && 'note' in loaded ? loaded.note : undefined;
+  const names = listed.path.split('/').slice(1, -2);
+  const { title, summary, tags, draft } = listed.frontmatter;
   // A # heading in the body renders as h2, so it counts as one here too.
-  const contents = note.headings.filter((h) => h.level <= 3).map((h) => ({ ...h, level: Math.max(2, h.level) }));
+  const contents = (note?.headings ?? []).filter((h) => h.level <= 3).map((h) => ({ ...h, level: Math.max(2, h.level) }));
   const hasContents = contents.filter((h) => h.level === 2).length >= 2;
 
   const sheet = useMedia(SHEET);
@@ -24,7 +28,11 @@ export function NotePage({ tree, note, version }: { tree: Folder; note: Note; ve
   const sheetButton = useRef<HTMLButtonElement>(null);
   const sheetClose = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => setSheetOpen(false), [note.slug, sheet]);
+  useEffect(() => setSheetOpen(false), [listed.slug, sheet]);
+
+  useEffect(() => {
+    if (note) scrollToHash();
+  }, [note]);
 
   useEffect(() => {
     if (!sheetOpen) return;
@@ -65,7 +73,7 @@ export function NotePage({ tree, note, version }: { tree: Folder; note: Note; ve
         <header className="note-head">
           {names.length > 0 && <Crumbs tree={tree} names={names} />}
           <h1 className="note-title">
-            {title || note.slug}
+            {title || listed.slug}
             {draft && <span className="badge badge-draft">draft</span>}
           </h1>
           {summary && <p className="summary">{summary}</p>}
@@ -74,7 +82,8 @@ export function NotePage({ tree, note, version }: { tree: Folder; note: Note; ve
           )}
         </header>
         <div className="prose">
-          <NoteBody body={note.body} path={note.path} version={version} />
+          {note && <NoteBody body={note.body} path={note.path} version={version} />}
+          {loaded && 'error' in loaded && <p>โหลดเนื้อหาไม่สำเร็จ: {loaded.error}</p>}
         </div>
       </main>
       {hasContents && (
@@ -83,6 +92,23 @@ export function NotePage({ tree, note, version }: { tree: Folder; note: Note; ve
       {sheet && sheetOpen && <div className="scrim" onClick={closeSheet} />}
     </div>
   );
+}
+
+/** The parsed note at that path; on a reload the previous version stays until the new one is ready. */
+function useNote(path: string, version: number): { note: Note } | { error: string } | undefined {
+  const [state, setState] = useState<{ path: string; result: { note: Note } | { error: string } }>();
+  useEffect(() => {
+    let current = true;
+    loadNote(path, version).then(
+      (note) => current && setState({ path, result: { note } }),
+      // A failed reload keeps the note on screen; a note that is gone leaves the list on the next change.
+      (error: unknown) => current && setState((shown) => (shown?.path === path && 'note' in shown.result ? shown : { path, result: { error: String(error) } })),
+    );
+    return () => {
+      current = false;
+    };
+  }, [path, version]);
+  return state?.path === path ? state.result : undefined;
 }
 
 /** Each folder links to its place in the home page list: its own heading, or the first one under it. */

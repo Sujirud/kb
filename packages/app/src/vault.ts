@@ -1,4 +1,4 @@
-import { normalizeText, type Vault } from '@kb/core';
+import { normalizeText, parse, type Note, type NoteSummary } from '@kb/core';
 
 const base = import.meta.env.BASE_URL;
 
@@ -8,21 +8,18 @@ async function get(url: string): Promise<Response> {
   return res;
 }
 
-const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/');
-
-/** The notes as the local server shows them. */
-export const httpVault: Vault = {
-  async list(prefix) {
-    return (await get(`${base}api/list?prefix=${encodeURIComponent(prefix)}`)).json();
-  },
-  async read(path) {
-    return normalizeText(await (await get(`${base}api/files/${encodePath(path)}`)).text());
-  },
-};
-
-/** The URL of a file under notes/. The version changes with every reload, so a changed image is fetched again. */
+/** The URL of a file under notes/. The version changes with every reload, so a changed file is fetched again. */
 export function fileUrl(path: string, version: number): string {
-  return `${base}api/files/${encodePath(path)}?v=${version}`;
+  return `${base}api/files/${path.split('/').map(encodeURIComponent).join('/')}?v=${version}`;
+}
+
+/** Every note with its frontmatter, sorted by path. */
+export async function loadNoteList(): Promise<NoteSummary[]> {
+  return (await get(`${base}api/notes.json`)).json();
+}
+
+export async function loadNote(path: string, version: number): Promise<Note> {
+  return parse(path, normalizeText(await (await get(fileUrl(path, version))).text()));
 }
 
 /** Calls onChange whenever files under notes/ change; returns a function that stops listening. */

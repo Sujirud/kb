@@ -1,5 +1,5 @@
-import { Fragment } from 'react';
-import { followLink, noteHref } from './router.ts';
+import { Fragment, useEffect } from 'react';
+import { followLink, noteHref, scrollToHash } from './router.ts';
 import { sections, type Folder, type NoteEntry } from './topics.ts';
 
 /** Notes outside every topic folder. Topic ids are folder names, which never contain "_". */
@@ -8,6 +8,7 @@ const UNSORTED = 'ยังไม่จัดหัวข้อ';
 
 export function Home({ tree }: { tree: Folder }) {
   const topics = tree.folders;
+  useEffect(scrollToHash);
   return (
     <main className="home" tabIndex={-1}>
       <h1 className="home-title"><span className="logo logo-lg">kb<b aria-hidden="true">.</b></span></h1>

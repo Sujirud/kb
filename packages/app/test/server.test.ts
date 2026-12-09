@@ -71,9 +71,9 @@ describe('local server', () => {
   });
 
   test('refuses requests from other sites and from opaque origins', async () => {
-    expect((await get('/api/list?prefix=notes', { origin: `http://${host}` })).status).toBe(200);
+    expect((await get('/api/notes.json', { origin: `http://${host}` })).status).toBe(200);
     for (const origin of ['https://evil.example', 'null', `http://127.0.0.1:${Number(new URL(server.url).port) + 1}`]) {
-      for (const urlPath of ['/', '/assets/app.js', '/api/list?prefix=notes', '/api/files/notes/net/tcp/index.md', '/api/events']) {
+      for (const urlPath of ['/', '/assets/app.js', '/api/notes.json', '/api/files/notes/net/tcp/index.md', '/api/events']) {
         const res = await get(urlPath, { origin });
         expect(res.status, `${urlPath} from ${origin}`).toBe(403);
         expect(corsHeaders(res.headers)).toEqual([]);
@@ -87,7 +87,7 @@ describe('local server', () => {
       expect(font.status).toBe(200);
       expect(font.headers['access-control-allow-origin']).toBe('*');
     }
-    for (const urlPath of ['/', '/tcp/', '/assets/app.js', '/api/list?prefix=notes', '/api/files/notes/net/tcp/index.md']) {
+    for (const urlPath of ['/', '/tcp/', '/assets/app.js', '/api/notes.json', '/api/files/notes/net/tcp/index.md']) {
       const res = await get(urlPath, { origin: `http://${host}` });
       expect(res.status, urlPath).toBe(200);
       expect(corsHeaders(res.headers), urlPath).toEqual([]);
@@ -107,9 +107,9 @@ describe('local server', () => {
     expect((await get('/assets/fonts/missing')).status).toBe(404);
   });
 
-  test('lists and reads files under notes/, leaving out hidden ones', async () => {
-    const list = await get('/api/list?prefix=notes/net');
-    expect(JSON.parse(list.body)).toEqual(['notes/net/tcp/index.md']);
+  test('lists the notes with their frontmatter and reads files under notes/, but not hidden ones', async () => {
+    const list = await get('/api/notes.json');
+    expect(JSON.parse(list.body)).toContainEqual(expect.objectContaining({ path: 'notes/net/tcp/index.md', frontmatter: expect.objectContaining({ title: 'TCP' }) }));
     const note = await get('/api/files/notes/net/tcp/index.md');
     expect(note.status).toBe(200);
     expect(note.body).toBe(tcp);
@@ -130,12 +130,6 @@ describe('local server', () => {
       '/api/files/notes/..\\private\\secret.txt',
       `/api/files/${encodeURIComponent(secret)}`,
       `/api/files/notes/${encodeURIComponent(secret)}`,
-      '/api/list?prefix=',
-      '/api/list?prefix=private',
-      '/api/list?prefix=..',
-      '/api/list?prefix=notes/../private',
-      '/api/list?prefix=notes/..%5Cprivate',
-      `/api/list?prefix=${encodeURIComponent(path.join(dir, 'kb'))}`,
       '/..%2Fkb%2Fprivate%2Fsecret.txt',
       '/assets/..%2F..%2Fkb%2Fprivate%2Fsecret.txt',
     ];

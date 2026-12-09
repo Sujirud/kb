@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isHidden } from '@kb/core';
+import { isHidden, listNotes } from '@kb/core';
 import type { NodeVault } from './node-vault.ts';
 
 export interface ServerOptions {
@@ -55,8 +55,8 @@ const TYPES: Record<string, string> = {
 /**
  * Serves the built app, read-only access to notes/ and change events, on 127.0.0.1 only.
  *
- * Routes: /api/list?prefix=notes/… lists files, /api/files/notes/… returns one file as it is on disk,
- * /api/events streams batches of changed vault paths as server-sent events, and every other path is the app.
+ * Routes: /api/notes.json lists every note with its frontmatter, /api/files/notes/… returns one file as it is
+ * on disk, /api/events streams batches of changed vault paths as server-sent events, and every other path is the app.
  */
 export async function startServer({ vault, port, appDir = fileURLToPath(new URL('../dist/', import.meta.url)) }: ServerOptions): Promise<RunningServer> {
   const clients = new Set<ServerResponse>();
@@ -77,7 +77,7 @@ export async function startServer({ vault, port, appDir = fileURLToPath(new URL(
     }
 
     if (url.pathname === '/api/events') return subscribe(req, res);
-    if (url.pathname === '/api/list') return list(url.searchParams.get('prefix') ?? '', res);
+    if (url.pathname === '/api/notes.json') return noteList(res);
     if (url.pathname.startsWith('/api/files/')) return noteFile(url.pathname.slice('/api/files/'.length), res);
     if (url.pathname.startsWith('/api/')) return send(res, 404, 'Not found.');
     if (font) res.setHeader('Access-Control-Allow-Origin', '*');
@@ -92,12 +92,9 @@ export async function startServer({ vault, port, appDir = fileURLToPath(new URL(
     req.on('close', () => clients.delete(res));
   }
 
-  async function list(prefix: string, res: ServerResponse): Promise<void> {
-    const segments = safeSegments(prefix.split('/'));
-    if (segments?.[0] !== 'notes') return send(res, 400, 'The prefix must be notes or a folder inside it.');
-    const files = (await vault.list(segments.join('/'))).filter((file) => !isHidden(file));
+  async function noteList(res: ServerResponse): Promise<void> {
     res.writeHead(200, { 'Content-Type': TYPES['.json'] });
-    res.end(JSON.stringify(files));
+    res.end(JSON.stringify(await listNotes(vault)));
   }
 
   async function noteFile(urlPath: string, res: ServerResponse): Promise<void> {

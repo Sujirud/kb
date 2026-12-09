@@ -1,4 +1,4 @@
-import type { Note } from '@kb/core';
+import type { NoteSummary } from '@kb/core';
 
 export interface NoteEntry {
   slug: string;
@@ -28,7 +28,7 @@ export interface Section {
 const byTitle = new Intl.Collator('th');
 
 /** The topic folders of notes/: folders sorted by name, notes by title in Thai order. */
-export function topicTree(notes: Note[]): Folder {
+export function topicTree(notes: NoteSummary[]): Folder {
   const root: Folder = { name: '', path: [], folders: [], notes: [], count: 0 };
   for (const note of notes) {
     // notes/<topic>/.../<slug>/index.md

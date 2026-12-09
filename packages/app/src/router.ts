@@ -18,23 +18,21 @@ export const noteHref = (slug: string) => `${base}${encodeURIComponent(slug)}/`;
 
 const listeners = new Set<() => void>();
 
-// The first page waits for the notes before it can scroll to a #fragment in the address.
-let pendingScroll: 'hash' | 'hash-or-top' | undefined = 'hash';
+// A #fragment can only be scrolled to once its page has loaded what it shows.
+let hashPending = location.hash !== '';
 
 export function navigate(href: string): void {
   history.pushState(null, '', href);
-  pendingScroll = 'hash-or-top';
+  hashPending = location.hash !== '';
+  if (!hashPending) window.scrollTo(0, 0);
   listeners.forEach((listener) => listener());
 }
 
-/** Call once the page is on screen: scrolls to the #fragment, or to the top after a click on a link. */
-export function scrollAfterNavigation(): void {
-  if (pendingScroll === undefined) return;
-  const id = decodeURIComponent(location.hash.slice(1));
-  const target = id === '' ? null : document.getElementById(id);
-  if (target) target.scrollIntoView();
-  else if (pendingScroll === 'hash-or-top') window.scrollTo(0, 0);
-  pendingScroll = undefined;
+/** A page calls this once its content is on screen, so a link to one of its headings lands there. */
+export function scrollToHash(): void {
+  if (!hashPending) return;
+  hashPending = false;
+  document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
 }
 
 export function useRoute(): Route {

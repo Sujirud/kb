@@ -1,5 +1,5 @@
 import { error, type Issue } from './issue.ts';
-import { parse, type Note } from './note.ts';
+import { parse, summarize, type Note, type NoteSummary } from './note.ts';
 
 /** Reads files by vault-relative path with "/"; text comes back as LF without a byte order mark. */
 export interface Vault {
@@ -30,6 +30,12 @@ export async function loadVault(vault: Vault): Promise<VaultModel> {
   const files = (await vault.list('notes')).filter((path) => !isHidden(path)).sort();
   const notes = await Promise.all(files.filter((path) => NOTE.test(path)).map(async (path) => parse(path, await vault.read(path))));
   return { files, notes };
+}
+
+/** Every note's path, slug and frontmatter, sorted by path; bodies are not parsed. */
+export async function listNotes(vault: Vault): Promise<NoteSummary[]> {
+  const files = (await vault.list('notes')).filter((path) => !isHidden(path) && NOTE.test(path)).sort();
+  return Promise.all(files.map(async (path) => summarize(path, await vault.read(path))));
 }
 
 /** All issues in the vault, or only those inside the given vault-relative files and folders. */

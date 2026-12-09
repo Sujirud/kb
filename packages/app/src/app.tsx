@@ -1,14 +1,14 @@
-import { loadVault, type Note } from '@kb/core';
+import type { NoteSummary } from '@kb/core';
 import { useEffect, useMemo, useState } from 'react';
 import { Home } from './home.tsx';
 import { Missing } from './missing.tsx';
 import { NotePage } from './note-page.tsx';
-import { scrollAfterNavigation, useRoute } from './router.ts';
+import { useRoute } from './router.ts';
 import { Shell } from './shell.tsx';
 import { topicTree } from './topics.ts';
-import { httpVault, watchNotes } from './vault.ts';
+import { loadNoteList, watchNotes } from './vault.ts';
 
-type Loaded = { notes: Note[]; version: number } | { error: string };
+type Loaded = { notes: NoteSummary[]; version: number } | { error: string };
 
 export function App() {
   const route = useRoute();
@@ -19,7 +19,7 @@ export function App() {
     const load = async () => {
       const version = ++latest;
       try {
-        const { notes } = await loadVault(httpVault);
+        const notes = await loadNoteList();
         if (version === latest) setLoaded({ notes, version });
       } catch (error) {
         // After the first load, a failed reload keeps the notes on screen; the next change tries again.
@@ -36,9 +36,7 @@ export function App() {
   const page = !notes ? undefined : route.page === 'home' ? 'home' : note ? 'note' : 'missing';
 
   useEffect(() => {
-    if (!page) return;
-    document.title = page === 'home' ? 'kb' : page === 'note' ? `${note?.frontmatter.title || note?.slug} · kb` : 'ไม่พบหน้านี้ · kb';
-    scrollAfterNavigation();
+    if (page) document.title = page === 'home' ? 'kb' : note ? `${note.frontmatter.title || note.slug} · kb` : 'ไม่พบหน้านี้ · kb';
   });
 
   if (loaded && 'error' in loaded) {
@@ -52,7 +50,7 @@ export function App() {
   if (!loaded) return null;
   return (
     <Shell tree={tree} home={page === 'home'} current={note && { slug: note.slug, folders: note.path.split('/').slice(1, -2) }}>
-      {page === 'home' ? <Home tree={tree} /> : note ? <NotePage tree={tree} note={note} version={loaded.version} /> : <Missing />}
+      {page === 'home' ? <Home tree={tree} /> : note ? <NotePage tree={tree} summary={note} version={loaded.version} /> : <Missing />}
     </Shell>
   );
 }
