@@ -19,7 +19,7 @@ Get-ChildItem notes -Recurse -Filter index.md | Select-String '^(title|summary):
 ## Where a note lives
 
 - A note is a folder holding one `index.md`: `notes/<topic>/<slug>/index.md`. Topic folders only group notes and can nest; a note directly under `notes/` is allowed and is listed as unsorted.
-- The note's folder name is its slug, and its URL on the public website is `/<slug>/`, without the topic folders. A slug is unique across the whole knowledge base, and these are reserved for the app: `404`, `api`, `assets`, `search`, `vendor`, `widgets`.
+- The note's folder name is its slug, and its URL on the public website is `/<slug>/`, without the topic folders. A slug is unique across the whole knowledge base, and a few names are reserved for the app's own paths: `npx --no kb check` reports a slug that uses one, and names them all.
 - Names of every file and folder under `notes/` use only lowercase `a-z`, digits and `-`, plus the file extension. Thai belongs in `title`, never in a name.
 - A note never sits inside another note, and the only Markdown file in a note's folder is `index.md`; any other `.md` file is an error.
 - Files the note uses, such as images, go in its own folder (for example `assets/diagram.svg`). Every file in the folder is published with the note. Large data files and images stay out of the repository.
