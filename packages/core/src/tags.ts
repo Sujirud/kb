@@ -82,15 +82,11 @@ export function tagIssues(path: string, text: string, body: KbNode, registry: Re
     if (node.type === 'tag' && node.name !== undefined) {
       const name = node.name;
       const parents = registry.parents.get(name) ?? [];
-      // A child tag takes the schema of the nearest component around it that defines it.
-      const parent = inside.findLast((c) => parents.includes(c));
+      const found = tagSchema(registry, name, inside);
       component = registry.components.get(name);
-      if (component !== undefined) {
-        within = [...inside, name];
-        checkAttributes(node, name, component.attributes, name);
-      } else if (parent !== undefined) {
-        const schema = registry.components.get(parent)?.childTags?.[name];
-        if (schema !== undefined) checkAttributes(node, name, schema, parent);
+      if (component !== undefined) within = [...inside, name];
+      if (found !== undefined) {
+        checkAttributes(node, name, found.schema, found.page);
       } else if (parents.length > 0) {
         const list = parents.map((p) => `{% ${p} %}`).join(' or ');
         report(tagAt(lines, node), 'component/misplaced-tag', `{% ${name} %} is used only inside ${list}.`, seeCatalog(parents[0]));
@@ -111,6 +107,21 @@ export function tagIssues(path: string, text: string, body: KbNode, registry: Re
   return issues;
 }
 
+/**
+ * The schema of a tag's attributes and the catalog page that explains it, given the components around the tag, from
+ * the outermost in; undefined for a tag that no component defines or a child tag outside its component.
+ */
+export function tagSchema(registry: Registry, name: string, inside: string[]): { schema: z.ZodObject; page: string } | undefined {
+  const component = registry.components.get(name);
+  if (component !== undefined) return { schema: component.attributes, page: name };
+  // A child tag takes the schema of the nearest component around it that defines it.
+  const parents = registry.parents.get(name) ?? [];
+  const parent = inside.findLast((c) => parents.includes(c));
+  if (parent === undefined) return undefined;
+  const schema = registry.components.get(parent)?.childTags?.[name];
+  return schema === undefined ? undefined : { schema, page: parent };
+}
+
 function unknownAttribute(tag: string, key: string, known: string[]): string {
   // Markdoc reads a value written without a name, as in {% callout "Note" %}, as the attribute "primary".
   if (key === 'primary') return `${tag} does not accept a value without a name; write it as name="value".`;
@@ -124,7 +135,7 @@ interface Dynamic {
 }
 
 /** The first Markdoc variable or function in a value, which the parser keeps as { variable } or { function }. */
-function dynamicValue(value: unknown): Dynamic | undefined {
+export function dynamicValue(value: unknown): Dynamic | undefined {
   if (Array.isArray(value)) {
     for (const item of value) {
       const dynamic = dynamicValue(item);

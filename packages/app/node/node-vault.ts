@@ -1,4 +1,4 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import nodePath from 'node:path';
 import type { Vault } from '@kb/core';
 
@@ -46,5 +46,13 @@ export class NodeVault implements Vault {
 
   async read(path: string): Promise<string> {
     return readFile(this.toOsPath(path), 'utf8');
+  }
+
+  /** Replaces a file's text as UTF-8; a hidden file beside it takes the text first, so a crash never leaves half a note. */
+  async write(path: string, text: string): Promise<void> {
+    const target = this.toOsPath(path);
+    const temporary = this.#path.join(this.#path.dirname(target), `.${this.#path.basename(target)}.kb-write`);
+    await writeFile(temporary, text, 'utf8');
+    await rename(temporary, target);
   }
 }

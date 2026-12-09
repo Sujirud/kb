@@ -13,6 +13,8 @@ export interface VaultModel {
   /** Every file under notes/ except hidden ones. */
   files: string[];
   notes: Note[];
+  /** The components the notes were checked against, which kb fmt also orders attributes by. */
+  registry: Registry;
 }
 
 /** Slugs that would collide with other paths of the app, on the website or on the local server. */
@@ -30,7 +32,7 @@ export function isHidden(path: string): boolean {
 export async function loadVault(vault: Vault, registry: Registry): Promise<VaultModel> {
   const files = (await vault.list('notes')).filter((path) => !isHidden(path)).sort();
   const notes = await Promise.all(files.filter((path) => NOTE.test(path)).map(async (path) => parse(path, await vault.read(path), registry)));
-  return { files, notes };
+  return { files, notes, registry };
 }
 
 /** Every note's path, slug and frontmatter, sorted by path; bodies are not parsed. */

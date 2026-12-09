@@ -88,7 +88,13 @@ Text inside the inner tag, not indented.
 
 ## After you write
 
-Run the check over the whole knowledge base, or only the notes you touched, and fix every error until it passes:
+Format the notes you touched. `npx --no kb fmt` makes line endings LF, takes the indentation off tags and their content, puts a blank line around each top-level tag and orders attributes as the component's page lists them, and changes nothing else. It names each file it changed.
+
+```bash
+npx --no kb fmt notes/programming/git-merge-conflict
+```
+
+Then run the check over the whole knowledge base, or only the notes you touched, and fix every error until it passes. An error whose last line starts with `Fix:` is fixed by that command.
 
 ```bash
 npx --no kb check

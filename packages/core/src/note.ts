@@ -3,6 +3,7 @@ import { resolveFiles, type FileReference } from './files.ts';
 import { readFrontmatter, type Frontmatter } from './frontmatter.ts';
 import { resolveHeadings, type Heading } from './headings.ts';
 import type { Issue } from './issue.ts';
+import { indentIssues } from './layout.ts';
 import { parseBody, type KbNode } from './markdoc.ts';
 import { tagIssues } from './tags.ts';
 import { normalizeText } from './text.ts';
@@ -33,7 +34,7 @@ export function parse(path: string, stored: string, registry: Registry): Note {
   const { body, issues: bodyIssues } = parseBody(path, text);
   const headings = resolveHeadings(body);
   const { files, issues: fileIssues } = resolveFiles(path, body, text);
-  const issues = [...frontmatterIssues, ...bodyIssues, ...tagIssues(path, text, body, registry), ...fileIssues];
+  const issues = [...frontmatterIssues, ...bodyIssues, ...tagIssues(path, text, body, registry), ...indentIssues(path, text, body), ...fileIssues];
   return { ...placeOf(path), frontmatter, body, headings, files, issues };
 }
 

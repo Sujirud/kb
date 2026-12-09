@@ -24,3 +24,8 @@ export function seeGuide(section: 'frontmatter' | 'components'): string {
 export function seeCatalog(component?: string): string {
   return component === undefined ? 'See: npx --no kb catalog' : `See: npx --no kb catalog ${component}`;
 }
+
+/** The last line of an error that kb fmt fixes, for the note it is in. */
+export function fixWithFmt(path: string): string {
+  return `Fix: npx --no kb fmt ${path}`;
+}

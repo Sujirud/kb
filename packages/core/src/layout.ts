@@ -1,75 +1,139 @@
 import type { Node } from '@markdoc/markdoc';
-import { error, seeGuide, type Issue } from './issue.ts';
+import { error, fixWithFmt, seeGuide, type Issue } from './issue.ts';
+import type { KbNode, Range } from './markdoc.ts';
 import { escapeRegExp, locate } from './position.ts';
 
-/** Where text starts in the container a node is in: its column, and the line of a list marker that comes before it. */
-interface Base {
-  indent: number;
-  markerLine?: number;
-}
-
 /**
- * Reports each tag that shares its line with other text, and each tag or tag content indented to show nesting.
- * Also gives the names of the tags that share a line: Markdoc then cannot pair them, and its pairing errors would
- * only repeat this one in a confusing way.
+ * Reports each tag that shares its line with other text, from Markdoc's own AST, the only place that says a tag was
+ * read inside a paragraph. Also gives the names of those tags: Markdoc then cannot pair them, and its pairing errors
+ * would only repeat this one in a confusing way.
  */
-export function layoutIssues(path: string, lines: string[], ast: Node): { issues: Issue[]; shared: Set<string> } {
+export function sharedLineIssues(path: string, lines: string[], ast: Node): { issues: Issue[]; shared: Set<string> } {
   const issues: Issue[] = [];
   const shared = new Set<string>();
   const found = new Set<string>();
-
-  const visit = (node: Node, base: Base): void => {
-    if (node.type === 'tag' && node.tag !== undefined) {
-      if (node.inline) {
-        shared.add(node.tag);
-        // An inline tag knows only the lines of its paragraph, so its own line is found in the text.
-        const closing = node.errors.some((e) => e.id === 'missing-opening');
-        const written = closing ? `{% /${node.tag} %}` : `{% ${node.tag} %}`;
-        const pattern = new RegExp(`\\{%\\s*${closing ? '/\\s*' : ''}${escapeRegExp(node.tag)}(?![\\w-])`);
-        // Markdoc lines are 0-based with the end excluded, which are the 1-based lines from start + 1 to end.
-        const [start, end] = [node.lines[0] + 1, Math.max(node.lines[0] + 1, node.lines.at(-1) ?? 0)];
-        const at = locate(lines, start, end, pattern, found) ?? { line: start, col: 1 };
-        const message = `${written} shares its line with other text, but every tag goes on a line of its own.`;
-        issues.push(error(path, at.line, at.col, 'tag/shared-line', message, seeGuide('components')));
-      } else {
-        issues.push(...indentIssues(path, lines, node, node.tag, base));
-      }
-    }
-    let inner = base;
-    if (node.type === 'item') inner = { indent: itemIndent(lines[node.lines[0]] ?? ''), markerLine: node.lines[0] };
-    else if (node.type === 'blockquote') inner = { indent: 0 };
-    for (const child of node.children) visit(child, inner);
-  };
-  visit(ast, { indent: 0 });
+  for (const node of ast.walk()) {
+    if (node.type !== 'tag' || node.tag === undefined || !node.inline) continue;
+    shared.add(node.tag);
+    // An inline tag knows only the lines of its paragraph, so its own line is found in the text.
+    const closing = node.errors.some((e) => e.id === 'missing-opening');
+    const written = closing ? `{% /${node.tag} %}` : `{% ${node.tag} %}`;
+    const pattern = new RegExp(`\\{%\\s*${closing ? '/\\s*' : ''}${escapeRegExp(node.tag)}(?![\\w-])`);
+    // Markdoc lines are 0-based with the end excluded, which are the 1-based lines from start + 1 to end.
+    const [start, end] = [node.lines[0] + 1, Math.max(node.lines[0] + 1, node.lines.at(-1) ?? 0)];
+    const at = locate(lines, start, end, pattern, found) ?? { line: start, col: 1 };
+    const message = `${written} shares its line with other text, but every tag goes on a line of its own.`;
+    issues.push(error(path, at.line, at.col, 'tag/shared-line', message, seeGuide('components')));
+  }
   return { issues, shared };
 }
 
 /** At most one error for a block tag's own lines and one for its content, at the first line that is indented. */
-function indentIssues(path: string, lines: string[], node: Node, name: string, base: Base): Issue[] {
-  const issues: Issue[] = [];
-  const wrong = (index: number) => index !== base.markerLine && indentOf(lines[index] ?? '') !== base.indent;
-  const expected = base.indent === 0 ? 'not indented' : `indented ${spaces(base.indent)}, like the text of the list item`;
-  const report = (index: number, message: string) => {
-    const line = lines[index] ?? '';
-    const col = line.length - unquoted(line).trimStart().length + 1;
-    issues.push(error(path, index + 1, col, 'tag/indented', message, seeGuide('components')));
+export function indentIssues(path: string, text: string, body: KbNode): Issue[] {
+  return measure(body, text.split('\n')).wrong.map((w) => {
+    const expected = w.expected === 0 ? 'not indented' : `indented ${spaces(w.expected)}, like the text of the list item`;
+    const message = w.content
+      ? `The content of ${w.written} is indented ${spaces(w.indent)}; content inside a tag here is ${expected}.`
+      : `${w.written} is indented ${spaces(w.indent)}; tags here are ${expected}, even inside other tags.`;
+    return error(path, w.line, w.col, 'tag/indented', message, fixWithFmt(path));
+  });
+}
+
+/** The lines with every tag and its content indented as `indentIssues` expects; no line is added or taken away. */
+export function fixIndentation(lines: string[], body: KbNode): string[] {
+  const { lead, quoted } = measure(body, lines);
+  return lines.map((line, index) => dedent(line, lead.get(index + 1) ?? 0, quoted.get(index + 1) ?? 0));
+}
+
+interface Wrong {
+  line: number;
+  col: number;
+  /** The tag as written, such as {% step %} or {% /step %}. */
+  written: string;
+  content: boolean;
+  indent: number;
+  expected: number;
+}
+
+/**
+ * Where each tag and its content should start. A tag never adds indentation: its own lines and the first line of each
+ * block in it start where the text of the container starts, which is column 0, or the column of a list item's text.
+ * Each line moves left by a number of columns, a block moving as a whole so lists and code in it keep their shape;
+ * a line is wrong when it moves by a different amount than the block around it. Inside a blockquote, indentation
+ * counts after the ">" markers, so a line can move twice: with the block the quote is in (`lead`, the whitespace
+ * before ">"), and inside the quote (`quoted`, the whitespace after it).
+ */
+function measure(body: KbNode, lines: string[]): { lead: Map<number, number>; quoted: Map<number, number>; wrong: Wrong[] } {
+  const lead = new Map<number, number>();
+  const quoted = new Map<number, number>();
+  const wrong: Wrong[] = [];
+  const text = (line: number) => lines[line - 1] ?? '';
+  const indent = (line: number, inQuote: boolean) => (inQuote ? indentOf(text(line)) : width(/^[ \t]*/.exec(text(line))?.[0] ?? ''));
+  const col = (line: number, inQuote: boolean) => {
+    const value = text(line);
+    return (inQuote ? value.length - unquoted(value).trimStart().length : Math.max(0, value.search(/\S/))) + 1;
+  };
+  const shift = (from: number, to: number, by: number, inQuote: boolean) => {
+    for (let line = from; line <= to; line++) (inQuote ? quoted : lead).set(line, by);
   };
 
-  // A paired tag has the lines [openStart, openEnd, closeStart, closeEnd]; a self-closing one only [start, end].
-  const own = node.lines.length === 4 ? [node.lines[0], node.lines[2]] : [node.lines[0]];
-  const tagLine = own.find(wrong);
-  if (tagLine !== undefined) {
-    const written = tagLine === node.lines[0] ? `{% ${name} %}` : `{% /${name} %}`;
-    const indent = spaces(indentOf(lines[tagLine] ?? ''));
-    report(tagLine, `${written} is indented ${indent}; tags here are ${expected}, even inside other tags.`);
-  }
-  // A tag inside checks its own lines, so only the rest of the content is looked at here.
-  const content = node.children.find((child) => child.type !== 'tag' && !child.inline && child.lines.length > 0 && wrong(child.lines[0]));
-  if (content !== undefined) {
-    const indent = spaces(indentOf(lines[content.lines[0]] ?? ''));
-    report(content.lines[0], `The content of {% ${name} %} is indented ${indent}; content inside a tag here is ${expected}.`);
-  }
-  return issues;
+  // `base` is where text starts once fixed, and `outer` how far the block around the node moves.
+  const visit = (node: KbNode, base: number, outer: number, inQuote: boolean): void => {
+    if (node.type === 'tag') {
+      // A tag without `open` sits inside a paragraph, which moves as a whole.
+      if (node.open !== undefined) visitTag(node, node.open, base, outer, inQuote, undefined);
+      return;
+    }
+    if (node.type === 'item') {
+      const itemBase = itemIndent(inQuote ? unquoted(text(node.loc.start)) : text(node.loc.start)) - outer;
+      // A tag right after the list marker shares the marker's line, which only the list may move.
+      for (const child of node.children) {
+        if (child.type === 'tag' && child.open !== undefined) visitTag(child, child.open, itemBase, outer, inQuote, node.loc.start);
+        else visit(child, itemBase, outer, inQuote);
+      }
+      return;
+    }
+    // Inside a quote, text starts right after the ">" markers, which the block around the quote does not move.
+    if (node.type === 'blockquote') for (const child of node.children) visit(child, 0, 0, true);
+    else for (const child of node.children) visit(child, base, outer, inQuote);
+  };
+
+  const visitTag = (node: KbNode, open: Range, base: number, outer: number, inQuote: boolean, marker: number | undefined) => {
+    const name = node.name ?? '';
+    const closing = node.loc.end > open.end ? node.loc.end : undefined;
+    let reported = false;
+    for (const line of closing === undefined ? [open.start] : [open.start, closing]) {
+      if (line === marker) continue;
+      const by = indent(line, inQuote) - base;
+      if (line === open.start) shift(open.start, open.end, by, inQuote);
+      else shift(line, line, by, inQuote);
+      if (by !== outer && !reported) {
+        const written = line === open.start ? `{% ${name} %}` : `{% /${name} %}`;
+        wrong.push({ line, col: col(line, inQuote), written, content: false, indent: indent(line, inQuote), expected: base + outer });
+        reported = true;
+      }
+    }
+    let contentReported = false;
+    for (const child of node.children) {
+      if (child.type === 'tag' && child.open !== undefined) {
+        visitTag(child, child.open, base, outer, inQuote, undefined);
+        continue;
+      }
+      // Only a block between the opening and the closing tag is content; a node without lines of its own has the tag's.
+      const first = child.loc.start;
+      if (first <= open.end || (closing !== undefined && first >= closing)) continue;
+      const by = indent(first, inQuote) - base;
+      shift(first, child.loc.end, by, inQuote);
+      if (by !== outer && !contentReported) {
+        wrong.push({ line: first, col: col(first, inQuote), written: `{% ${name} %}`, content: true, indent: indent(first, inQuote), expected: base + outer });
+        contentReported = true;
+      }
+      visit(child, base, by, inQuote);
+    }
+  };
+
+  visit(body, 0, 0, false);
+  return { lead, quoted, wrong };
 }
 
 /** The column where a list item's text starts, by the CommonMark rule: 1 to 4 spaces after the marker, else 1. */
@@ -84,6 +148,18 @@ function itemIndent(line: string): number {
 /** How far the text of a line starts, counted inside any blockquote it is in. */
 function indentOf(line: string): number {
   return width(/^[ \t]*/.exec(unquoted(line))?.[0] ?? '');
+}
+
+/** The line moved left by `lead` columns of its leading whitespace, then by `inQuote` columns after any ">" markers. */
+function dedent(line: string, lead: number, inQuote: number): string {
+  const take = (text: string, by: number) => {
+    const whitespace = /^[ \t]*/.exec(text)?.[0] ?? '';
+    return by <= 0 ? text : ' '.repeat(Math.max(0, width(whitespace) - by)) + text.slice(whitespace.length);
+  };
+  const moved = take(line, lead);
+  if (inQuote <= 0) return moved;
+  const rest = unquoted(moved);
+  return moved.slice(0, moved.length - rest.length) + take(rest, inQuote);
 }
 
 function unquoted(line: string): string {

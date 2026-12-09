@@ -1,7 +1,7 @@
 import Markdoc from '@markdoc/markdoc';
 import type { Node, ValidationError } from '@markdoc/markdoc';
 import { error, type Issue } from './issue.ts';
-import { layoutIssues } from './layout.ts';
+import { sharedLineIssues } from './layout.ts';
 
 /** 1-based line numbers, both ends included. */
 export interface Range {
@@ -16,6 +16,8 @@ export interface KbNode {
   attributes: Record<string, unknown>;
   children: KbNode[];
   loc: Range;
+  /** The lines of the opening tag, for a tag on lines of its own; a tag inside a paragraph has none. */
+  open?: Range;
 }
 
 /** Parses the whole note text, frontmatter included, so line numbers match the file. */
@@ -27,7 +29,7 @@ export function parseBody(path: string, text: string): { body: KbNode; issues: I
   const ast = Markdoc.parse(tokens);
   const lines = text.split('\n');
 
-  const { issues, shared } = layoutIssues(path, lines, ast);
+  const { issues, shared } = sharedLineIssues(path, lines, ast);
   for (const node of [ast, ...ast.walk()]) {
     for (const e of node.errors) {
       // A tag on a line with other text leaves Markdoc unable to pair it, which the layout error already says.
@@ -59,6 +61,8 @@ function convert(node: Node, parent: Range): KbNode[] {
     loc,
   };
   if (node.tag !== undefined) kb.name = node.tag;
+  // The opening tag ends where its second line number says, as an exclusive 0-based line, which is its last 1-based line.
+  if (node.type === 'tag' && !node.inline && node.lines.length >= 2) kb.open = { start: loc.start, end: node.lines[1] };
   return [kb];
 }
 

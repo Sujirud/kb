@@ -44,23 +44,23 @@ notes/tags/content/index.md:6:1 error component/invalid-content
 
 notes/tags/layout/index.md:7:3 error tag/indented
   {% step %} is indented 2 spaces; tags here are not indented, even inside other tags.
-  See: docs/writing.md#components
+  Fix: npx --no kb fmt notes/tags/layout/index.md
 
 notes/tags/layout/index.md:8:5 error tag/indented
   The content of {% step %} is indented 4 spaces; content inside a tag here is not indented.
-  See: docs/writing.md#components
+  Fix: npx --no kb fmt notes/tags/layout/index.md
 
 notes/tags/layout/index.md:16:3 error tag/indented
   {% /callout %} is indented 2 spaces; tags here are not indented, even inside other tags.
-  See: docs/writing.md#components
+  Fix: npx --no kb fmt notes/tags/layout/index.md
 
 notes/tags/layout/index.md:20:5 error tag/indented
   {% callout %} is indented 4 spaces; tags here are indented 2 spaces, like the text of the list item, even inside other tags.
-  See: docs/writing.md#components
+  Fix: npx --no kb fmt notes/tags/layout/index.md
 
 notes/tags/layout/index.md:21:5 error tag/indented
   The content of {% callout %} is indented 4 spaces; content inside a tag here is indented 2 spaces, like the text of the list item.
-  See: docs/writing.md#components
+  Fix: npx --no kb fmt notes/tags/layout/index.md
 
 notes/tags/layout/index.md:24:1 error tag/shared-line
   {% callout %} shares its line with other text, but every tag goes on a line of its own.

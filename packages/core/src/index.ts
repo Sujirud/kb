@@ -13,6 +13,7 @@ export {
 } from './component.ts';
 export { toDocBlocks, type DocBlock, type Inline } from './document.ts';
 export type { FileReference } from './files.ts';
+export { editTagAttributes, format } from './format.ts';
 export type { Frontmatter } from './frontmatter.ts';
 export type { Heading } from './headings.ts';
 export type { Issue } from './issue.ts';

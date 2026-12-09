@@ -1,5 +1,6 @@
 import { catalog } from './catalog.ts';
 import { check } from './check.ts';
+import { fmt } from './fmt.ts';
 import type { Output } from './output.ts';
 import { serve } from './serve.ts';
 import { site } from './site.ts';
@@ -15,6 +16,11 @@ const commands: Record<string, Command> = {
     usage: 'check [paths]',
     summary: 'Check every note, or report only on the given files and folders',
     run: check,
+  },
+  fmt: {
+    usage: 'fmt [paths]',
+    summary: 'Fix line endings and the layout of tags in every note, or in the given files and folders',
+    run: fmt,
   },
   catalog: {
     usage: 'catalog [name]',
