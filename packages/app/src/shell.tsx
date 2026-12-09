@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronIcon, CloseIcon, MenuIcon, MoonIcon, SidebarIcon, SunIcon } from './icons.tsx';
-import { useMedia, usePref } from './prefs.ts';
+import { useMedia, usePref, useRootPref } from './prefs.ts';
 import { followLink, homeHref, noteHref } from './router.ts';
 import type { Folder, NoteEntry } from './topics.ts';
 
@@ -167,19 +167,10 @@ function NoteItem({ note, current }: { note: NoteEntry; current?: Current }) {
   );
 }
 
-/** The theme key matches public/theme.js, which applies the saved theme before the first paint. */
 function ThemeButton() {
-  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark');
-  const toggle = () => {
-    const theme = dark ? 'light' : 'dark';
-    document.documentElement.dataset.theme = theme;
-    try {
-      localStorage.setItem('kb-theme', theme);
-    } catch {
-      // The theme then lasts until the page closes.
-    }
-    setDark(!dark);
-  };
+  const [theme, setTheme] = useRootPref<'light' | 'dark'>('theme', 'light');
+  const dark = theme === 'dark';
+  const toggle = () => setTheme(dark ? 'light' : 'dark');
   return (
     <button className="icon-btn" type="button" onClick={toggle} aria-label={dark ? 'เปลี่ยนเป็นโหมดสว่าง' : 'เปลี่ยนเป็นโหมดมืด'} data-tip={dark ? 'โหมดสว่าง' : 'โหมดมืด'} data-tip-end="">
       {dark ? <SunIcon /> : <MoonIcon />}

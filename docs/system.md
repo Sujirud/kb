@@ -40,7 +40,7 @@ The base path (`--base`) is set at build time, so moving the site to another add
 
 - **Local server**: listens on `127.0.0.1` only and checks `Host` on every request, which stops DNS rebinding. A request whose `Origin` is another site or `null` gets 403, and no response carries CORS headers, except files under `assets/fonts/`: those answer any origin with `Access-Control-Allow-Origin: *`, because documents with an opaque origin request fonts with `Origin: null`, and the same files are public on the website anyway. Only `GET` is served.
 - **Paths**: the server reads only under `notes/`, and rejects a path with an empty segment, a segment starting with `.`, or `/`, `\`, `:` or NUL inside a segment. Note files are sent with `Content-Security-Policy: sandbox`, so an HTML or SVG file opened directly cannot run script as the app.
-- **App pages** have the CSP `default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'` (`APP_CSP` in `packages/app/node/server.ts`): a header from the local server, a meta tag on the website because GitHub Pages cannot set headers. No inline script; `public/theme.js` sets the theme before the first paint.
+- **App pages** have the CSP `default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'` (`APP_CSP` in `packages/app/node/server.ts`): a header from the local server, a meta tag on the website because GitHub Pages cannot set headers. No inline script; `public/prefs.js` applies the reader's saved display preferences, such as the theme, before the first paint.
 - **The website** cannot sandbox note files the same way. That is acceptable because every file comes from this repository, and the site has no cookies or secrets.
 
 ## Code rules
@@ -54,6 +54,7 @@ The base path (`--base`) is set at build time, so moving the site to another add
 - The CLI never imports a `.tsx` file: Node cannot run JSX.
 - Fonts live in `packages/app/public/assets/fonts/` with unhashed names, because the server's font exemption matches that path.
 - Every font size in the note column is a size times `--text-scale`, or an em of one, never a fixed `px`: that one variable sizes all of a note's text, including every component in it. The sidebar, the top bar and the contents never use it.
+- A display preference that CSS reads, such as the theme, is a `data-*` attribute on `<html>`: `public/prefs.js` sets the saved value before the first paint, and `useRootPref` keeps it and `localStorage` (`kb-<name>`) in step. Adding one means a line in each.
 - Dependencies are pinned exactly (`.npmrc` has `save-exact`), and Node is pinned by `.node-version`, so every machine and the workflow run the same Node and ICU.
 - npm scripts are plain Node, never shell-specific commands.
 - Error messages and AI-facing docs are English; UI text, `README.md` and `docs/manual.md` are Thai.
