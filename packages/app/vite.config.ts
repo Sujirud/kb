@@ -1,11 +1,28 @@
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+
+// Every page loads the entry chunk, which holds React, Markdoc, YAML and the Zod of the components and so passes
+// Vite's default limit of 500 kB; it warns when it grows well past that.
+const ENTRY_LIMIT_KB = 700;
+
+function entrySize(): Plugin {
+  return {
+    name: 'kb-entry-size',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      for (const chunk of Object.values(bundle)) {
+        const kb = chunk.type === 'chunk' && chunk.isEntry ? chunk.code.length / 1000 : 0;
+        if (kb > ENTRY_LIMIT_KB) this.warn(`${chunk.fileName} is ${Math.round(kb)} kB, and every page loads it: keep it under ${ENTRY_LIMIT_KB} kB.`);
+      }
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), entrySize()],
   build: {
-    // Every note page needs the main chunk, which holds React, Markdoc, YAML and the Zod of the components and so
-    // passes Vite's default limit of 500 kB; a chunk that grows well past that still warns.
-    chunkSizeWarningLimit: 700,
+    // Chunks that load only when a note needs them may be larger: Mermaid's load only for a note with a diagram,
+    // and its ELK layout, about 1.5 MB, only for a diagram that asks for that layout.
+    chunkSizeWarningLimit: 1600,
   },
 });

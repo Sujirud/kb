@@ -20,11 +20,20 @@ export interface DocumentContext {
   inline(nodes: KbNode[]): Inline[];
 }
 
+/** The reader's theme, which a view that draws its own colours, such as a diagram, follows. */
+export type Theme = 'light' | 'dark';
+
 /** What the app passes to a component's view; R is what the app renders nodes as. */
 export interface ViewProps<A = Record<string, unknown>, C = KbNode[], R = unknown> {
   data: ComponentData<A, C>;
   /** Renders nodes of the note, such as the tag's content, the way the rest of the note is rendered. */
   markdown(nodes: KbNode[]): R;
+  theme: Theme;
+  /**
+   * The app's error box, for a view to show in its place when its content cannot be shown, such as a diagram with
+   * a syntax error: a Thai title, the English message, and the line of the problem within the content, from 1.
+   */
+  errorBox(problem: { title: string; message: string; line?: number }): R;
 }
 
 export interface ComponentDefinition<A extends z.ZodObject = z.ZodObject, C = KbNode[]> {

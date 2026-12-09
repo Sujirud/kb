@@ -1,6 +1,17 @@
-import { componentData, componentOf, createRegistry, type Issue, type KbNode, type SomeComponent, type ViewProps } from '@kb/core';
+import {
+  componentData,
+  componentOf,
+  createRegistry,
+  type ComponentData,
+  type Issue,
+  type KbNode,
+  type SomeComponent,
+  type Theme,
+  type ViewProps,
+} from '@kb/core';
 import { Component, createContext, useContext, type ComponentType, type ReactNode } from 'react';
 import { ErrorBox } from './error-box.tsx';
+import { rootPref, useRootPref } from './prefs.ts';
 
 /**
  * Every component in components/ of this repository, found by the build, so a new folder needs no list to edit:
@@ -15,23 +26,49 @@ export const registry = createRegistry(
   ),
 );
 
-type View = ComponentType<ViewProps<Record<string, unknown>, unknown, ReactNode>>;
+/**
+ * What a component's render() loads: the view, and optionally `prepare`, which readies what the view shows for
+ * the given uses of the component, such as diagrams to draw, before the note shows.
+ */
+interface ViewModule {
+  default: ComponentType<ViewProps<Record<string, unknown>, unknown, ReactNode>>;
+  prepare?(uses: ComponentData<Record<string, unknown>, unknown>[], theme: Theme): Promise<void>;
+}
 
-const views = new Map<SomeComponent, View>();
+const views = new Map<SomeComponent, ViewModule>();
 
 /**
- * Loads the views of the components a note uses. The note waits for them, so it appears whole: a view that came
- * later would push the text below it down, after a link to a heading has already scrolled to it.
+ * Loads the views of the components a note uses, and what each prepares. The note waits for them, so it appears
+ * whole: a view that came later would push the text below it down, after a link to a heading has already scrolled
+ * to it.
  */
 export async function loadViews(body: KbNode): Promise<void> {
-  const used = new Set<SomeComponent>();
+  const used = new Map<SomeComponent, ComponentData<Record<string, unknown>, unknown>[]>();
   const visit = (node: KbNode) => {
     const component = componentOf(registry, node);
-    if (component && !views.has(component)) used.add(component);
+    if (component) {
+      const uses = used.get(component) ?? [];
+      used.set(component, uses);
+      try {
+        uses.push(componentData(component, node));
+      } catch {
+        // A use the schemas reject shows an error box, with nothing to prepare.
+      }
+    }
     node.children.forEach(visit);
   };
   visit(body);
-  await Promise.all([...used].map(async (component) => views.set(component, (await component.render()).default as View)));
+  const theme = rootPref<Theme>('theme', 'light');
+  await Promise.all(
+    [...used].map(async ([component, uses]) => {
+      let view = views.get(component);
+      if (view === undefined) {
+        view = (await component.render()) as ViewModule;
+        views.set(component, view);
+      }
+      await view.prepare?.(uses, theme);
+    }),
+  );
 }
 
 /** The note whose body is showing: its path and issues place an error box. */
@@ -57,6 +94,7 @@ const failed = (component: SomeComponent) => `องค์ประกอบ ${c
 
 function ComponentView({ component, node, markdown }: TagProps) {
   const { path, issues } = useContext(NoteFile);
+  const [theme] = useRootPref<Theme>('theme', 'light');
   let data;
   try {
     data = componentData(component, node);
@@ -67,9 +105,14 @@ function ComponentView({ component, node, markdown }: TagProps) {
     const message = issue.hint === undefined ? issue.message : `${issue.message}\n${issue.hint}`;
     return <ErrorBox title={failed(component)} message={message} where={`${path}:${issue.line}:${issue.col}`} />;
   }
-  const View = views.get(component);
+  const View = views.get(component)?.default;
   if (View === undefined) throw new Error(`The view of ${component.name} was not loaded before its note was shown.`);
-  return <View data={data} markdown={markdown} />;
+  // The content starts below the opening tag, or below the opening line of a fence.
+  const start = node.open?.end ?? node.loc.start;
+  const errorBox = ({ title, message, line }: { title: string; message: string; line?: number }) => (
+    <ErrorBox title={title} message={message} where={`${path}:${line === undefined ? node.loc.start : start + line}`} />
+  );
+  return <View data={data} markdown={markdown} theme={theme} errorBox={errorBox} />;
 }
 
 /** Shows an error box in place of a component that throws, so the rest of the note still shows. */

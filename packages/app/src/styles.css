@@ -13,7 +13,7 @@
 
   --paper: #FAF7F0;      /* page */
   --paper-2: #F3EEE4;    /* sidebar */
-  --card: #FFFDF9;       /* cards, popovers, the contents sheet */
+  --card: #FFFDF9;       /* cards, popovers, figures, the contents sheet */
   --ink: #2A2833;        /* text */
   --ink-2: #605B6A;      /* secondary text */
   --rule: #E7E0D2;       /* hairlines */
@@ -28,10 +28,12 @@
   --tip-bg: #E5F1DC; --tip-ink: #2F6B1F;
   --warn-bg: #FCE5D8; --warn-ink: #A4401A;
   --bad: #B3261E; --bad-bg: #FBE4E1;   /* error boxes */
+  --dg-node: #FFF4C7; --dg-node-line: #D9B84A; --dg-line: #2950B0;   /* Mermaid diagrams */
   --overlay: rgba(42, 40, 51, .35);
   --hover: rgba(42, 40, 51, .06);   /* tint under the pointer, on any surface */
   --press: rgba(42, 40, 51, .11);   /* tint while pressed, and for a pressed toggle */
   --selection: rgba(41, 80, 176, .14);
+  --shadow: 0 10px 24px -20px rgba(42, 40, 51, .45);   /* figures */
   --shadow-pop: 0 12px 32px -12px rgba(42, 40, 51, .30), 0 2px 6px rgba(42, 40, 51, .08);  /* popovers float above the page */
 
   --r-sm: 6px; --r: 10px; --r-lg: 14px;
@@ -58,8 +60,10 @@
   --tip-bg: #1F2A1C; --tip-ink: #9BD585;
   --warn-bg: #33211A; --warn-ink: #F4A07A;
   --bad: #F2877E; --bad-bg: #351F1D;
+  --dg-node: #3A3424; --dg-node-line: #8E7A3A; --dg-line: #9DB8FF;
   --overlay: rgba(0, 0, 0, .55);
   --selection: rgba(157, 184, 255, .14);
+  --shadow: 0 10px 24px -18px rgba(0, 0, 0, .8);
   --shadow-pop: 0 16px 40px -12px rgba(0, 0, 0, .7), 0 2px 6px rgba(0, 0, 0, .4);
   --hover: rgba(236, 230, 218, .07); --press: rgba(236, 230, 218, .12);
 }
@@ -169,7 +173,8 @@ svg { display: block; max-width: 100%; height: auto; }
 .tree li a:hover { background: var(--hover); color: var(--ink); }
 .tree li a[aria-current="page"] { color: var(--ink); font-weight: 600; background: linear-gradient(transparent 52%, var(--marker) 52%, var(--marker) 92%, transparent 92%); }
 .tree li a .badge { margin-left: 6px; height: 20px; font-size: 12px; vertical-align: 1px; }
-.main { min-width: 0; padding-top: var(--bar-h); }
+/* a container, so a figure can tell whether the main area has room for it to grow past the column */
+.main { min-width: 0; padding-top: var(--bar-h); container: main / inline-size; }
 /* position: fixed, since iOS moves a sticky element along with the page when the page bounces past its end,
    and a sticky element with a backdrop filter can lose its content there while the blur stays.
    The build adds the -webkit- form for older Safari; writing both makes it keep only that one. */
@@ -220,6 +225,9 @@ svg { display: block; max-width: 100%; height: auto; }
 .prose th, .prose td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
 .prose th { font-weight: 600; color: var(--ink-2); font-size: calc(var(--fs-caption) * var(--text-scale)); }
 .table-wrap { overflow-x: auto; }
+
+/* a figure, such as a diagram, in a frame */
+.figure-box { margin-inline: 0; border-radius: var(--r); background: var(--card); border: 1px solid var(--rule); box-shadow: var(--shadow); padding: 20px; }
 
 /* a component that cannot be shown, in its place; the rest of the note shows as usual */
 .error-box { border: 1px dashed var(--bad); background: var(--bad-bg); border-radius: var(--r); padding: 14px 18px; font-size: calc(16px * var(--text-scale)); line-height: 1.7; }
@@ -284,6 +292,12 @@ svg { display: block; max-width: 100%; height: auto; }
   :root[data-toc="hidden"] .note-grid { grid-template-columns: minmax(0, var(--measure)); }
   :root[data-toc="hidden"] .toc { display: none; }
 }
+/* A wide figure grows past the text column only when the contents do not sit beside it and the main area has room. */
+@container main (min-width: 840px) {
+  .no-toc .wide { margin-inline: -64px; }
+  @media (max-width: 1179px) { .wide { margin-inline: -64px; } }
+  @media (min-width: 1180px) { :root[data-toc="hidden"] .wide { margin-inline: -64px; } }
+}
 @media (max-width: 899px) {
   .app { grid-template-columns: minmax(0, 1fr); }
   .bar { left: 0; }
@@ -296,6 +310,7 @@ svg { display: block; max-width: 100%; height: auto; }
   .note-grid { padding: 8px 20px 96px; }
   /* Only a code block that spans the column can reach the screen's edges; one in a list or a box stays inside it. */
   .prose > pre { margin-inline: -20px; border-radius: 0; }
+  .figure-box { padding: 16px; }
   .home { padding: 16px 20px 96px; }
   .home-title { font-size: 32px; }
   .topic { margin-top: 44px; }

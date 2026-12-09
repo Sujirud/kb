@@ -11,6 +11,7 @@ export {
   type DocumentContext,
   type Registry,
   type SomeComponent,
+  type Theme,
   type ViewProps,
 } from './component.ts';
 export { toDocBlocks, type DocBlock, type Inline } from './document.ts';

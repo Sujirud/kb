@@ -1,0 +1,17 @@
+/* Labels are drawn at 16px and follow the reader's text size. A diagram shrinks to fit its frame, and to 320px
+   high, only until its labels reach 75% of that (12px at 100%); past that it starts at the left and scrolls
+   sideways inside the frame. Mermaid.tsx sets --dg-w and --dg-h from the viewBox. */
+.dg-scroll { overflow-x: auto; overflow-y: hidden; }
+.dg-scroll > svg {
+  --real: calc(var(--dg-w) * 1px * var(--text-scale));
+  display: block; margin: 0 auto; max-width: none; height: auto; aspect-ratio: var(--dg-w) / var(--dg-h);
+  width: max(calc(var(--real) * .75), min(var(--real), 100%, calc(320px * var(--dg-w) / var(--dg-h))));
+}
+/* the side that still has more to show fades out; a keyboard user gets the focus ring instead */
+.dg-scroll.is-over { --fade: 28px; mask-image: linear-gradient(to right, var(--fade-l, #000), #000 var(--fade), #000 calc(100% - var(--fade)), var(--fade-r, #000)); }
+.dg-scroll.is-over:not(.at-start) { --fade-l: transparent; }
+.dg-scroll.is-over:not(.at-end) { --fade-r: transparent; }
+.dg-scroll:focus-visible { mask-image: none; }
+.dg-hint { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; font-size: calc(13px * var(--text-scale)); line-height: 1.4; color: var(--ink-2); }
+.dg-hint[hidden] { display: none; }
+.dg-hint svg { width: 16px; height: 16px; flex: none; }

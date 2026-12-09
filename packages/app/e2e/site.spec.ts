@@ -12,7 +12,8 @@ test.beforeAll(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'kb-site-'));
   const vault = path.join(root, 'vault');
   await cp(path.join(import.meta.dirname, '../../../fixtures/check/valid'), vault, { recursive: true });
-  // A component's view and stylesheet load apart from the main chunk, and must be found under the base path too.
+  // A component's view and stylesheet load apart from the main chunk, as Mermaid does for the note's diagram, and
+  // must be found under the base path too.
   await appendFile(path.join(vault, 'notes/networking/tcp-handshake/index.md'), '\n{% callout %}\nกล่องท้ายโน้ต\n{% /callout %}\n');
   await mkdir(path.join(vault, 'notes/networking/udp-draft'));
   await writeFile(path.join(vault, 'notes/networking/udp-draft/index.md'), '---\ntitle: UDP draft\nsummary: s\ndraft: true\n---\n');
@@ -45,6 +46,7 @@ test('a shared link opens on its note, and the page names the note before any sc
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('TCP handshake');
   await expect(page.getByRole('cell', { name: 'SYN' })).toBeVisible();
   await expect(page.getByRole('note')).toContainText('กล่องท้ายโน้ต');
+  await expect(page.locator('figure svg[aria-roledescription]')).toContainText('SYN (seq=x)');
   await expect(page.getByRole('img')).toHaveJSProperty('complete', true);
   expect(await page.getByRole('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   const fonts = await page.evaluate(async () => {

@@ -28,6 +28,11 @@ const onRootPrefChange = (listener: () => void) => {
   };
 };
 
+/** The value of a display preference now, for code outside React that must follow it. */
+export function rootPref<T extends string>(name: string, fallback: T): T {
+  return (document.documentElement.getAttribute(`data-${name}`) as T | null) ?? fallback;
+}
+
 /**
  * A display preference that CSS reads from a data attribute on <html>. public/prefs.js sets the saved value
  * before the first paint; this changes the attribute and the saved value together, and every component that
@@ -35,7 +40,7 @@ const onRootPrefChange = (listener: () => void) => {
  */
 export function useRootPref<T extends string>(name: string, fallback: T): [T, (value: T) => void] {
   const root = document.documentElement;
-  const value = useSyncExternalStore(onRootPrefChange, () => root.getAttribute(`data-${name}`) as T | null);
+  const value = useSyncExternalStore(onRootPrefChange, () => rootPref(name, fallback));
   const set = (next: T) => {
     root.setAttribute(`data-${name}`, next);
     for (const listener of rootPrefChanged) listener();
@@ -45,7 +50,7 @@ export function useRootPref<T extends string>(name: string, fallback: T): [T, (v
       // The choice then lasts until the page closes.
     }
   };
-  return [value ?? fallback, set];
+  return [value, set];
 }
 
 export function useMedia(query: string): boolean {

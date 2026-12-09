@@ -1,7 +1,7 @@
 import { appendFile, cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { expect, test, type Request } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 import { NodeVault, startServer, type RunningServer } from '../node/index.ts';
 
 let root: string;
@@ -11,14 +11,22 @@ test.beforeAll(async () => {
   // A copy, because the tests that follow changes edit its files.
   root = await mkdtemp(path.join(tmpdir(), 'kb-e2e-'));
   await cp(path.join(import.meta.dirname, '../../../fixtures/check/valid'), root, { recursive: true });
-  // The note the text size test opens holds every component the app shows, since each must scale with the text.
-  await appendFile(path.join(root, 'notes/networking/tcp-handshake/index.md'), '\n{% callout type="tip" title="จำง่ายๆ" %}\nSYN ขอ, SYN-ACK รับและขอกลับ, ACK รับ\n{% /callout %}\n');
+  // The note the text size test opens holds every component the app shows, since each must scale with the text:
+  // it has a diagram that fits already, and gets one that scrolls sideways and one that cannot be drawn.
+  const callout = '{% callout type="tip" title="จำง่ายๆ" %}\nSYN ขอ, SYN-ACK รับและขอกลับ, ACK รับ\n{% /callout %}';
+  await appendFile(path.join(root, 'notes/networking/tcp-handshake/index.md'), `\n${callout}\n\n${diagram(wide)}\n\n${diagram(broken)}\n`);
   // A long note with contents, for the top bar's contents button and for reading at another text size.
   const sentence = 'ประโยคที่ยาวพอให้ย่อหน้าตัดเป็นหลายบรรทัดในคอลัมน์ของโน้ต ';
   const filler = (from: number) => Array.from({ length: 30 }, (_, i) => `ย่อหน้าที่ ${from + i} ${sentence.repeat(4)}`).join('\n\n');
   await mkdir(path.join(root, 'notes/misc/reading'), { recursive: true });
   const box = `{% callout type="warning" title="กล่องกลางทาง" %}\nย่อหน้าในกล่อง ${sentence.repeat(4)}\n{% /callout %}`;
-  await writeFile(path.join(root, 'notes/misc/reading/index.md'), `---\ntitle: การอ่านยาว\nsummary: s\n---\n\n## ส่วนแรก\n\n${filler(1)}\n\n## ส่วนที่สอง\n\n${filler(31)}\n\n${box}\n\n${filler(61)}\n`);
+  await writeFile(
+    path.join(root, 'notes/misc/reading/index.md'),
+    `---\ntitle: การอ่านยาว\nsummary: s\n---\n\n## ส่วนแรก\n\n${filler(1)}\n\n## ส่วนที่สอง\n\n${filler(31)}\n\n${box}\n\n${filler(61)}\n\n${diagram(short)}\n\n${filler(91)}\n`,
+  );
+  // Diagrams with Thai labels: one that fits a phone, one too wide for it, and one Mermaid cannot read, on line 20.
+  await mkdir(path.join(root, 'notes/misc/diagrams'), { recursive: true });
+  await writeFile(path.join(root, 'notes/misc/diagrams/index.md'), `---\ntitle: แผนภาพ\nsummary: s\n---\n\nก่อนแผนภาพ\n\n${diagram(short)}\n\n${diagram(wide)}\n\n${diagram(broken)}\n\nหลังแผนภาพ\n`);
   // A note with two pictures, one in a folder, for reloading only the files that change.
   const pictures = path.join(root, 'notes/misc/pictures');
   await mkdir(path.join(pictures, 'assets'), { recursive: true });
@@ -33,6 +41,12 @@ test.beforeAll(async () => {
   await writeFile(path.join(root, 'notes/misc/layers/inner/leaf/index.md'), '---\ntitle: ใบไม้\nsummary: s\n---\n\nเนื้อหา\n');
   server = await startServer({ vault: new NodeVault(root), port: 0 });
 });
+
+const short = 'flowchart LR\nA["ส่ง SYN"] --> B["รอ SYN-ACK"]';
+const wide = 'flowchart LR\nA[เริ่ม] --> B[อ่านไฟล์] --> C[แยกคำ] --> D[สร้างดัชนี] --> E[จัดอันดับ] --> F[แสดงผล] --> G[จบ]';
+// The arrow has no ":" before its message.
+const broken = 'sequenceDiagram\nClient->>Server SYN';
+const diagram = (source: string) => `\`\`\`mermaid\n${source}\n\`\`\``;
 
 /** An SVG as wide as width, so a test can tell which version of a picture is on screen. */
 function picture(width: number): string {
@@ -72,6 +86,41 @@ test('a component the page cannot show gives an error box in its place, and the 
   await expect(box).toContainText('notes/misc/broken/index.md:8:12');
   await expect(page.getByText('ก่อนกล่อง')).toBeVisible();
   await expect(page.getByText('หลังกล่อง')).toBeVisible();
+});
+
+test('a diagram is drawn in the page\'s font and colours and follows the theme, and one Mermaid cannot read gives an error box at its line', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(request.url()));
+  await page.goto(`${server.url}pictures/`);
+  await expect(page.getByRole('img', { name: 'หนึ่ง' })).toBeVisible();
+  expect(requests.filter((url) => url.includes('mermaid')), 'Mermaid loads only for a note with a diagram').toEqual([]);
+
+  await page.goto(`${server.url}diagrams/`);
+  const drawn = page.locator('figure svg[aria-roledescription]').filter({ hasText: 'รอ SYN-ACK' });
+  const look = () => drawn.evaluate((svg) => {
+    const label = [...svg.querySelectorAll('span')].find((span) => span.textContent === 'รอ SYN-ACK')!;
+    return { font: getComputedStyle(label).fontFamily, fill: getComputedStyle(svg.querySelector('.node rect')!).fill };
+  });
+  expect(await look()).toEqual({ font: expect.stringContaining('Bai Jamjuree'), fill: 'rgb(255, 244, 199)' });
+  const box = page.getByRole('alert');
+  await expect(box).toContainText('แผนภาพแสดงไม่ได้');
+  await expect(box).toContainText('Parse error on line 2');
+  await expect(box).toContainText('notes/misc/diagrams/index.md:20');
+  await expect(page.getByText('หลังแผนภาพ')).toBeVisible();
+
+  await page.getByRole('button', { name: 'เปลี่ยนเป็นโหมดมืด' }).click();
+  await expect.poll(look).toEqual({ font: expect.stringContaining('Bai Jamjuree'), fill: 'rgb(58, 52, 36)' });
+});
+
+test('on a phone, a diagram too wide to read at 75% of its size scrolls sideways with a hint, and one that fits does not', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(`${server.url}diagrams/`);
+  const scroller = page.getByRole('region', { name: 'แผนภาพ เลื่อนด้านข้างได้' });
+  await expect(scroller).toHaveCount(1);
+  await expect(scroller).toContainText('สร้างดัชนี');
+  await expect(page.getByText('เลื่อนดูแผนภาพด้านข้าง').filter({ visible: true })).toHaveCount(1);
+  const drawnAt = await scroller.locator('svg[aria-roledescription]').evaluate((svg: SVGSVGElement) => svg.getBoundingClientRect().width / svg.viewBox.baseVal.width);
+  expect(drawnAt).toBeCloseTo(0.75, 2);
 });
 
 test('a change loads again only the files it touched, and a moved folder counts as every file in it', async ({ page }) => {
@@ -146,10 +195,12 @@ test('a link to a heading lands on it, even when the heading shares a name with 
   // The note ends soon after the heading, so the boxes are on screen with it: a box that showed after the page had
   // scrolled would push the heading down, and the browser's scroll anchoring would not keep it in place.
   const boxes = Array.from({ length: 6 }, (_, i) => `{% callout %}\nกล่องที่ ${i + 1}\n\nบรรทัดที่สอง\n{% /callout %}`).join('\n\n');
+  const drawings = `${diagram(short)}\n\n${diagram('flowchart TD\nA --> B --> C --> D')}`;
   await mkdir(path.join(root, 'notes/misc/long-note'), { recursive: true });
-  await writeFile(path.join(root, 'notes/misc/long-note/index.md'), `---\ntitle: Long\nsummary: s\n---\n\n${filler}\n\n${boxes}\n\n## Root\n\nท้ายโน้ต\n`);
+  await writeFile(path.join(root, 'notes/misc/long-note/index.md'), `---\ntitle: Long\nsummary: s\n---\n\n${filler}\n\n${boxes}\n\n${drawings}\n\n## Root\n\nท้ายโน้ต\n`);
   await page.goto(`${server.url}long-note/#root`);
   await expect(page.getByRole('note')).toHaveCount(6);
+  await expect(page.locator('figure svg[aria-roledescription]')).toHaveCount(2);
   await expect(page.getByRole('heading', { name: 'Root' })).toBeInViewport();
 });
 
@@ -181,7 +232,12 @@ test('the reader\'s text size scales everything in the note column and nothing e
   await expect(page.getByRole('cell', { name: 'SYN' })).toBeVisible();
   // The elements are kept on the page, since opening the settings adds elements of its own.
   await page.evaluate(() => {
-    const size = (element: Element, pseudo?: string) => parseFloat(getComputedStyle(element, pseudo).fontSize);
+    // Text in a drawing, such as a diagram, shows at its font size times the drawing's scale.
+    const size = (element: Element, pseudo?: string) => {
+      const svg = element.closest('svg');
+      const drawing = svg?.viewBox.baseVal?.width ? svg.getBoundingClientRect().width / svg.viewBox.baseVal.width : 1;
+      return parseFloat(getComputedStyle(element, pseudo).fontSize) * drawing;
+    };
     Object.assign(window, {
       measured: [...document.querySelectorAll('[data-app] *')].filter((element) => element.checkVisibility()).map((element) => ({
         element, inNote: element.closest('main.note') !== null, size: size(element), before: size(element, '::before'),
@@ -194,7 +250,12 @@ test('the reader\'s text size scales everything in the note column and nothing e
   await larger.click();
   await expect(page.getByRole('group', { name: 'ขนาดตัวอักษร' }).locator('output')).toHaveText('120%');
   const wrong = await page.evaluate(() => {
-    const size = (element: Element, pseudo?: string) => parseFloat(getComputedStyle(element, pseudo).fontSize);
+    // Text in a drawing, such as a diagram, shows at its font size times the drawing's scale.
+    const size = (element: Element, pseudo?: string) => {
+      const svg = element.closest('svg');
+      const drawing = svg?.viewBox.baseVal?.width ? svg.getBoundingClientRect().width / svg.viewBox.baseVal.width : 1;
+      return parseFloat(getComputedStyle(element, pseudo).fontSize) * drawing;
+    };
     const { measured } = window as unknown as { measured: { element: Element; inNote: boolean; size: number; before: number }[] };
     return measured.filter(({ element, inNote, size: was, before }) => {
       const scale = inNote ? 1.2 : 1;
@@ -204,10 +265,15 @@ test('the reader\'s text size scales everything in the note column and nothing e
   expect(wrong).toEqual([]);
 });
 
-for (const [where, text] of [['a paragraph', /^ย่อหน้าที่ 40 /], ['a callout', /^ย่อหน้าในกล่อง /]] as const) {
+const readingPlaces = [
+  ['a paragraph', (page: Page) => page.getByText(/^ย่อหน้าที่ 40 /)],
+  ['a callout', (page: Page) => page.getByText(/^ย่อหน้าในกล่อง /)],
+  ['a diagram', (page: Page) => page.locator('figure svg[aria-roledescription]')],
+] as const;
+for (const [where, find] of readingPlaces) {
   test(`changing the text size keeps the text at the top of the screen in place, in ${where}`, async ({ page }) => {
     await page.goto(`${server.url}reading/`);
-    const paragraph = page.getByText(text);
+    const paragraph = find(page);
     // A third of the paragraph is above the top bar's edge, where the reader's eyes are.
     await paragraph.evaluate((element) => {
       const box = element.getBoundingClientRect();
