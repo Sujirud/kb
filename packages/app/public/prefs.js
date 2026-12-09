@@ -16,4 +16,6 @@
   prefer('theme', ['light', 'dark'], matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   // The reader's text size in percent; styles.css and TEXT_SIZES in src/note-page.tsx list the same ones.
   prefer('text-size', ['90', '100', '110', '125', '140'], '100');
+  // Whether the contents sit beside a note on a wide screen.
+  prefer('toc', ['shown', 'hidden'], 'shown');
 }

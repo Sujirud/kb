@@ -174,7 +174,7 @@ svg { display: block; max-width: 100%; height: auto; }
 
 /* ---------- Note page ---------- */
 .note-grid { display: grid; grid-template-columns: minmax(0, var(--measure)) var(--toc-w); gap: 56px; justify-content: center; padding: 24px 32px 120px; }
-.note-grid.toc-closed, .note-grid.no-toc { grid-template-columns: minmax(0, var(--measure)); }
+.note-grid.no-toc { grid-template-columns: minmax(0, var(--measure)); }
 /* Every font size in the note column is a size times --text-scale, or an em of one, so that one value
    sizes all of the note's text, components included. The bars, sidebar and contents keep their size. */
 .note { font-size: calc(var(--fs-body) * var(--text-scale)); }
@@ -223,7 +223,6 @@ svg { display: block; max-width: 100%; height: auto; }
 .toc a:hover { color: var(--ink); }
 .toc .toc-h3 a { padding-left: 14px; font-size: var(--fs-caption); }
 .toc a[aria-current="location"] { color: var(--ink); font-weight: 600; background: linear-gradient(transparent 55%, var(--marker) 55%, var(--marker) 92%, transparent 92%); }
-.toc-closed .toc { display: none; }
 .toc-sheet-head { display: none; }
 
 /* ---------- Home ---------- */
@@ -263,6 +262,11 @@ svg { display: block; max-width: 100%; height: auto; }
   .toc-sheet-open .toc-sheet-head { display: flex; justify-content: space-between; align-items: center; height: 48px; }
   .toc-sheet-open .toc a { padding-block: 8px; }
   .toc-sheet-open .scrim { z-index: 35; }
+}
+/* The reader's choice from public/prefs.js; the sheet on narrower screens opens either way. */
+@media (min-width: 1180px) {
+  :root[data-toc="hidden"] .note-grid { grid-template-columns: minmax(0, var(--measure)); }
+  :root[data-toc="hidden"] .toc { display: none; }
 }
 @media (max-width: 899px) {
   .app { grid-template-columns: minmax(0, 1fr); }

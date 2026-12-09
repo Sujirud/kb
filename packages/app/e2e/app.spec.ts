@@ -158,18 +158,35 @@ test('the text size buttons keep focus at the end of the range', async ({ page }
   await expect(larger).toBeFocused();
 });
 
-test('the chosen text size applies before the app runs after a reload', async ({ page }) => {
-  await page.goto(`${server.url}tcp-handshake/`);
+test('the display preferences are remembered and apply before the app runs', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto(`${server.url}reading/`);
+  const contents = page.getByRole('navigation', { name: 'สารบัญ' });
+  await contents.getByRole('button', { name: 'ซ่อน' }).click();
+  await expect(contents).toBeHidden();
   await page.getByRole('button', { name: 'ตั้งค่าการแสดงผล' }).click();
+  // The contents were hidden from outside the box, and its switch still shows it.
+  await expect(page.getByRole('switch', { name: 'สารบัญ' })).toHaveAttribute('aria-checked', 'false');
   await page.getByRole('button', { name: 'ลดขนาดตัวอักษร' }).click();
-  // With the app's script blocked, only the script that runs before the first paint can set the size.
+  await page.getByRole('button', { name: 'เปลี่ยนเป็นโหมดมืด' }).click();
+
+  // With the app's script blocked, only the script that runs before the first paint can apply them.
   await page.route(/\/assets\/.*\.js$/, (route) => route.abort());
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-text-size', '90');
+  const root = page.locator('html');
+  await expect(root).toHaveAttribute('data-theme', 'dark');
+  await expect(root).toHaveAttribute('data-text-size', '90');
+  await expect(root).toHaveAttribute('data-toc', 'hidden');
+
   await page.unrouteAll();
   await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(contents).toBeHidden();
+  await expect(page.getByRole('button', { name: 'เปลี่ยนเป็นโหมดสว่าง' })).toBeVisible();
   await page.getByRole('button', { name: 'ตั้งค่าการแสดงผล' }).click();
   await expect(page.getByRole('group', { name: 'ขนาดตัวอักษร' }).locator('output')).toHaveText('90%');
+  await page.getByRole('switch', { name: 'สารบัญ' }).click();
+  await expect(contents).toBeVisible();
 });
 
 test('the text size still changes when the browser blocks storage', async ({ page }) => {
@@ -230,13 +247,4 @@ test('a page that matches no note says so and leads home', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('ไม่พบหน้านี้');
   await page.getByRole('link', { name: 'กลับหน้าแรก' }).click();
   await expect(page).toHaveURL(server.url);
-});
-
-test('the chosen theme stays after a reload', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'light' });
-  await page.goto(server.url);
-  await page.getByRole('button', { name: 'เปลี่ยนเป็นโหมดมืด' }).click();
-  await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.getByRole('button', { name: 'เปลี่ยนเป็นโหมดสว่าง' })).toBeVisible();
 });

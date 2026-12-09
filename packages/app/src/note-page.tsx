@@ -2,7 +2,7 @@ import type { Heading, Note, NoteSummary } from '@kb/core';
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { CloseIcon, SettingsIcon, TocIcon } from './icons.tsx';
 import { NoteBody } from './markdown.tsx';
-import { useMedia, usePref, useRootPref } from './prefs.ts';
+import { useMedia, useRootPref } from './prefs.ts';
 import { followLink, homeHref, scrollToHash } from './router.ts';
 import { BarTools } from './shell.tsx';
 import { Stepper } from './stepper.tsx';
@@ -15,6 +15,8 @@ const SHEET = '(max-width: 1179px)';
 /** The reader's text sizes in percent; public/prefs.js and styles.css list the same ones. */
 const TEXT_SIZES = ['90', '100', '110', '125', '140'] as const;
 type TextSize = (typeof TEXT_SIZES)[number];
+/** Whether the contents sit beside the note on a wide screen; the sheet on narrower ones opens either way. */
+type ContentsPlace = 'shown' | 'hidden';
 
 /** The head comes from the note list at once; the body follows when the note file has loaded. */
 export function NotePage({ tree, summary: listed, version }: { tree: Folder; summary: NoteSummary; version: number }) {
@@ -27,7 +29,7 @@ export function NotePage({ tree, summary: listed, version }: { tree: Folder; sum
   const hasContents = contents.filter((h) => h.level === 2).length >= 2;
 
   const sheet = useMedia(SHEET);
-  const [hidden, setHidden] = usePref('kb-toc-hidden');
+  const [, setContentsPlace] = useRootPref<ContentsPlace>('toc', 'shown');
   const [sheetOpen, setSheetOpen] = useState(false);
   const settingsButton = useRef<HTMLButtonElement>(null);
   const sheetButton = useRef<HTMLButtonElement>(null);
@@ -56,11 +58,11 @@ export function NotePage({ tree, summary: listed, version }: { tree: Folder; sum
     sheetButton.current?.focus();
   };
   const hideContents = () => {
-    setHidden(true);
+    setContentsPlace('hidden');
     settingsButton.current?.focus();
   };
 
-  const gridClass = !hasContents ? ' no-toc' : sheet ? (sheetOpen ? ' toc-sheet-open' : '') : hidden ? ' toc-closed' : '';
+  const gridClass = !hasContents ? ' no-toc' : sheet && sheetOpen ? ' toc-sheet-open' : '';
   return (
     <div className={`note-grid${gridClass}`}>
       <BarTools>
@@ -69,7 +71,7 @@ export function NotePage({ tree, summary: listed, version }: { tree: Folder; sum
             <TocIcon />
           </button>
         )}
-        <Settings button={settingsButton} contents={hasContents && !sheet ? { shown: !hidden, setShown: (shown) => setHidden(!shown) } : undefined} />
+        <Settings button={settingsButton} contentsBeside={hasContents && !sheet} />
       </BarTools>
       <main className="note" tabIndex={-1}>
         <header className="note-head">
@@ -188,17 +190,18 @@ function useReading(ids: string[]): string | undefined {
 
 interface SettingsProps {
   button: RefObject<HTMLButtonElement | null>;
-  /** Whether the contents sit beside the note; absent when there are none to place. */
-  contents?: { shown: boolean; setShown: (shown: boolean) => void };
+  /** Whether this note has contents that can sit beside it, so the box offers to hide them. */
+  contentsBeside: boolean;
 }
 
 /**
  * Display settings. Every change applies at once and the popover stays open, so the reader sees the note
  * change behind it, and there is no save button.
  */
-function Settings({ button, contents }: SettingsProps) {
+function Settings({ button, contentsBeside }: SettingsProps) {
   const [open, setOpen] = useState(false);
   const [textSize, setTextSize] = useRootPref<TextSize>('text-size', '100');
+  const [contentsPlace, setContentsPlace] = useRootPref<ContentsPlace>('toc', 'shown');
   const wrap = useRef<HTMLDivElement>(null);
   // Generated ids have characters heading ids never contain, so they cannot match a heading in the note.
   const sizeLabel = useId();
@@ -245,14 +248,14 @@ function Settings({ button, contents }: SettingsProps) {
             <span className="set-title" id={sizeLabel}>ขนาดตัวอักษร</span>
             <Stepper labelledBy={sizeLabel} value={`${textSize}%`} canDecrease={size > 0} canIncrease={size < TEXT_SIZES.length - 1} onStep={step} decreaseLabel="ลดขนาดตัวอักษร" increaseLabel="เพิ่มขนาดตัวอักษร" />
           </div>
-          {contents && (
+          {contentsBeside && (
             // The whole row toggles; a click on the switch reaches the row too.
-            <div className="set-row set-switch" onClick={() => contents.setShown(!contents.shown)}>
+            <div className="set-row set-switch" onClick={() => setContentsPlace(contentsPlace === 'shown' ? 'hidden' : 'shown')}>
               <span id={contentsLabel}>
                 <span className="set-title">สารบัญ</span>
                 <span className="set-hint">แสดงข้างเนื้อหา</span>
               </span>
-              <button className="switch" type="button" role="switch" aria-checked={contents.shown} aria-labelledby={contentsLabel}><span /></button>
+              <button className="switch" type="button" role="switch" aria-checked={contentsPlace === 'shown'} aria-labelledby={contentsLabel}><span /></button>
             </div>
           )}
         </div>
