@@ -147,9 +147,10 @@ svg { display: block; max-width: 100%; height: auto; }
 .tree li a[aria-current="page"] { color: var(--ink); font-weight: 600; background: linear-gradient(transparent 52%, var(--marker) 52%, var(--marker) 92%, transparent 92%); }
 .tree li a .badge { margin-left: 6px; height: 20px; font-size: 12px; vertical-align: 1px; }
 .main { min-width: 0; padding-top: var(--bar-h); }
-/* position: fixed, since iOS moves a sticky element along with the page when the page bounces past its end.
-   No backdrop filter: on iOS 26 it can leave the blur on the screen without the bar's buttons. */
-.bar { position: fixed; top: 0; left: var(--sidebar-w); right: 0; z-index: 10; display: flex; align-items: center; gap: 4px; height: var(--bar-h); padding: 0 12px; background: var(--paper); }
+/* position: fixed, since iOS moves a sticky element along with the page when the page bounces past its end,
+   and a sticky element with a backdrop filter can lose its content there while the blur stays.
+   The build adds the -webkit- form for older Safari; writing both makes it keep only that one. */
+.bar { position: fixed; top: 0; left: var(--sidebar-w); right: 0; z-index: 10; display: flex; align-items: center; gap: 4px; height: var(--bar-h); padding: 0 12px; background: color-mix(in srgb, var(--paper) 88%, transparent); backdrop-filter: blur(4px); }
 .bar .spacer { flex: 1; }
 .bar-tools { display: contents; }
 .scrim { position: fixed; inset: 0; background: var(--overlay); }

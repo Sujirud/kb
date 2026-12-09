@@ -91,15 +91,14 @@ for (const [width, label] of [[1280, 'แสดงแถบข้าง'], [800,
   });
 }
 
-test('the top bar is fixed and opaque, with nothing blurred behind it', async ({ page }) => {
+test('the top bar is fixed to the screen and blurs what passes behind it', async ({ page }) => {
   // iOS moves a sticky bar along with the page when it bounces past its end, so the bar slid off the screen;
-  // a fixed bar stays put. A backdrop filter on the sticky bar lost the buttons and left only the blur.
+  // a fixed bar stays put.
   await page.goto(`${server.url}sequence-number/`);
-  const bar = await page.locator('.bar').evaluate((element) => {
-    const style = getComputedStyle(element);
-    return { position: style.position, filter: style.backdropFilter || style.getPropertyValue('-webkit-backdrop-filter'), background: style.backgroundColor };
-  });
-  expect(bar).toEqual({ position: 'fixed', filter: 'none', background: expect.stringMatching(/^rgb\(/) });
+  const bar = page.locator('.bar');
+  await expect(bar).toHaveCSS('position', 'fixed');
+  // The built CSS once kept only the -webkit- form, which Chromium ignores.
+  await expect(bar).toHaveCSS('backdrop-filter', 'blur(4px)');
 });
 
 for (const [width, hideSidebar, left] of [[1280, false, 272], [1280, true, 0], [390, false, 0]] as const) {
