@@ -46,7 +46,7 @@ export async function main(args: string[], out: Output, err: Output): Promise<nu
   const command = Object.hasOwn(commands, name) ? commands[name] : undefined;
   if (!command) {
     err.write(`Unknown command "${name}".\n  See: npx --no kb help\n`);
-    return 1;
+    return 2;
   }
   return command.run(rest, out, err);
 }

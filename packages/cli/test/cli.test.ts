@@ -22,7 +22,7 @@ describe('kb', () => {
 
   test('rejects an unknown command', async () => {
     const result = await kb('chek');
-    expect(result.code).toBe(1);
+    expect(result.code).toBe(2);
     expect(result.stdout).toBe('');
     expect(result.stderr).toBe('Unknown command "chek".\n  See: npx --no kb help\n');
   });
