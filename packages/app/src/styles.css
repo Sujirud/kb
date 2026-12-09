@@ -38,10 +38,10 @@
   --text-scale: 1;  /* multiplies every font size in the note column, see .note */
 }
 /* The reader's text size, set by public/prefs.js; 100 keeps the scale of 1. */
+:root[data-text-size="80"] { --text-scale: .8; }
 :root[data-text-size="90"] { --text-scale: .9; }
 :root[data-text-size="110"] { --text-scale: 1.1; }
-:root[data-text-size="125"] { --text-scale: 1.25; }
-:root[data-text-size="140"] { --text-scale: 1.4; }
+:root[data-text-size="120"] { --text-scale: 1.2; }
 [data-theme="dark"] {
   color-scheme: dark;
   --paper: #1D1C21; --paper-2: #19181D; --card: #25242A;

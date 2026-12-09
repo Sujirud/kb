@@ -113,12 +113,12 @@ test('the reader\'s text size scales everything in the note column and nothing e
   const larger = page.getByRole('button', { name: 'เพิ่มขนาดตัวอักษร' });
   await larger.click();
   await larger.click();
-  await expect(page.getByRole('group', { name: 'ขนาดตัวอักษร' }).locator('output')).toHaveText('125%');
+  await expect(page.getByRole('group', { name: 'ขนาดตัวอักษร' }).locator('output')).toHaveText('120%');
   const wrong = await page.evaluate(() => {
     const size = (element: Element, pseudo?: string) => parseFloat(getComputedStyle(element, pseudo).fontSize);
     const { measured } = window as unknown as { measured: { element: Element; inNote: boolean; size: number; before: number }[] };
     return measured.filter(({ element, inNote, size: was, before }) => {
-      const scale = inNote ? 1.25 : 1;
+      const scale = inNote ? 1.2 : 1;
       return Math.abs(size(element) - was * scale) > 0.01 || Math.abs(size(element, '::before') - before * scale) > 0.01;
     }).map(({ element }) => element.outerHTML.slice(0, 80));
   });
@@ -153,7 +153,7 @@ test('the text size buttons keep focus at the end of the range', async ({ page }
   const larger = page.getByRole('button', { name: 'เพิ่มขนาดตัวอักษร' });
   await larger.focus();
   for (let i = 0; i < 5; i++) await page.keyboard.press('Enter');
-  await expect(page.getByRole('group', { name: 'ขนาดตัวอักษร' }).locator('output')).toHaveText('140%');
+  await expect(page.getByRole('group', { name: 'ขนาดตัวอักษร' }).locator('output')).toHaveText('120%');
   await expect(larger).toHaveAttribute('aria-disabled', 'true');
   await expect(larger).toBeFocused();
 });

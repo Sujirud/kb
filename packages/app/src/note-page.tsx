@@ -13,7 +13,7 @@ import { loadNote } from './vault.ts';
 const SHEET = '(max-width: 1179px)';
 
 /** The reader's text sizes in percent; public/prefs.js and styles.css list the same ones. */
-const TEXT_SIZES = ['90', '100', '110', '125', '140'] as const;
+const TEXT_SIZES = ['80', '90', '100', '110', '120'] as const;
 type TextSize = (typeof TEXT_SIZES)[number];
 /** Whether the contents sit beside the note on a wide screen; the sheet on narrower ones opens either way. */
 type ContentsPlace = 'shown' | 'hidden';
