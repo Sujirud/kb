@@ -1,10 +1,9 @@
 import { titleOf, type NoteSummary } from '@kb/core';
 import { Fragment, useEffect } from 'react';
 import { followLink, noteHref, scrollToHash } from './router.ts';
-import { sections, type Folder } from './topics.ts';
+import { anchorOf, sections, type Folder } from './topics.ts';
 
-/** Notes outside every topic folder. Topic ids are folder names, which never contain "_". */
-const UNSORTED_ID = '_unsorted';
+/** The group of notes outside every topic folder. */
 const UNSORTED = 'ยังไม่จัดหัวข้อ';
 
 export function Home({ tree }: { tree: Folder }) {
@@ -23,24 +22,24 @@ export function Home({ tree }: { tree: Folder }) {
           <p className="home-sub">{tree.count} โน้ตใน {topics.length} หัวข้อ</p>
           <ul className="topic-grid" aria-label="ภาพรวมหัวข้อ">
             {topics.map((topic) => (
-              <TopicCard key={topic.name} id={topic.name} name={topic.name} details={[`${topic.count} โน้ต`, ...topic.folders.map((f) => f.name)]} />
+              <TopicCard key={topic.name} id={anchorOf(topic)} name={topic.name} details={[`${topic.count} โน้ต`, ...topic.folders.map((f) => f.name)]} />
             ))}
-            {tree.notes.length > 0 && <TopicCard id={UNSORTED_ID} name={UNSORTED} details={[`${tree.notes.length} โน้ต`]} />}
+            {tree.notes.length > 0 && <TopicCard id={anchorOf(tree)} name={UNSORTED} details={[`${tree.notes.length} โน้ต`]} />}
           </ul>
           {topics.map((topic) => (
-            <section key={topic.name} className="topic" aria-labelledby={topic.name}>
-              <TopicHead id={topic.name} name={topic.name} count={topic.count} />
-              {sections(topic).map(({ path, notes }) => (
-                <Fragment key={path.join('/')}>
-                  {path.length > 0 && <SubHead topic={topic.name} path={path} />}
-                  <NoteList notes={notes} />
+            <section key={topic.name} className="topic" aria-labelledby={anchorOf(topic)}>
+              <TopicHead id={anchorOf(topic)} name={topic.name} count={topic.count} />
+              {sections(topic).map((folder) => (
+                <Fragment key={anchorOf(folder)}>
+                  {folder !== topic && <SubHead folder={folder} />}
+                  <NoteList notes={folder.notes} />
                 </Fragment>
               ))}
             </section>
           ))}
           {tree.notes.length > 0 && (
-            <section className="topic" aria-labelledby={UNSORTED_ID}>
-              <TopicHead id={UNSORTED_ID} name={UNSORTED} count={tree.notes.length} />
+            <section className="topic" aria-labelledby={anchorOf(tree)}>
+              <TopicHead id={anchorOf(tree)} name={UNSORTED} count={tree.notes.length} />
               <NoteList notes={tree.notes} />
             </section>
           )}
@@ -71,9 +70,10 @@ function TopicHead({ id, name, count }: { id: string; name: string; count: numbe
 }
 
 /** The folder path below the topic; parent folders come first in a quieter colour. */
-function SubHead({ topic, path }: { topic: string; path: string[] }) {
+function SubHead({ folder }: { folder: Folder }) {
+  const path = folder.path.slice(1);
   return (
-    <h3 className="sub-head" id={[topic, ...path].join('/')}>
+    <h3 className="sub-head" id={anchorOf(folder)}>
       {path.slice(0, -1).map((name) => (
         <Fragment key={name}>
           <span className="path-up">{name}</span>

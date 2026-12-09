@@ -1,6 +1,6 @@
 import { parse, titleOf } from '@kb/core';
 import { describe, expect, test } from 'vitest';
-import { sections, topicTree, type Folder } from '../src/topics.ts';
+import { anchorOf, sections, topicTree, type Folder } from '../src/topics.ts';
 
 const note = (path: string, title: string) => parse(path, `---\ntitle: ${title}\nsummary: s\n---\n`);
 const names = (folder: Folder): unknown => ({
@@ -35,10 +35,15 @@ describe('topic tree', () => {
 
   test('lists the folders of a topic that hold notes, the topic itself first, then depth first', () => {
     const networking = tree.folders[1];
-    expect(sections(networking).map((s) => [s.path.join('/'), s.notes.map(titleOf)])).toEqual([
-      ['', ['DNS']],
-      ['transport', ['TCP']],
-      ['transport/reliability', ['การส่งซ้ำ']],
+    expect(sections(networking).map((f) => [f.path.join('/'), f.notes.map(titleOf)])).toEqual([
+      ['networking', ['DNS']],
+      ['networking/transport', ['TCP']],
+      ['networking/transport/reliability', ['การส่งซ้ำ']],
     ]);
+  });
+
+  test('names each folder\'s place in the home page list by its folder names, and the notes outside every topic by a name no folder can have', () => {
+    expect(sections(tree.folders[1]).map(anchorOf)).toEqual(['networking', 'networking/transport', 'networking/transport/reliability']);
+    expect(anchorOf(tree)).toBe('_unsorted');
   });
 });

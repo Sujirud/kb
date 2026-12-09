@@ -11,13 +11,6 @@ export interface Folder {
   count: number;
 }
 
-/** A folder that holds notes directly, listed under its top-level topic. */
-export interface Section {
-  /** Folder names below the top-level topic; empty for the topic itself. */
-  path: string[];
-  notes: NoteSummary[];
-}
-
 const byTitle = new Intl.Collator('th');
 
 /** The topic folders of notes/: folders sorted by name, notes by title in Thai order. */
@@ -47,11 +40,15 @@ function sort(folder: Folder): void {
   folder.folders.forEach(sort);
 }
 
-/** The folders under a top-level topic that hold notes directly, the topic first, then depth first. */
-export function sections(topic: Folder): Section[] {
-  const walk = (folder: Folder, path: string[]): Section[] => [
-    ...(folder.notes.length > 0 ? [{ path, notes: folder.notes }] : []),
-    ...folder.folders.flatMap((child) => walk(child, [...path, child.name])),
-  ];
-  return walk(topic, []);
+/** The folders that hold notes directly, each a group of the home page list: this folder first, then depth first. */
+export function sections(folder: Folder): Folder[] {
+  return [...(folder.notes.length > 0 ? [folder] : []), ...folder.folders.flatMap(sections)];
+}
+
+/**
+ * The id of a folder's heading in the home page list: its folder names from the top-level topic, such as
+ * networking/transport. The root holds the notes outside every topic; folder names never contain "_".
+ */
+export function anchorOf(folder: Folder): string {
+  return folder.path.length === 0 ? '_unsorted' : folder.path.join('/');
 }

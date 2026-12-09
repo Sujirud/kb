@@ -6,7 +6,7 @@ import { useMedia, useRootPref } from './prefs.ts';
 import { followLink, homeHref, scrollToHash } from './router.ts';
 import { BarTools } from './shell.tsx';
 import { Stepper } from './stepper.tsx';
-import { sections, type Folder } from './topics.ts';
+import { anchorOf, sections, type Folder } from './topics.ts';
 import { loadNote, useRevision } from './vault.ts';
 
 /** Below this width the contents leave the side of the note and open as a sheet from the bottom. */
@@ -124,7 +124,8 @@ function Crumbs({ tree, names }: { tree: Folder; names: string[] }) {
     folders.push(child);
     folder = child;
   }
-  const target = (f: Folder) => (f.path.length === 1 ? f.name : [...f.path, ...sections(f)[0].path].join('/'));
+  // A folder below the topic that holds no note directly has no heading of its own, so it leads to the first one under it.
+  const target = (f: Folder) => anchorOf(f.path.length === 1 ? f : sections(f)[0]);
   return (
     <nav className="crumbs" aria-label="หัวข้อ">
       {folders.map((f, i) => (

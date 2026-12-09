@@ -22,6 +22,9 @@ test.beforeAll(async () => {
   await writeFile(path.join(pictures, 'index.md'), '---\ntitle: รูป\nsummary: s\n---\n\n![หนึ่ง](one.svg)\n\n![สอง](assets/two.svg)\n');
   await writeFile(path.join(pictures, 'one.svg'), picture(10));
   await writeFile(path.join(pictures, 'assets/two.svg'), picture(20));
+  // A note two folders below its topic, in a folder that holds no note directly, for where the topic path leads.
+  await mkdir(path.join(root, 'notes/misc/layers/inner/leaf'), { recursive: true });
+  await writeFile(path.join(root, 'notes/misc/layers/inner/leaf/index.md'), '---\ntitle: ใบไม้\nsummary: s\n---\n\nเนื้อหา\n');
   server = await startServer({ vault: new NodeVault(root), port: 0 });
 });
 
@@ -295,6 +298,23 @@ test('the hidden skip link casts no shadow into the page', async ({ page }) => {
   await link.focus();
   await expect(link).toBeInViewport();
   await expect(link).not.toHaveCSS('box-shadow', 'none');
+});
+
+test('every topic card and every folder in a note\'s topic path leads to a heading in the home page list', async ({ page }) => {
+  await page.goto(`${server.url}leaf/`);
+  const crumbs = page.getByRole('navigation', { name: 'หัวข้อ' }).getByRole('link');
+  await expect(crumbs).toHaveText(['misc', 'layers', 'inner']);
+  // A folder with no note of its own has no heading, so it leads to the first one under it.
+  const fromCrumbs = (await crumbs.evaluateAll((links) => links.map((link) => new URL((link as HTMLAnchorElement).href).hash)));
+  expect(fromCrumbs).toEqual(['#misc', '#misc/layers/inner', '#misc/layers/inner']);
+
+  await page.goto(server.url);
+  const cards = page.getByRole('list', { name: 'ภาพรวมหัวข้อ' }).getByRole('link');
+  const fromCards = await cards.evaluateAll((links) => links.map((link) => new URL((link as HTMLAnchorElement).href).hash));
+  expect(fromCards).toEqual(['#misc', '#networking', '#_unsorted']);
+  for (const hash of [...fromCrumbs, ...fromCards]) {
+    await expect(page.getByRole('heading').and(page.locator(`[id="${hash.slice(1)}"]`))).toHaveCount(1);
+  }
 });
 
 test('a page that matches no note says so and leads home', async ({ page }) => {
