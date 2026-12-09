@@ -11,7 +11,7 @@ const box = defineComponent({
   summary: 'A box.',
   attributes: z.object({ title: z.string().optional() }),
   toDocument: ({ attributes, children }, context) => [
-    { type: 'box', ...(attributes.title && { title: [text(attributes.title)] }), blocks: context.blocks(children) },
+    { type: 'box', tone: 'note', ...(attributes.title && { title: [text(attributes.title)] }), blocks: context.blocks(children) },
   ],
   render: view,
 });
@@ -74,7 +74,7 @@ describe('toDocBlocks', () => {
 
   test("gives a component's tag the blocks of its toDocument, and stops at blocks that are not DocBlocks", () => {
     expect(blocks('{% box title="หัว" %}\nข้างใน\n\n{% box %}\nซ้อน\n{% /box %}\n{% /box %}\n')).toEqual([
-      { type: 'box', title: [text('หัว')], blocks: [paragraph('ข้างใน'), { type: 'box', blocks: [paragraph('ซ้อน')] }] },
+      { type: 'box', tone: 'note', title: [text('หัว')], blocks: [paragraph('ข้างใน'), { type: 'box', tone: 'note', blocks: [paragraph('ซ้อน')] }] },
     ]);
     expect(() => blocks('{% broken /%}\n')).toThrow(/^toDocument of broken returned blocks that are not DocBlocks:/);
   });

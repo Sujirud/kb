@@ -27,8 +27,8 @@ export type DocBlock =
   /** A picture from the note's folder, by its vault path. */
   | { type: 'image'; file: string; alt: string }
   | { type: 'quote'; blocks: DocBlock[] }
-  /** Content set apart from the text around it, such as a callout. */
-  | { type: 'box'; title?: Inline[]; blocks: DocBlock[] }
+  /** Content set apart from the text around it, such as a callout, in one of the tones a callout has. */
+  | { type: 'box'; tone: 'note' | 'tip' | 'warning'; title?: Inline[]; blocks: DocBlock[] }
   | { type: 'rule' };
 
 const inline: z.ZodType<Inline> = z.lazy(() =>
@@ -55,7 +55,7 @@ const docBlock: z.ZodType<DocBlock> = z.lazy(() =>
     z.strictObject({ type: z.literal('code'), language: z.string().optional(), text: z.string() }),
     z.strictObject({ type: z.literal('image'), file: z.string(), alt: z.string() }),
     z.strictObject({ type: z.literal('quote'), blocks: z.array(docBlock) }),
-    z.strictObject({ type: z.literal('box'), title: z.array(inline).optional(), blocks: z.array(docBlock) }),
+    z.strictObject({ type: z.literal('box'), tone: z.enum(['note', 'tip', 'warning']), title: z.array(inline).optional(), blocks: z.array(docBlock) }),
     z.strictObject({ type: z.literal('rule') }),
   ]),
 );

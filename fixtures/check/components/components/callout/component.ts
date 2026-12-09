@@ -11,7 +11,7 @@ export default defineComponent({
     })
     .refine((a) => a.type !== 'warning' || a.title !== undefined, 'a warning needs a title'),
   toDocument: ({ attributes, children }, context) => [
-    { type: 'box', ...(attributes.title && { title: [{ type: 'text', text: attributes.title }] }), blocks: context.blocks(children) },
+    { type: 'box', tone: attributes.type, ...(attributes.title && { title: [{ type: 'text', text: attributes.title }] }), blocks: context.blocks(children) },
   ],
   // The check and the catalog never show a component, so a fixture needs no view.
   render: async () => ({ default: () => null }),

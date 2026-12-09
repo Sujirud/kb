@@ -32,7 +32,7 @@ export default defineComponent({
       items: children.map((step) => [
         { type: 'paragraph', text: [{ type: 'strong', children: [{ type: 'text', text: step.minutes ? `${step.title} (${step.minutes} min)` : step.title }] }] },
         ...context.blocks(step.body),
-        ...(step.hints.length > 0 ? [{ type: 'box' as const, blocks: context.blocks(step.hints) }] : []),
+        ...(step.hints.length > 0 ? [{ type: 'box' as const, tone: 'tip' as const, blocks: context.blocks(step.hints) }] : []),
       ]),
     },
   ],

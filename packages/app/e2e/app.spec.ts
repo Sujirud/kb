@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { appendFile, cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Request } from '@playwright/test';
@@ -11,11 +11,14 @@ test.beforeAll(async () => {
   // A copy, because the tests that follow changes edit its files.
   root = await mkdtemp(path.join(tmpdir(), 'kb-e2e-'));
   await cp(path.join(import.meta.dirname, '../../../fixtures/check/valid'), root, { recursive: true });
+  // The note the text size test opens holds every component the app shows, since each must scale with the text.
+  await appendFile(path.join(root, 'notes/networking/tcp-handshake/index.md'), '\n{% callout type="tip" title="จำง่ายๆ" %}\nSYN ขอ, SYN-ACK รับและขอกลับ, ACK รับ\n{% /callout %}\n');
   // A long note with contents, for the top bar's contents button and for reading at another text size.
   const sentence = 'ประโยคที่ยาวพอให้ย่อหน้าตัดเป็นหลายบรรทัดในคอลัมน์ของโน้ต ';
   const filler = (from: number) => Array.from({ length: 30 }, (_, i) => `ย่อหน้าที่ ${from + i} ${sentence.repeat(4)}`).join('\n\n');
   await mkdir(path.join(root, 'notes/misc/reading'), { recursive: true });
-  await writeFile(path.join(root, 'notes/misc/reading/index.md'), `---\ntitle: การอ่านยาว\nsummary: s\n---\n\n## ส่วนแรก\n\n${filler(1)}\n\n## ส่วนที่สอง\n\n${filler(31)}\n`);
+  const box = `{% callout type="warning" title="กล่องกลางทาง" %}\nย่อหน้าในกล่อง ${sentence.repeat(4)}\n{% /callout %}`;
+  await writeFile(path.join(root, 'notes/misc/reading/index.md'), `---\ntitle: การอ่านยาว\nsummary: s\n---\n\n## ส่วนแรก\n\n${filler(1)}\n\n## ส่วนที่สอง\n\n${filler(31)}\n\n${box}\n\n${filler(61)}\n`);
   // A note with two pictures, one in a folder, for reloading only the files that change.
   const pictures = path.join(root, 'notes/misc/pictures');
   await mkdir(path.join(pictures, 'assets'), { recursive: true });
@@ -183,27 +186,29 @@ test('the reader\'s text size scales everything in the note column and nothing e
   expect(wrong).toEqual([]);
 });
 
-test('changing the text size keeps the text at the top of the screen in place', async ({ page }) => {
-  await page.goto(`${server.url}reading/`);
-  const paragraph = page.getByText(/^ย่อหน้าที่ 40 /);
-  // A third of the paragraph is above the top bar's edge, where the reader's eyes are.
-  await paragraph.evaluate((element) => {
-    const box = element.getBoundingClientRect();
-    window.scrollBy({ top: box.top - document.querySelector('.bar')!.getBoundingClientRect().bottom + box.height / 3, behavior: 'instant' });
+for (const [where, text] of [['a paragraph', /^ย่อหน้าที่ 40 /], ['a callout', /^ย่อหน้าในกล่อง /]] as const) {
+  test(`changing the text size keeps the text at the top of the screen in place, in ${where}`, async ({ page }) => {
+    await page.goto(`${server.url}reading/`);
+    const paragraph = page.getByText(text);
+    // A third of the paragraph is above the top bar's edge, where the reader's eyes are.
+    await paragraph.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      window.scrollBy({ top: box.top - document.querySelector('.bar')!.getBoundingClientRect().bottom + box.height / 3, behavior: 'instant' });
+    });
+    const place = () => paragraph.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return { into: document.querySelector('.bar')!.getBoundingClientRect().bottom - box.top, height: box.height };
+    });
+    const before = await place();
+    await page.getByRole('button', { name: 'ตั้งค่าการแสดงผล' }).click();
+    await page.getByRole('button', { name: 'เพิ่มขนาดตัวอักษร' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-text-size', '110');
+    const after = await place();
+    expect(after.height).toBeGreaterThan(before.height);
+    // The same point of the paragraph is at the edge, to within 4px.
+    expect(Math.abs(after.into - (before.into / before.height) * after.height)).toBeLessThan(4);
   });
-  const place = () => paragraph.evaluate((element) => {
-    const box = element.getBoundingClientRect();
-    return { into: document.querySelector('.bar')!.getBoundingClientRect().bottom - box.top, height: box.height };
-  });
-  const before = await place();
-  await page.getByRole('button', { name: 'ตั้งค่าการแสดงผล' }).click();
-  await page.getByRole('button', { name: 'เพิ่มขนาดตัวอักษร' }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-text-size', '110');
-  const after = await place();
-  expect(after.height).toBeGreaterThan(before.height);
-  // The same point of the paragraph is at the edge, to within 4px.
-  expect(Math.abs(after.into - (before.into / before.height) * after.height)).toBeLessThan(4);
-});
+}
 
 test('the text size buttons keep focus at the end of the range', async ({ page }) => {
   await page.goto(`${server.url}tcp-handshake/`);

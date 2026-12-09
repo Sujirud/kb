@@ -11,7 +11,7 @@
   "scripts": {
     "test": "vitest run",
     "test:e2e": "playwright test -c packages/app",
-    "typecheck": "tsc -p packages/core && tsc -p packages/app && tsc -p packages/app/src && tsc -p packages/app/e2e && tsc -p packages/cli"
+    "typecheck": "tsc -p packages/core && tsc -p packages/app && tsc -p packages/app/src && tsc -p components && tsc -p packages/app/e2e && tsc -p packages/cli"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

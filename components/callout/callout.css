@@ -1,0 +1,14 @@
+/* A sticky note: the pale paper of its type, no border or shadow, and one rounder corner. */
+.callout { border-radius: 4px var(--r-lg) 4px 4px; padding: 16px 20px; }
+.callout > * { margin: 0; }
+.callout > * + * { margin-top: 1.1em; }
+.callout > .callout-title + * { margin-top: .5em; }
+.callout-title { display: flex; align-items: flex-start; gap: 8px; font-weight: 700; }
+/* Icons keep their size at every text size; centring on the first line keeps a long title's icon beside its start. */
+.callout-title svg { width: 18px; height: 18px; flex: none; margin-top: calc((1lh - 18px) / 2); }
+.callout-note { background: var(--note-bg); }
+.callout-note .callout-title { color: var(--note-ink); }
+.callout-tip { background: var(--tip-bg); }
+.callout-tip .callout-title { color: var(--tip-ink); }
+.callout-warning { background: var(--warn-bg); }
+.callout-warning .callout-title { color: var(--warn-ink); }

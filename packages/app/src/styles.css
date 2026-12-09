@@ -24,6 +24,8 @@
   --marker: #FFE07A;     /* highlighter: h2, current item */
   --code-bg: #F0E9DA; --code-ink: #8A3A14;
   --pre-bg: #2A2833; --pre-ink: #F5EFE3; --pre-ink-2: #A9A2B3;
+  --note-bg: #E3EBFA; --note-ink: #2950B0;   /* the three types of callout; warn also marks drafts */
+  --tip-bg: #E5F1DC; --tip-ink: #2F6B1F;
   --warn-bg: #FCE5D8; --warn-ink: #A4401A;
   --overlay: rgba(42, 40, 51, .35);
   --hover: rgba(42, 40, 51, .06);   /* tint under the pointer, on any surface */
@@ -51,6 +53,8 @@
   --marker: rgba(255, 208, 80, .30);
   --code-bg: #2E2D34; --code-ink: #F2B38F;
   --pre-bg: #141317; --pre-ink: #ECE6DA; --pre-ink-2: #8E8896;
+  --note-bg: #1E2538; --note-ink: #9DB8FF;
+  --tip-bg: #1F2A1C; --tip-ink: #9BD585;
   --warn-bg: #33211A; --warn-ink: #F4A07A;
   --overlay: rgba(0, 0, 0, .55);
   --selection: rgba(157, 184, 255, .14);
