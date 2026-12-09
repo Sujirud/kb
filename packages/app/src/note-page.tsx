@@ -1,5 +1,5 @@
 import type { Heading, Note, NoteSummary } from '@kb/core';
-import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { CloseIcon, SettingsIcon, TocIcon } from './icons.tsx';
 import { NoteBody } from './markdown.tsx';
 import { useMedia, usePref } from './prefs.ts';
@@ -194,6 +194,8 @@ interface SettingsProps {
 function Settings({ button, contentsShown, setContentsShown }: SettingsProps) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
+  // A generated id has characters heading ids never contain, so it cannot match a heading in the note.
+  const label = useId();
   useEffect(() => {
     if (!open) return;
     wrap.current?.querySelector<HTMLElement>('.switch')?.focus({ preventScroll: true });
@@ -222,11 +224,11 @@ function Settings({ button, contentsShown, setContentsShown }: SettingsProps) {
           <p className="pop-title">การแสดงผล</p>
           {/* The whole row toggles; a click on the switch reaches the row too. */}
           <div className="set-row" onClick={() => setContentsShown(!contentsShown)}>
-            <span id="set-toc">
+            <span id={label}>
               <span className="set-title">สารบัญ</span>
               <span className="set-hint">แสดงข้างเนื้อหา</span>
             </span>
-            <button className="switch" type="button" role="switch" aria-checked={contentsShown} aria-labelledby="set-toc"><span /></button>
+            <button className="switch" type="button" role="switch" aria-checked={contentsShown} aria-labelledby={label}><span /></button>
           </div>
         </div>
       )}

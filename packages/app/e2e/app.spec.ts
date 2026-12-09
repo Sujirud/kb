@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
@@ -60,6 +60,14 @@ test('seven open tabs all load, and all follow changes', async ({ context }) => 
   const file = path.join(root, 'notes/inbox-note/index.md');
   await writeFile(file, (await readFile(file, 'utf8')).replace('title: โน้ตที่ยังไม่จัดหัวข้อ', 'title: โน้ตรอจัดหัวข้อ'));
   for (const page of pages) await expect(page.getByRole('heading', { level: 1 })).toHaveText('โน้ตรอจัดหัวข้อ', { timeout: 1000 });
+});
+
+test('a link to a heading lands on it, even when the heading shares a name with part of the page', async ({ page }) => {
+  const filler = Array.from({ length: 80 }, (_, i) => `ย่อหน้าที่ ${i + 1}`).join('\n\n');
+  await mkdir(path.join(root, 'notes/misc/long-note'), { recursive: true });
+  await writeFile(path.join(root, 'notes/misc/long-note/index.md'), `---\ntitle: Long\nsummary: s\n---\n\n${filler}\n\n## Root\n\nท้ายโน้ต\n`);
+  await page.goto(`${server.url}long-note/#root`);
+  await expect(page.getByRole('heading', { name: 'Root' })).toBeInViewport();
 });
 
 test('a page that matches no note says so and leads home', async ({ page }) => {
