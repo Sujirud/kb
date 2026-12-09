@@ -37,6 +37,11 @@
   --fs-h1: 44px; --fs-h2: 28px; --fs-h3: 22px; --fs-summary: 20px;
   --text-scale: 1;  /* multiplies every font size in the note column, see .note */
 }
+/* The reader's text size, set by public/prefs.js; 100 keeps the scale of 1. */
+:root[data-text-size="90"] { --text-scale: .9; }
+:root[data-text-size="110"] { --text-scale: 1.1; }
+:root[data-text-size="125"] { --text-scale: 1.25; }
+:root[data-text-size="140"] { --text-scale: 1.4; }
 [data-theme="dark"] {
   color-scheme: dark;
   --paper: #1D1C21; --paper-2: #19181D; --card: #25242A;
@@ -110,12 +115,23 @@ svg { display: block; max-width: 100%; height: auto; }
 
 /* popovers */
 .pop-wrap { position: relative; }
-.popover { position: absolute; top: calc(100% + 6px); right: 0; z-index: 60; min-width: 232px; max-width: calc(100vw - 24px); padding: 6px; border: 1px solid var(--rule); border-radius: var(--r); background: var(--card); box-shadow: var(--shadow-pop); text-align: left; }
+/* max-content: the box is positioned against its 40px button, so it would otherwise shrink its rows to fit that */
+.popover { position: absolute; top: calc(100% + 6px); right: 0; z-index: 60; width: max-content; min-width: 232px; max-width: calc(100vw - 24px); padding: 6px; border: 1px solid var(--rule); border-radius: var(--r); background: var(--card); box-shadow: var(--shadow-pop); text-align: left; }
 .pop-title { margin: 0; padding: 8px 10px 4px; font-size: 13px; font-weight: 600; letter-spacing: .06em; color: var(--ink-2); }
-.set-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 8px 10px; border-radius: var(--r-sm); cursor: pointer; }
-.set-row:hover { background: var(--hover); }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 8px 10px; border-radius: var(--r-sm); }
+/* a row with a switch toggles wherever it is clicked */
+.set-switch { cursor: pointer; }
+.set-switch:hover { background: var(--hover); }
 .set-title { display: block; font-size: var(--fs-small); font-weight: 600; line-height: 1.4; }
 .set-hint { display: block; font-size: 13px; color: var(--ink-2); line-height: 1.5; }
+
+/* stepper: a number in a fixed range */
+.stepper { display: inline-flex; flex: none; align-items: center; height: 40px; border: 1px solid var(--control-line); border-radius: var(--r); background: var(--card); }
+.stepper button { width: 40px; height: 38px; padding: 0; border: 0; border-radius: var(--r); background: transparent; color: var(--ink-2); font-size: 20px; line-height: 1; }
+.stepper button:hover { background: var(--hover); color: var(--ink); }
+.stepper button:active { background: var(--press); }
+.stepper button[aria-disabled="true"] { opacity: .45; cursor: not-allowed; background: transparent; color: var(--ink-2); }
+.stepper output { min-width: 64px; text-align: center; font-size: var(--fs-small); font-weight: 600; color: var(--ink); }
 
 /* ---------- App shell: sidebar + main ---------- */
 .app { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); min-height: 100vh; }

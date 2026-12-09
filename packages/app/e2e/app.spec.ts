@@ -11,6 +11,11 @@ test.beforeAll(async () => {
   // A copy, because one test edits a note.
   root = await mkdtemp(path.join(tmpdir(), 'kb-e2e-'));
   await cp(path.join(import.meta.dirname, '../../../fixtures/check/valid'), root, { recursive: true });
+  // A long note with contents, for the top bar's contents button and for reading at another text size.
+  const sentence = 'ประโยคที่ยาวพอให้ย่อหน้าตัดเป็นหลายบรรทัดในคอลัมน์ของโน้ต ';
+  const filler = (from: number) => Array.from({ length: 30 }, (_, i) => `ย่อหน้าที่ ${from + i} ${sentence.repeat(4)}`).join('\n\n');
+  await mkdir(path.join(root, 'notes/misc/reading'), { recursive: true });
+  await writeFile(path.join(root, 'notes/misc/reading/index.md'), `---\ntitle: การอ่านยาว\nsummary: s\n---\n\n## ส่วนแรก\n\n${filler(1)}\n\n## ส่วนที่สอง\n\n${filler(31)}\n`);
   server = await startServer({ vault: new NodeVault(root), port: 0 });
 });
 
@@ -70,26 +75,117 @@ test('a link to a heading lands on it, even when the heading shares a name with 
   await expect(page.getByRole('heading', { name: 'Root' })).toBeInViewport();
 });
 
-for (const [width, label] of [[1280, 'แสดงแถบข้าง'], [800, 'เปิดรายการโน้ต']] as const) {
-  test(`every button tip in the top bar stays on the screen at ${width}px`, async ({ page }) => {
+const narrowBar = ['เปิดรายการโน้ต', 'สารบัญ', 'ตั้งค่าการแสดงผล'];
+for (const [width, labels] of [[1280, ['แสดงแถบข้าง', 'ตั้งค่าการแสดงผล']], [800, narrowBar], [360, narrowBar]] as const) {
+  test(`every button in the top bar and its tip stay on the screen at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto(`${server.url}sequence-number/`);
+    await page.goto(`${server.url}reading/`);
     if (width >= 900) await page.getByRole('button', { name: 'ซ่อนแถบข้าง' }).click();
-    await expect(page.getByRole('button', { name: label })).toBeVisible();
+    await expect(page.getByRole('button', { name: labels[0] })).toBeVisible();
     // A tip is laid out while hidden, so its box can be measured without waiting for a hover.
     const tips = await page.locator('.bar [data-tip]').evaluateAll((buttons) => buttons.map((button) => {
       const box = button.getBoundingClientRect();
       const tip = getComputedStyle(button, '::after');
       const left = box.left + parseFloat(tip.left) + new DOMMatrix(tip.transform).m41;
-      return { tip: (button as HTMLElement).dataset.tip, left, right: left + parseFloat(tip.width) };
+      return { tip: (button as HTMLElement).dataset.tip, button: [box.left, box.right], left, right: left + parseFloat(tip.width) };
     }));
-    expect(tips.map((tip) => tip.tip)).toContain(label);
+    expect(tips.map((tip) => tip.tip)).toEqual(expect.arrayContaining([...labels]));
     for (const tip of tips) {
-      expect(tip.left, tip.tip).toBeGreaterThanOrEqual(0);
-      expect(tip.right, tip.tip).toBeLessThanOrEqual(width);
+      expect(Math.min(tip.left, ...tip.button), tip.tip).toBeGreaterThanOrEqual(0);
+      expect(Math.max(tip.right, ...tip.button), tip.tip).toBeLessThanOrEqual(width);
     }
   });
 }
+
+test('the reader\'s text size scales everything in the note column and nothing else', async ({ page }) => {
+  await page.goto(`${server.url}tcp-handshake/`);
+  await expect(page.getByRole('cell', { name: 'SYN' })).toBeVisible();
+  // The elements are kept on the page, since opening the settings adds elements of its own.
+  await page.evaluate(() => {
+    const size = (element: Element, pseudo?: string) => parseFloat(getComputedStyle(element, pseudo).fontSize);
+    Object.assign(window, {
+      measured: [...document.querySelectorAll('[data-app] *')].filter((element) => element.checkVisibility()).map((element) => ({
+        element, inNote: element.closest('main.note') !== null, size: size(element), before: size(element, '::before'),
+      })),
+    });
+  });
+  await page.getByRole('button', { name: 'ตั้งค่าการแสดงผล' }).click();
+  const larger = page.getByRole('button', { name: 'เพิ่มขนาดตัวอักษร' });
+  await larger.click();
+  await larger.click();
+  await expect(page.getByRole('group', { name: 'ขนาดตัวอักษร' }).locator('output')).toHaveText('125%');
+  const wrong = await page.evaluate(() => {
+    const size = (element: Element, pseudo?: string) => parseFloat(getComputedStyle(element, pseudo).fontSize);
+    const { measured } = window as unknown as { measured: { element: Element; inNote: boolean; size: number; before: number }[] };
+    return measured.filter(({ element, inNote, size: was, before }) => {
+      const scale = inNote ? 1.25 : 1;
+      return Math.abs(size(element) - was * scale) > 0.01 || Math.abs(size(element, '::before') - before * scale) > 0.01;
+    }).map(({ element }) => element.outerHTML.slice(0, 80));
+  });
+  expect(wrong).toEqual([]);
+});
+
+test('changing the text size keeps the text at the top of the screen in place', async ({ page }) => {
+  await page.goto(`${server.url}reading/`);
+  const paragraph = page.getByText(/^ย่อหน้าที่ 40 /);
+  // A third of the paragraph is above the top bar's edge, where the reader's eyes are.
+  await paragraph.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    window.scrollBy({ top: box.top - document.querySelector('.bar')!.getBoundingClientRect().bottom + box.height / 3, behavior: 'instant' });
+  });
+  const place = () => paragraph.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return { into: document.querySelector('.bar')!.getBoundingClientRect().bottom - box.top, height: box.height };
+  });
+  const before = await place();
+  await page.getByRole('button', { name: 'ตั้งค่าการแสดงผล' }).click();
+  await page.getByRole('button', { name: 'เพิ่มขนาดตัวอักษร' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-text-size', '110');
+  const after = await place();
+  expect(after.height).toBeGreaterThan(before.height);
+  // The same point of the paragraph is at the edge, to within 4px.
+  expect(Math.abs(after.into - (before.into / before.height) * after.height)).toBeLessThan(4);
+});
+
+test('the text size buttons keep focus at the end of the range', async ({ page }) => {
+  await page.goto(`${server.url}tcp-handshake/`);
+  await page.getByRole('button', { name: 'ตั้งค่าการแสดงผล' }).click();
+  const larger = page.getByRole('button', { name: 'เพิ่มขนาดตัวอักษร' });
+  await larger.focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Enter');
+  await expect(page.getByRole('group', { name: 'ขนาดตัวอักษร' }).locator('output')).toHaveText('140%');
+  await expect(larger).toHaveAttribute('aria-disabled', 'true');
+  await expect(larger).toBeFocused();
+});
+
+test('the chosen text size applies before the app runs after a reload', async ({ page }) => {
+  await page.goto(`${server.url}tcp-handshake/`);
+  await page.getByRole('button', { name: 'ตั้งค่าการแสดงผล' }).click();
+  await page.getByRole('button', { name: 'ลดขนาดตัวอักษร' }).click();
+  // With the app's script blocked, only the script that runs before the first paint can set the size.
+  await page.route(/\/assets\/.*\.js$/, (route) => route.abort());
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-text-size', '90');
+  await page.unrouteAll();
+  await page.reload();
+  await page.getByRole('button', { name: 'ตั้งค่าการแสดงผล' }).click();
+  await expect(page.getByRole('group', { name: 'ขนาดตัวอักษร' }).locator('output')).toHaveText('90%');
+});
+
+test('the text size still changes when the browser blocks storage', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const name of ['getItem', 'setItem'] as const) {
+      Storage.prototype[name] = () => {
+        throw new DOMException('Storage is blocked', 'SecurityError');
+      };
+    }
+  });
+  await page.goto(`${server.url}tcp-handshake/`);
+  await expect(page.locator('html')).toHaveAttribute('data-text-size', '100');
+  await page.getByRole('button', { name: 'ตั้งค่าการแสดงผล' }).click();
+  await page.getByRole('button', { name: 'เพิ่มขนาดตัวอักษร' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-text-size', '110');
+});
 
 test('the top bar is fixed to the screen and blurs what passes behind it', async ({ page }) => {
   // iOS moves a sticky bar along with the page when it bounces past its end, so the bar slid off the screen;

@@ -1,15 +1,20 @@
 import type { Heading, Note, NoteSummary } from '@kb/core';
-import { Fragment, useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { CloseIcon, SettingsIcon, TocIcon } from './icons.tsx';
 import { NoteBody } from './markdown.tsx';
-import { useMedia, usePref } from './prefs.ts';
+import { useMedia, usePref, useRootPref } from './prefs.ts';
 import { followLink, homeHref, scrollToHash } from './router.ts';
 import { BarTools } from './shell.tsx';
+import { Stepper } from './stepper.tsx';
 import { sections, type Folder } from './topics.ts';
 import { loadNote } from './vault.ts';
 
 /** Below this width the contents leave the side of the note and open as a sheet from the bottom. */
 const SHEET = '(max-width: 1179px)';
+
+/** The reader's text sizes in percent; public/prefs.js and styles.css list the same ones. */
+const TEXT_SIZES = ['90', '100', '110', '125', '140'] as const;
+type TextSize = (typeof TEXT_SIZES)[number];
 
 /** The head comes from the note list at once; the body follows when the note file has loaded. */
 export function NotePage({ tree, summary: listed, version }: { tree: Folder; summary: NoteSummary; version: number }) {
@@ -58,17 +63,14 @@ export function NotePage({ tree, summary: listed, version }: { tree: Folder; sum
   const gridClass = !hasContents ? ' no-toc' : sheet ? (sheetOpen ? ' toc-sheet-open' : '') : hidden ? ' toc-closed' : '';
   return (
     <div className={`note-grid${gridClass}`}>
-      {hasContents && (
-        <BarTools>
-          {sheet ? (
-            <button className="icon-btn" type="button" ref={sheetButton} onClick={() => setSheetOpen(true)} aria-label="สารบัญ" data-tip="สารบัญ" data-tip-end="" aria-expanded={sheetOpen}>
-              <TocIcon />
-            </button>
-          ) : (
-            <Settings button={settingsButton} contentsShown={!hidden} setContentsShown={(shown) => setHidden(!shown)} />
-          )}
-        </BarTools>
-      )}
+      <BarTools>
+        {hasContents && sheet && (
+          <button className="icon-btn" type="button" ref={sheetButton} onClick={() => setSheetOpen(true)} aria-label="สารบัญ" data-tip="สารบัญ" data-tip-end="" aria-expanded={sheetOpen}>
+            <TocIcon />
+          </button>
+        )}
+        <Settings button={settingsButton} contents={hasContents && !sheet ? { shown: !hidden, setShown: (shown) => setHidden(!shown) } : undefined} />
+      </BarTools>
       <main className="note" tabIndex={-1}>
         <header className="note-head">
           {names.length > 0 && <Crumbs tree={tree} names={names} />}
@@ -186,19 +188,36 @@ function useReading(ids: string[]): string | undefined {
 
 interface SettingsProps {
   button: RefObject<HTMLButtonElement | null>;
-  contentsShown: boolean;
-  setContentsShown: (shown: boolean) => void;
+  /** Whether the contents sit beside the note; absent when there are none to place. */
+  contents?: { shown: boolean; setShown: (shown: boolean) => void };
 }
 
-/** Display settings: a switch applies at once, so the popover has no save button. */
-function Settings({ button, contentsShown, setContentsShown }: SettingsProps) {
+/**
+ * Display settings. Every change applies at once and the popover stays open, so the reader sees the note
+ * change behind it, and there is no save button.
+ */
+function Settings({ button, contents }: SettingsProps) {
   const [open, setOpen] = useState(false);
+  const [textSize, setTextSize] = useRootPref<TextSize>('text-size', '100');
   const wrap = useRef<HTMLDivElement>(null);
-  // A generated id has characters heading ids never contain, so it cannot match a heading in the note.
-  const label = useId();
+  // Generated ids have characters heading ids never contain, so they cannot match a heading in the note.
+  const sizeLabel = useId();
+  const contentsLabel = useId();
+  const size = TEXT_SIZES.indexOf(textSize);
+  const restorePlace = useRef<() => void>(undefined);
+  const step = (by: -1 | 1) => {
+    restorePlace.current = readingPlace();
+    setTextSize(TEXT_SIZES[size + by]);
+  };
+  // Scroll back only after React has rendered the new size: when the page scrolled before the popover
+  // re-rendered, Safari on iOS went on showing the old value.
+  useLayoutEffect(() => {
+    restorePlace.current?.();
+    restorePlace.current = undefined;
+  }, [textSize]);
   useEffect(() => {
     if (!open) return;
-    wrap.current?.querySelector<HTMLElement>('.switch')?.focus({ preventScroll: true });
+    wrap.current?.querySelector<HTMLElement>('.popover button')?.focus({ preventScroll: true });
     const onClick = (event: MouseEvent) => {
       if (!wrap.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -222,16 +241,49 @@ function Settings({ button, contentsShown, setContentsShown }: SettingsProps) {
       {open && (
         <div className="popover" role="dialog" aria-label="ตั้งค่าการแสดงผล">
           <p className="pop-title">การแสดงผล</p>
-          {/* The whole row toggles; a click on the switch reaches the row too. */}
-          <div className="set-row" onClick={() => setContentsShown(!contentsShown)}>
-            <span id={label}>
-              <span className="set-title">สารบัญ</span>
-              <span className="set-hint">แสดงข้างเนื้อหา</span>
-            </span>
-            <button className="switch" type="button" role="switch" aria-checked={contentsShown} aria-labelledby={label}><span /></button>
+          <div className="set-row">
+            <span className="set-title" id={sizeLabel}>ขนาดตัวอักษร</span>
+            <Stepper labelledBy={sizeLabel} value={`${textSize}%`} canDecrease={size > 0} canIncrease={size < TEXT_SIZES.length - 1} onStep={step} decreaseLabel="ลดขนาดตัวอักษร" increaseLabel="เพิ่มขนาดตัวอักษร" />
           </div>
+          {contents && (
+            // The whole row toggles; a click on the switch reaches the row too.
+            <div className="set-row set-switch" onClick={() => contents.setShown(!contents.shown)}>
+              <span id={contentsLabel}>
+                <span className="set-title">สารบัญ</span>
+                <span className="set-hint">แสดงข้างเนื้อหา</span>
+              </span>
+              <button className="switch" type="button" role="switch" aria-checked={contents.shown} aria-labelledby={contentsLabel}><span /></button>
+            </div>
+          )}
         </div>
       )}
     </div>
   );
+}
+
+/** The blocks of the note column that hold text a reader could be looking at. */
+const BLOCKS = 'main.note :is(.crumbs, h1, .meta, p, li, h2, h3, h4, h5, h6, pre, tr, img)';
+
+/**
+ * Notes where the reader is, before the note's text changes size, and returns what scrolls back there after.
+ * The anchor is the innermost block that reaches below the top bar, and the same fraction of it stays at the
+ * bar's edge, so the reader keeps their place even inside a long paragraph.
+ */
+function readingPlace(): () => void {
+  const edge = document.querySelector('.bar')?.getBoundingClientRect().bottom ?? 0;
+  const blocks = [...document.querySelectorAll<HTMLElement>(BLOCKS)];
+  const reaches = (block: HTMLElement) => block.getBoundingClientRect().bottom > edge;
+  const innermost = (block: HTMLElement): HTMLElement => {
+    const inner = blocks.find((other) => other !== block && block.contains(other) && reaches(other));
+    return inner ? innermost(inner) : block;
+  };
+  const first = blocks.find(reaches);
+  if (!first) return () => {};
+  const anchor = innermost(first);
+  const before = anchor.getBoundingClientRect();
+  const fraction = Math.max(0, (edge - before.top) / before.height);
+  return () => {
+    const after = anchor.getBoundingClientRect();
+    window.scrollBy({ top: after.top + fraction * after.height - (before.top + fraction * before.height), behavior: 'instant' });
+  };
 }
