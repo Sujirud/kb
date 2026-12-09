@@ -264,25 +264,23 @@ function Settings({ button, contentsBeside }: SettingsProps) {
   );
 }
 
-/** The blocks of the note column that hold text a reader could be looking at. */
-const BLOCKS = 'main.note :is(.crumbs, h1, .meta, p, li, h2, h3, h4, h5, h6, pre, tr, img)';
-
 /**
  * Notes where the reader is, before the note's text changes size, and returns what scrolls back there after.
- * The anchor is the innermost block that reaches below the top bar, and the same fraction of it stays at the
- * bar's edge, so the reader keeps their place even inside a long paragraph.
+ * The anchor is the innermost box in the note column that reaches below the top bar, whatever element draws
+ * it, and the same fraction of it stays at the bar's edge, so the reader keeps their place even inside a long
+ * paragraph.
  */
 function readingPlace(): () => void {
   const edge = document.querySelector('.bar')?.getBoundingClientRect().bottom ?? 0;
-  const blocks = [...document.querySelectorAll<HTMLElement>(BLOCKS)];
-  const reaches = (block: HTMLElement) => block.getBoundingClientRect().bottom > edge;
-  const innermost = (block: HTMLElement): HTMLElement => {
-    const inner = blocks.find((other) => other !== block && block.contains(other) && reaches(other));
-    return inner ? innermost(inner) : block;
-  };
-  const first = blocks.find(reaches);
-  if (!first) return () => {};
-  const anchor = innermost(first);
+  const column = document.querySelector('main.note');
+  if (!column) return () => {};
+  let anchor: Element = column;
+  for (;;) {
+    // Inline boxes flow inside the box that holds them, and a box that is not drawn has no height.
+    const inner = [...anchor.children].find((child) => child.getBoundingClientRect().bottom > edge && getComputedStyle(child).display !== 'inline');
+    if (!inner) break;
+    anchor = inner;
+  }
   const before = anchor.getBoundingClientRect();
   const fraction = Math.max(0, (edge - before.top) / before.height);
   return () => {
