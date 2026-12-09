@@ -1,11 +1,11 @@
-import { componentOf, type KbNode } from '@kb/core';
+import { componentOf, type KbNode, type Note } from '@kb/core';
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
-import { ComponentTag, registry } from './components.tsx';
+import { ComponentTag, NoteFile, registry } from './components.tsx';
 import { fileUrl, useRevision } from './vault.ts';
 
 /** The body of a note as React elements. A component's tag or fence is shown by its view; any other tag shows its content. */
-export function NoteBody({ body }: { body: KbNode }) {
-  return <>{nodes(body.children)}</>;
+export function NoteBody({ note }: { note: Note }) {
+  return <NoteFile value={{ path: note.path, issues: note.issues }}>{nodes(note.body.children)}</NoteFile>;
 }
 
 function nodes(list: KbNode[]): ReactNode[] {

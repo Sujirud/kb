@@ -27,6 +27,7 @@
   --note-bg: #E3EBFA; --note-ink: #2950B0;   /* the three types of callout; warn also marks drafts */
   --tip-bg: #E5F1DC; --tip-ink: #2F6B1F;
   --warn-bg: #FCE5D8; --warn-ink: #A4401A;
+  --bad: #B3261E; --bad-bg: #FBE4E1;   /* error boxes */
   --overlay: rgba(42, 40, 51, .35);
   --hover: rgba(42, 40, 51, .06);   /* tint under the pointer, on any surface */
   --press: rgba(42, 40, 51, .11);   /* tint while pressed, and for a pressed toggle */
@@ -56,6 +57,7 @@
   --note-bg: #1E2538; --note-ink: #9DB8FF;
   --tip-bg: #1F2A1C; --tip-ink: #9BD585;
   --warn-bg: #33211A; --warn-ink: #F4A07A;
+  --bad: #F2877E; --bad-bg: #351F1D;
   --overlay: rgba(0, 0, 0, .55);
   --selection: rgba(157, 184, 255, .14);
   --shadow-pop: 0 16px 40px -12px rgba(0, 0, 0, .7), 0 2px 6px rgba(0, 0, 0, .4);
@@ -218,6 +220,16 @@ svg { display: block; max-width: 100%; height: auto; }
 .prose th, .prose td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
 .prose th { font-weight: 600; color: var(--ink-2); font-size: calc(var(--fs-caption) * var(--text-scale)); }
 .table-wrap { overflow-x: auto; }
+
+/* a component that cannot be shown, in its place; the rest of the note shows as usual */
+.error-box { border: 1px dashed var(--bad); background: var(--bad-bg); border-radius: var(--r); padding: 14px 18px; font-size: calc(16px * var(--text-scale)); line-height: 1.7; }
+.error-box > * { margin: 0; }
+.error-box > * + * { margin-top: 6px; }
+.error-title { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--bad); }
+.error-title svg { width: 18px; height: 18px; flex: none; }
+.error-message, .error-where { font-family: var(--font-mono); font-size: calc(13.5px * var(--text-scale)); white-space: pre-wrap; overflow-wrap: anywhere; }
+.error-message { color: var(--ink); }
+.error-where { color: var(--ink-2); }
 
 /* contents */
 .toc { position: sticky; top: calc(var(--bar-h) + 16px); align-self: start; padding-top: 8px; }

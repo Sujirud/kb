@@ -25,6 +25,9 @@ test.beforeAll(async () => {
   await writeFile(path.join(pictures, 'index.md'), '---\ntitle: รูป\nsummary: s\n---\n\n![หนึ่ง](one.svg)\n\n![สอง](assets/two.svg)\n');
   await writeFile(path.join(pictures, 'one.svg'), picture(10));
   await writeFile(path.join(pictures, 'assets/two.svg'), picture(20));
+  // A note with a component the page cannot show, between text that must still show.
+  await mkdir(path.join(root, 'notes/misc/broken'), { recursive: true });
+  await writeFile(path.join(root, 'notes/misc/broken/index.md'), '---\ntitle: พัง\nsummary: s\n---\n\nก่อนกล่อง\n\n{% callout type="danger" %}\nข้อความ\n{% /callout %}\n\nหลังกล่อง\n');
   // A note two folders below its topic, in a folder that holds no note directly, for where the topic path leads.
   await mkdir(path.join(root, 'notes/misc/layers/inner/leaf'), { recursive: true });
   await writeFile(path.join(root, 'notes/misc/layers/inner/leaf/index.md'), '---\ntitle: ใบไม้\nsummary: s\n---\n\nเนื้อหา\n');
@@ -59,6 +62,16 @@ test('the home page shows the topics and opens a note', async ({ page }) => {
     return [...document.fonts].filter((font) => font.status === 'loaded').map((font) => font.family.replaceAll('"', ''));
   });
   expect(fonts).toContain('Bai Jamjuree');
+});
+
+test('a component the page cannot show gives an error box in its place, and the rest of the note shows', async ({ page }) => {
+  await page.goto(`${server.url}broken/`);
+  const box = page.getByRole('alert');
+  await expect(box).toContainText('องค์ประกอบ callout แสดงไม่ได้');
+  await expect(box).toContainText('"type" of callout must be "note", "tip" or "warning".\nSee: npx --no kb catalog callout');
+  await expect(box).toContainText('notes/misc/broken/index.md:8:12');
+  await expect(page.getByText('ก่อนกล่อง')).toBeVisible();
+  await expect(page.getByText('หลังกล่อง')).toBeVisible();
 });
 
 test('a change loads again only the files it touched, and a moved folder counts as every file in it', async ({ page }) => {

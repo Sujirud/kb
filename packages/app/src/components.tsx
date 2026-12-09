@@ -1,5 +1,6 @@
-import { componentData, componentOf, createRegistry, type KbNode, type SomeComponent, type ViewProps } from '@kb/core';
-import type { ComponentType, ReactNode } from 'react';
+import { componentData, componentOf, createRegistry, type Issue, type KbNode, type SomeComponent, type ViewProps } from '@kb/core';
+import { Component, createContext, useContext, type ComponentType, type ReactNode } from 'react';
+import { ErrorBox } from './error-box.tsx';
 
 /**
  * Every component in components/ of this repository, found by the build, so a new folder needs no list to edit:
@@ -33,16 +34,60 @@ export async function loadViews(body: KbNode): Promise<void> {
   await Promise.all([...used].map(async (component) => views.set(component, (await component.render()).default as View)));
 }
 
-/** A component's tag or fence, shown by the component's view. */
-export function ComponentTag({ component, node, markdown }: { component: SomeComponent; node: KbNode; markdown: (nodes: KbNode[]) => ReactNode }) {
+/** The note whose body is showing: its path and issues place an error box. */
+export const NoteFile = createContext<{ path: string; issues: Issue[] }>({ path: '', issues: [] });
+
+interface TagProps {
+  component: SomeComponent;
+  node: KbNode;
+  markdown: (nodes: KbNode[]) => ReactNode;
+}
+
+/** A component's tag or fence, shown by the component's view, or by an error box when it cannot be. */
+export function ComponentTag(props: TagProps) {
+  const { path } = useContext(NoteFile);
+  return (
+    <Boundary node={props.node} title={failed(props.component)} where={`${path}:${props.node.loc.start}`}>
+      <ComponentView {...props} />
+    </Boundary>
+  );
+}
+
+const failed = (component: SomeComponent) => `องค์ประกอบ ${component.name} แสดงไม่ได้`;
+
+function ComponentView({ component, node, markdown }: TagProps) {
+  const { path, issues } = useContext(NoteFile);
   let data;
   try {
     data = componentData(component, node);
-  } catch {
-    // Attributes or content the schemas reject show the tag's content as it is, as for a tag no component defines.
-    return <>{markdown(node.children)}</>;
+  } catch (error) {
+    // kb check reported why at the tag or inside it, in the words an author fixes it by.
+    const issue = issues.find((i) => i.severity === 'error' && i.line >= node.loc.start && i.line <= node.loc.end);
+    if (issue === undefined) throw error;
+    const message = issue.hint === undefined ? issue.message : `${issue.message}\n${issue.hint}`;
+    return <ErrorBox title={failed(component)} message={message} where={`${path}:${issue.line}:${issue.col}`} />;
   }
   const View = views.get(component);
   if (View === undefined) throw new Error(`The view of ${component.name} was not loaded before its note was shown.`);
   return <View data={data} markdown={markdown} />;
+}
+
+/** Shows an error box in place of a component that throws, so the rest of the note still shows. */
+class Boundary extends Component<{ node: KbNode; title: string; where: string; children: ReactNode }, { node?: KbNode; message?: string }> {
+  state: { node?: KbNode; message?: string } = {};
+
+  static getDerivedStateFromError(error: unknown) {
+    return { message: error instanceof Error ? error.message : String(error) };
+  }
+
+  // The nodes of another version of the note may show without an error, so they start without one.
+  static getDerivedStateFromProps(props: { node: KbNode }, state: { node?: KbNode }) {
+    return props.node === state.node ? null : { node: props.node, message: undefined };
+  }
+
+  render() {
+    const { message } = this.state;
+    if (message === undefined) return this.props.children;
+    return <ErrorBox title={this.props.title} message={message} where={this.props.where} />;
+  }
 }
