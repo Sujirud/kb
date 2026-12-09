@@ -15,7 +15,7 @@ export interface VaultModel {
 }
 
 /** Slugs that would collide with other paths of the app, on the website or on the local server. */
-export const RESERVED_SLUGS = ['404', 'api', 'assets', 'search', 'vendor', 'widgets'];
+const RESERVED_SLUGS = ['404', 'api', 'assets', 'search', 'vendor', 'widgets'];
 
 const NOTE = /^notes\/(?:.+\/)?[^/]+\/index\.md$/;
 const FOLDER_NAME = /^[a-z0-9-]+$/;

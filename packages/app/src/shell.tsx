@@ -9,7 +9,7 @@ import type { Folder, NoteEntry } from './topics.ts';
 const NARROW = '(max-width: 899px)';
 
 /** The note on screen: its slug, and the folders from the top-level topic down to it. */
-export interface Current {
+interface Current {
   slug: string;
   folders: string[];
 }

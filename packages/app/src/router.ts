@@ -21,7 +21,7 @@ const listeners = new Set<() => void>();
 // A #fragment can only be scrolled to once its page has loaded what it shows.
 let hashPending = location.hash !== '';
 
-export function navigate(href: string): void {
+function navigate(href: string): void {
   history.pushState(null, '', href);
   hashPending = location.hash !== '';
   if (!hashPending) window.scrollTo(0, 0);
