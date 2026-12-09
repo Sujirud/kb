@@ -1,8 +1,8 @@
-import { parse, titleOf } from '@kb/core';
+import { createRegistry, parse, titleOf } from '@kb/core';
 import { describe, expect, test } from 'vitest';
 import { anchorOf, sections, topicTree, type Folder } from '../src/topics.ts';
 
-const note = (path: string, title: string) => parse(path, `---\ntitle: ${title}\nsummary: s\n---\n`);
+const note = (path: string, title: string) => parse(path, `---\ntitle: ${title}\nsummary: s\n---\n`, createRegistry({}));
 const names = (folder: Folder): unknown => ({
   name: folder.name,
   count: folder.count,

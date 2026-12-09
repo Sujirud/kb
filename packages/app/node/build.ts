@@ -6,7 +6,15 @@ import { fileURLToPath } from 'node:url';
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
 // Everything the built app is made from, relative to the repository root.
-const SOURCES = ['package-lock.json', 'packages/core/src', 'packages/app/src', 'packages/app/public', 'packages/app/index.html', 'packages/app/vite.config.ts'];
+const SOURCES = [
+  'package-lock.json',
+  'packages/core/src',
+  'packages/app/src',
+  'packages/app/public',
+  'packages/app/index.html',
+  'packages/app/vite.config.ts',
+  'components',
+];
 const BUILT = 'packages/app/dist/index.html';
 
 /** True when there is no build yet, or a source file changed after it. */

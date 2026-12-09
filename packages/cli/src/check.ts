@@ -1,6 +1,7 @@
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { inScope, loadVault, validate, type Issue } from '@kb/core';
+import { openRegistry } from './components.ts';
 import type { Output } from './output.ts';
 import { openVault } from './vault.ts';
 
@@ -23,7 +24,9 @@ export async function check(args: string[], out: Output, err: Output): Promise<n
     scopes.push(vaultPath);
   }
 
-  const model = await loadVault(vault);
+  const registry = await openRegistry(vault.root, err);
+  if (registry === undefined) return 2;
+  const model = await loadVault(vault, registry);
   const filter = scopes.length > 0 ? scopes : undefined;
   const issues = validate(model, filter);
   const notes = model.notes.filter((note) => inScope(note.path, filter)).length;

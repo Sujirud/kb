@@ -27,7 +27,3 @@ Client->>Server: SYN (seq=x)
 | ขั้น | ข้อความ |
 | --- | --- |
 | 1 | SYN |
-
-{% callout type="note" %}
-ข้อความใน callout
-{% /callout %}

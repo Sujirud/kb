@@ -1,3 +1,4 @@
+import type { Registry } from './component.ts';
 import { error, type Issue } from './issue.ts';
 import { parse, summarize, type Note, type NoteSummary } from './note.ts';
 
@@ -26,9 +27,9 @@ export function isHidden(path: string): boolean {
   return path.split('/').some((s) => s.startsWith('.'));
 }
 
-export async function loadVault(vault: Vault): Promise<VaultModel> {
+export async function loadVault(vault: Vault, registry: Registry): Promise<VaultModel> {
   const files = (await vault.list('notes')).filter((path) => !isHidden(path)).sort();
-  const notes = await Promise.all(files.filter((path) => NOTE.test(path)).map(async (path) => parse(path, await vault.read(path))));
+  const notes = await Promise.all(files.filter((path) => NOTE.test(path)).map(async (path) => parse(path, await vault.read(path), registry)));
   return { files, notes };
 }
 

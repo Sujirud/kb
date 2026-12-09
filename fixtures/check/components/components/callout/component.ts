@@ -1,0 +1,16 @@
+import { defineComponent, z } from '@kb/core';
+
+export default defineComponent({
+  name: 'callout',
+  category: 'text',
+  summary: 'A boxed note, tip or warning set apart from the text around it.',
+  attributes: z.object({
+    type: z.enum(['note', 'tip', 'warning']).default('note').describe('How strongly the box stands out'),
+    title: z.string().max(80).optional().describe('Heading at the top of the box'),
+  }),
+  toDocument: ({ attributes, children }, context) => [
+    { type: 'box', ...(attributes.title && { title: [{ type: 'text', text: attributes.title }] }), blocks: context.blocks(children) },
+  ],
+  // The check and the catalog never show a component, so a fixture needs no view.
+  render: async () => ({ default: () => null }),
+});

@@ -1,0 +1,25 @@
+notes/tags/misplaced/index.md:6:1 error component/misplaced-tag
+  {% step %} is used only inside {% steps %}.
+  See: npx --no kb catalog steps
+
+notes/tags/misplaced/index.md:11:1 error component/misplaced-tag
+  {% hint %} is used only inside {% steps %}.
+  See: npx --no kb catalog steps
+
+notes/tags/unknown/index.md:6:1 error component/unknown-tag
+  Unknown tag "calout". Did you mean "callout"?
+  See: npx --no kb catalog
+
+notes/tags/unknown/index.md:10:1 error component/unknown-tag
+  Unknown tag "chart".
+  See: npx --no kb catalog
+
+notes/tags/unknown/index.md:15:1 error component/unknown-tag
+  Unknown tag "stpe". Did you mean "step"?
+  See: npx --no kb catalog steps
+
+notes/tags/unknown/index.md:20:29 error component/unknown-tag
+  Unknown tag "badge".
+  See: npx --no kb catalog
+
+6 errors, 3 notes checked.

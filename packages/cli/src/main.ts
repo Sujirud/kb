@@ -1,3 +1,4 @@
+import { catalog } from './catalog.ts';
 import { check } from './check.ts';
 import type { Output } from './output.ts';
 import { serve } from './serve.ts';
@@ -14,6 +15,11 @@ const commands: Record<string, Command> = {
     usage: 'check [paths]',
     summary: 'Check every note, or report only on the given files and folders',
     run: check,
+  },
+  catalog: {
+    usage: 'catalog [name]',
+    summary: 'List the components a note can use, or show one with its attributes, guide and examples',
+    run: catalog,
   },
   serve: {
     usage: 'serve [--port <number>]',

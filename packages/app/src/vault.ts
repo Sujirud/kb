@@ -1,5 +1,6 @@
 import { parse, type Note, type NoteSummary } from '@kb/core';
 import { useSyncExternalStore } from 'react';
+import { registry } from './components.tsx';
 
 const base = import.meta.env.BASE_URL;
 
@@ -27,7 +28,7 @@ export async function loadNoteList(): Promise<NoteSummary[]> {
 }
 
 export async function loadNote(path: string, revision: number): Promise<Note> {
-  return parse(path, await (await get(fileUrl(path, revision))).text());
+  return parse(path, await (await get(fileUrl(path, revision))).text(), registry);
 }
 
 /** Each vault path that changed since the page opened, file or folder, with the number of the last batch it was in. */

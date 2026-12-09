@@ -1,0 +1,81 @@
+import { describe, expect, test } from 'vitest';
+import { createRegistry, defineComponent, parse, toDocBlocks, z, type DocBlock } from '../src/index.ts';
+
+const text = (value: string) => ({ type: 'text', text: value }) as const;
+const paragraph = (...values: string[]): DocBlock => ({ type: 'paragraph', text: values.map(text) });
+const view = async () => ({ default: null });
+
+const box = defineComponent({
+  name: 'box',
+  category: 'text',
+  summary: 'A box.',
+  attributes: z.object({ title: z.string().optional() }),
+  toDocument: ({ attributes, children }, context) => [
+    { type: 'box', ...(attributes.title && { title: [text(attributes.title)] }), blocks: context.blocks(children) },
+  ],
+  render: view,
+});
+const broken = defineComponent({
+  name: 'broken',
+  category: 'text',
+  summary: 'Gives a block no exporter knows.',
+  attributes: z.object({}),
+  toDocument: () => [{ type: 'video' } as unknown as DocBlock],
+  render: view,
+});
+const registry = createRegistry({ box, broken });
+
+const blocks = (body: string) => toDocBlocks(parse('notes/net/tcp/index.md', `---\ntitle: T\nsummary: S\n---\n${body}`, registry).body.children, registry);
+
+describe('toDocBlocks', () => {
+  test('turns Markdown into blocks, with each picture as a block of its own', () => {
+    const body = [
+      '## หัวข้อ',
+      'ข้อความ **หนา** *เอียง* ~~ขีด~~ `code` [ลิงก์](https://example.org)\nบรรทัดต่อ',
+      'ก่อน ![กลาง](b.svg) หลัง ![นอก](https://example.org/x.png)',
+      '- ข้อหนึ่ง\n- ข้อสอง\n  1. ย่อย',
+      '> คำพูด',
+      '---',
+      '```js\nx\n```',
+      '| ก | ข |\n| :-- | --: |\n| 1 | 2 |',
+      '{% unknown %}\nเนื้อหาของ tag ที่ไม่รู้จัก\n{% /unknown %}',
+    ].join('\n\n');
+    expect(blocks(body)).toEqual([
+      { type: 'heading', level: 2, id: 'หัวข้อ', text: [text('หัวข้อ')] },
+      {
+        type: 'paragraph',
+        text: [
+          text('ข้อความ '),
+          { type: 'strong', children: [text('หนา')] },
+          text(' '),
+          { type: 'em', children: [text('เอียง')] },
+          text(' '),
+          { type: 'strike', children: [text('ขีด')] },
+          text(' '),
+          { type: 'code', text: 'code' },
+          text(' '),
+          { type: 'link', href: 'https://example.org', children: [text('ลิงก์')] },
+          text(' '),
+          text('บรรทัดต่อ'),
+        ],
+      },
+      paragraph('ก่อน '),
+      { type: 'image', file: 'notes/net/tcp/b.svg', alt: 'กลาง' },
+      paragraph(' หลัง '),
+      paragraph('นอก'),
+      { type: 'list', ordered: false, items: [[paragraph('ข้อหนึ่ง')], [paragraph('ข้อสอง'), { type: 'list', ordered: true, items: [[paragraph('ย่อย')]] }]] },
+      { type: 'quote', blocks: [paragraph('คำพูด')] },
+      { type: 'rule' },
+      { type: 'code', language: 'js', text: 'x' },
+      { type: 'table', align: ['left', 'right'], head: [[text('ก')], [text('ข')]], rows: [[[text('1')], [text('2')]]] },
+      paragraph('เนื้อหาของ tag ที่ไม่รู้จัก'),
+    ]);
+  });
+
+  test("gives a component's tag the blocks of its toDocument, and stops at blocks that are not DocBlocks", () => {
+    expect(blocks('{% box title="หัว" %}\nข้างใน\n\n{% box %}\nซ้อน\n{% /box %}\n{% /box %}\n')).toEqual([
+      { type: 'box', title: [text('หัว')], blocks: [paragraph('ข้างใน'), { type: 'box', blocks: [paragraph('ซ้อน')] }] },
+    ]);
+    expect(() => blocks('{% broken /%}\n')).toThrow(/^toDocument of broken returned blocks that are not DocBlocks:/);
+  });
+});

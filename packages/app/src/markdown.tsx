@@ -1,19 +1,20 @@
 import type { KbNode } from '@kb/core';
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
+import { ComponentTag, registry } from './components.tsx';
 import { fileUrl, useRevision } from './vault.ts';
 
-/** The body of a note as React elements: Markdown only; tags show their content. */
+/** The body of a note as React elements. A component's tag is shown by its view; any other tag shows its content. */
 export function NoteBody({ body }: { body: KbNode }) {
-  return <>{children(body)}</>;
+  return <>{nodes(body.children)}</>;
 }
 
-function children(node: KbNode): ReactNode[] {
-  return node.children.map((child, i) => render(child, i));
+function nodes(list: KbNode[]): ReactNode[] {
+  return list.map((node, i) => render(node, i));
 }
 
 function render(node: KbNode, key: number): ReactNode {
   const a = node.attributes;
-  const inner = () => children(node);
+  const inner = () => nodes(node.children);
   switch (node.type) {
     case 'text':
       return String(a.content ?? '');
@@ -72,6 +73,10 @@ function render(node: KbNode, key: number): ReactNode {
       return <td key={key} style={align(a.align)}>{inner()}</td>;
     case 'variable':
       return null;
+    case 'tag': {
+      const component = node.name === undefined ? undefined : registry.components.get(node.name);
+      return component ? <ComponentTag key={key} component={component} node={node} markdown={nodes} /> : <Fragment key={key}>{inner()}</Fragment>;
+    }
     default:
       return <Fragment key={key}>{inner()}</Fragment>;
   }

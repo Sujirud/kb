@@ -1,0 +1,63 @@
+# steps
+
+Numbered steps of a procedure, each with a title and optional hints.
+
+## Attributes
+
+{% steps %} takes no attributes.
+
+## Child tags
+
+These tags are used only inside {% steps %}.
+
+### step
+
+| Attribute | Type | Required | Description |
+| --- | --- | --- | --- |
+| title | string, at most 60 characters | yes | What the step does, in a few words |
+| minutes | integer from 1 to 600 | no | About how long the step takes |
+
+### hint
+
+{% hint %} takes no attributes.
+
+## When to use
+
+- A procedure the reader follows in order, such as setting up a tool.
+
+## When not to use
+
+- For ideas that do not depend on their order; use a list.
+
+## Common mistakes
+
+- Writing a step outside {% steps %}. Every step and hint goes inside it.
+
+## Examples
+
+### basic
+
+```markdoc
+{% steps %}
+{% step title="ติดตั้ง" %}
+รัน `npm install` ครั้งเดียว
+{% /step %}
+{% step title="ตรวจโน้ต" minutes=1 %}
+รัน `npx --no kb check`
+{% /step %}
+{% /steps %}
+```
+
+### hints
+
+```markdoc
+{% steps %}
+{% step title="แก้ conflict" minutes=5 %}
+เปิดไฟล์ที่มีเครื่องหมาย `<<<<<<<` แล้วเลือกส่วนที่ต้องการ
+
+{% hint %}
+`git status` บอกว่าไฟล์ไหนยังค้างอยู่
+{% /hint %}
+{% /step %}
+{% /steps %}
+```

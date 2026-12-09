@@ -6,7 +6,8 @@ How kb is built, and the rules for changing anything outside `notes/`. Get the o
 
 ```
 notes/                  the knowledge base (see docs/writing.md)
-packages/core/          parse and check notes: frontmatter, Markdoc, headings, the vault model
+components/<name>/      one folder per component a note can use as a tag (see Components)
+packages/core/          parse and check notes: frontmatter, Markdoc, headings, tags, the vault model, document blocks
 packages/app/src/       the React app, built by Vite into packages/app/dist/
 packages/app/node/      the app's Node side: NodeVault, the local server, the app build, the public site build
 packages/cli/           the kb command, run from its .ts source
@@ -16,8 +17,18 @@ fixtures/check/<case>/  a small vault and expected.txt, the exact kb check outpu
 
 - **One core for everything.** The app in the browser, the local server, `kb site` and `kb check` all read notes through `@kb/core`, so what the app shows and what the check accepts cannot drift apart. Core also settles what every reader sees of a note: its topics (the folders above it), its name (`titleOf`: the title, or the slug while the title is missing) each heading's level and id, where a `#` in the body is level 2 because the title is the page's only first-level heading, and the vault path of each picture's file (`file` on the image node, and `files` on the note), given only to a picture in the note's own folder because the website publishes only that folder. Code outside core takes these from core and never works them out from the path or the frontmatter itself. Core has no Node APIs; it reads files through a `Vault` adapter, and `NodeVault` in `packages/app/node/` is the one for the file system.
 - **The CLI depends on the app, never the reverse.** `kb serve` and `kb site` import `@kb/app/node`, so the server and the site build live in the app package; putting them in the CLI would make the two packages import each other.
-- **No build step for tools.** Node runs the CLI and core straight from TypeScript through type stripping. Only the browser app is built, and `kb serve` rebuilds it whenever its sources, core or `package-lock.json` are newer than the build.
-- **The vault root** is the nearest folder, from the current directory upwards, that holds `notes/`. That is why every case in `fixtures/check/` works as a vault of its own.
+- **No build step for tools.** Node runs the CLI, core and each `component.ts` straight from TypeScript through type stripping. Only the browser app is built, and `kb serve` rebuilds it whenever its sources, core, `components/` or `package-lock.json` are newer than the build.
+- **The vault root** is the nearest folder, from the current directory upwards, that holds `notes/`; the CLI reads components from `components/` in the same folder. That is why every case in `fixtures/check/` works as a vault of its own, with components of its own where it needs them.
+
+## Components
+
+A component is a folder in `components/` whose name is its tag. `component.ts` exports `defineComponent({ ... })` from `@kb/core` as its default; nothing else lists components, so adding the folder is enough for `kb check`, `kb catalog` and, after the rebuild `kb serve` does, the app. A component folder also holds its view, `guide.md` (when to use it, when not to, common mistakes) and two examples or more in `examples/`, each a piece of a note body.
+
+- **The definition**: `name`, `category` and `summary` for the catalog; `attributes`, a Zod object whose `describe` texts become the catalog's attribute table; `childTags`, the tags used only inside this component, with the schema of their attributes; `children`, an `extract` that reads structured content from the tag's `KbNode` with the schema that content must fit (without it, the content is the child nodes); `toDocument`; and `render`, which imports the `.tsx` view lazily. Import `z` from `@kb/core` too, so components and core share one Zod.
+- **One registry for every reader.** `createRegistry` in core checks each definition (folder name, name, fields, child tags that clash with a component) and stops with an error naming the file. The CLI builds it from the folders of the vault root (`packages/cli/src/components.ts`); the app builds it at build time from `components/` of this repository, the vault root in use, with `import.meta.glob` (`packages/app/src/components.tsx`), and loads a view only when a note uses its tag.
+- **Checking tags.** `parse` takes the registry and reports a tag no component defines and a child tag outside its component, with a did-you-mean and the `kb catalog` page to read. A tag Markdoc cannot pair, an opening without its closing or the reverse, is reported once as a syntax error and leaves the tree, its content kept.
+- **Showing a tag.** The view gets `data` (the attributes as the schema reads them, defaults included, and the content) and `markdown`, which renders nodes the way the rest of the note is rendered. A tag whose attributes or content the schemas reject shows its content as plain Markdown, as a tag no component defines does.
+- **In exported documents.** `toDocument(data, context)` returns `DocBlock`s, the blocks every exporter reads; `context.blocks` and `context.inline` turn Markdown content into blocks the way `toDocBlocks` turns the rest of the note, and `toDocBlocks` checks what a component returns against the `DocBlock` schema.
 
 ## How the app reads notes
 
@@ -51,7 +62,9 @@ The base path (`--base`) is set at build time, so moving the site to another add
 - Nothing outside core imports Markdoc; other code receives `KbNode`, never the Markdoc AST.
 - Import Markdoc as a default import (`Markdoc.parse`): it is CommonJS, so named imports fail in Node.
 - Markdoc gives 0-based lines and no columns; core takes columns from the source line.
-- The CLI never imports a `.tsx` file: Node cannot run JSX.
+- The CLI never imports a `.tsx` file: Node cannot run JSX. That is why a component's `render` imports its view lazily, and why `components/` is not part of the CLI's TypeScript project.
+- Every component defines `toDocument`, and exporters read only `DocBlock`s, so a new file format needs no change to any component.
+- Component folder names use only lowercase `a-z`, digits and `-`, like names under `notes/`. A component's `summary`, `describe` texts and `guide.md` are English, because AI agents read the catalog.
 - Fonts live in `packages/app/public/assets/fonts/` with unhashed names, because the server's font exemption matches that path.
 - Every font size in the note column is a size times `--text-scale`, or an em of one, never a fixed `px`: that one variable sizes all of a note's text, including every component in it, and the reader's text size (`data-text-size`) sets it. The sidebar, the top bar and the contents never use it.
 - A display preference that CSS reads, such as the theme or the text size, is a `data-*` attribute on `<html>`: `public/prefs.js` sets the saved value before the first paint, and `useRootPref` changes it and `localStorage` (`kb-<name>`) together, for every component that reads it. Adding one means a line in `prefs.js`, a `useRootPref` call, and the CSS that reads the attribute.
@@ -78,7 +91,8 @@ npm run test:e2e
 ```
 
 - `npm run typecheck` runs `tsc` once per TypeScript project (core, app's Node side, app's browser side, e2e, cli), each extending `tsconfig.base.json`.
-- `npm test` runs Vitest over `packages/*/test/`. Core and CLI are tested against `fixtures/`, each case with its exact expected output, because error text is the interface AI agents read. To add a case, add a folder with `notes/` and `expected.txt` under `fixtures/check/`; the test runs every folder there.
+- `npm test` runs Vitest over `packages/*/test/`. Core and CLI are tested against `fixtures/`, each case with its exact expected output, because error text is the interface AI agents read. To add a case, add a folder with `notes/` and `expected.txt` under `fixtures/check/`; the test runs every folder there. `fixtures/check/components/` has components of its own for the tag checks and the exact `kb catalog` output.
+- `npm test` also checks every component in `components/`: it has a `guide.md` and two examples or more, and each example, pasted into a note, passes the check and gives valid `DocBlock`s.
 - Integration tests cover the server's Host and Origin checks (with the font exemption), its path checks, `NodeVault` with `path.win32`, and `kb site`.
 - `npm run test:e2e` runs Playwright smoke tests on Chromium and WebKit, against the local server and against the built site under a base path (`e2e/pages-server.ts` serves it the way GitHub Pages does). It needs the browsers once: `npx --no playwright install chromium webkit`.
 - Fixtures with CRLF or a BOM go under `fixtures/check/crlf-bom/`, which `.gitattributes` stores byte for byte.

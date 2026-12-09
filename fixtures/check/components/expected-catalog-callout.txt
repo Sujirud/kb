@@ -1,0 +1,44 @@
+# callout
+
+A boxed note, tip or warning set apart from the text around it.
+
+## Attributes
+
+| Attribute | Type | Required | Description |
+| --- | --- | --- | --- |
+| type | "note", "tip" or "warning" | no, default "note" | How strongly the box stands out |
+| title | string, at most 80 characters | no | Heading at the top of the box |
+
+## When to use
+
+- Something the reader must not miss: a pitfall, a rule of thumb or a short aside.
+
+## When not to use
+
+- For the explanation itself, which belongs in the text.
+
+## Common mistakes
+
+- Putting a whole section in one box. Keep a box to a few lines.
+
+## Examples
+
+### note
+
+```markdoc
+{% callout %}
+commit ที่เล็กย้อนกลับได้ง่ายกว่า
+{% /callout %}
+```
+
+### warning
+
+````markdoc
+{% callout type="warning" title="ระวัง" %}
+`git push --force` เขียนทับประวัติบน remote
+
+```bash
+git push --force-with-lease
+```
+{% /callout %}
+````

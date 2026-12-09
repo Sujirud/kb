@@ -16,6 +16,18 @@ In PowerShell:
 Get-ChildItem notes -Recurse -Filter index.md | Select-String '^(title|summary):'
 ```
 
+Then see which components a note can use, one line each by category:
+
+```bash
+npx --no kb catalog
+```
+
+Before you use one, read its page: its attributes, the tags that go inside it, when to use it and when not to, and examples that pass the check.
+
+```bash
+npx --no kb catalog <name>
+```
+
 ## Where a note lives
 
 - A note is a folder holding one `index.md`: `notes/<topic>/<slug>/index.md`. Topic folders only group notes and can nest; a note directly under `notes/` is allowed and is listed as unsorted.
@@ -50,6 +62,8 @@ draft: true
 - Write no personal information: the repository and its history are public.
 
 Supported Markdown: headings, paragraphs, bold, italic, strikethrough (`~~text~~`), inline code, fenced code, links, images, nested ordered and unordered lists, tables, blockquotes and horizontal rules.
+
+Components are Markdoc tags, such as `{% name %}` and `{% /name %}` around their content. Use only the ones `npx --no kb catalog` lists: `npx --no kb check` reports any other tag, and a tag that belongs inside a component when it is used anywhere else. Tags inside inline code and code fences are plain text.
 
 A heading's anchor is its text in lowercase, with spaces turned into `-` and punctuation dropped; Thai text stays as it is. To fix an anchor, end the heading with `{% #my-id %}`.
 

@@ -38,6 +38,9 @@ function convert(node: Node, parent: Range): KbNode[] {
   // "inline" only groups the inline children of a block; "error" nodes are reported as issues.
   if (node.type === 'inline') return node.children.flatMap((child) => convert(child, parent));
   if (node.type === 'error') return [];
+  // A tag Markdoc could not pair is reported as a syntax error and leaves the tree, so no other rule takes it for a
+  // tag: a closing tag without an opening has nothing in it, and an opening without a closing gives way to its content.
+  if (node.type === 'tag' && node.errors.length > 0) return node.children.flatMap((child) => convert(child, parent));
   const loc = range(node, parent);
   const content = node.attributes.content;
   if (node.type === 'text' && isMarkdocValue(content)) {

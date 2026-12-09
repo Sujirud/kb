@@ -1,0 +1,191 @@
+import { z } from 'zod';
+import { componentData, type DocumentContext, type Registry, type SomeComponent } from './component.ts';
+import type { KbNode } from './markdoc.ts';
+
+/** Text with its marks, as a document block holds it. */
+export type Inline =
+  | { type: 'text'; text: string }
+  | { type: 'strong' | 'em' | 'strike'; children: Inline[] }
+  | { type: 'code'; text: string }
+  | { type: 'link'; href: string; children: Inline[] }
+  | { type: 'break' };
+
+type Align = 'left' | 'center' | 'right' | null;
+
+/**
+ * A block of an exported document. Components give their content as these blocks through toDocument, and each
+ * exporter turns the same blocks into its own file format, so neither side knows the other.
+ */
+export type DocBlock =
+  /** Level 2 to 6, the level readers see. */
+  | { type: 'heading'; level: number; id: string; text: Inline[] }
+  | { type: 'paragraph'; text: Inline[] }
+  /** Each item is a list of blocks, since an item can hold paragraphs and lists of its own. */
+  | { type: 'list'; ordered: boolean; items: DocBlock[][] }
+  | { type: 'table'; align: Align[]; head: Inline[][]; rows: Inline[][][] }
+  | { type: 'code'; language?: string; text: string }
+  /** A picture from the note's folder, by its vault path. */
+  | { type: 'image'; file: string; alt: string }
+  | { type: 'quote'; blocks: DocBlock[] }
+  /** Content set apart from the text around it, such as a callout. */
+  | { type: 'box'; title?: Inline[]; blocks: DocBlock[] }
+  | { type: 'rule' };
+
+const inline: z.ZodType<Inline> = z.lazy(() =>
+  z.discriminatedUnion('type', [
+    z.strictObject({ type: z.literal('text'), text: z.string() }),
+    z.strictObject({ type: z.enum(['strong', 'em', 'strike']), children: z.array(inline) }),
+    z.strictObject({ type: z.literal('code'), text: z.string() }),
+    z.strictObject({ type: z.literal('link'), href: z.string(), children: z.array(inline) }),
+    z.strictObject({ type: z.literal('break') }),
+  ]),
+);
+
+const docBlock: z.ZodType<DocBlock> = z.lazy(() =>
+  z.discriminatedUnion('type', [
+    z.strictObject({ type: z.literal('heading'), level: z.int().min(2).max(6), id: z.string(), text: z.array(inline) }),
+    z.strictObject({ type: z.literal('paragraph'), text: z.array(inline) }),
+    z.strictObject({ type: z.literal('list'), ordered: z.boolean(), items: z.array(z.array(docBlock)) }),
+    z.strictObject({
+      type: z.literal('table'),
+      align: z.array(z.enum(['left', 'center', 'right']).nullable()),
+      head: z.array(z.array(inline)),
+      rows: z.array(z.array(z.array(inline))),
+    }),
+    z.strictObject({ type: z.literal('code'), language: z.string().optional(), text: z.string() }),
+    z.strictObject({ type: z.literal('image'), file: z.string(), alt: z.string() }),
+    z.strictObject({ type: z.literal('quote'), blocks: z.array(docBlock) }),
+    z.strictObject({ type: z.literal('box'), title: z.array(inline).optional(), blocks: z.array(docBlock) }),
+    z.strictObject({ type: z.literal('rule') }),
+  ]),
+);
+
+const INLINE = new Set(['text', 'softbreak', 'hardbreak', 'strong', 'em', 's', 'code', 'link', 'image', 'variable']);
+
+/**
+ * Turns nodes of a note body into document blocks. A component's tag becomes what its toDocument returns, checked
+ * against DocBlock so a mistake shows up at its component; any other tag becomes its content.
+ */
+export function toDocBlocks(nodes: KbNode[], registry: Registry): DocBlock[] {
+  const context: DocumentContext = { blocks, inline: inlines };
+
+  function blocks(nodes: KbNode[]): DocBlock[] {
+    const out: DocBlock[] = [];
+    // A tight list item holds its text directly, without a paragraph around it.
+    let run: KbNode[] = [];
+    for (const node of nodes) {
+      if (INLINE.has(node.type)) {
+        run.push(node);
+        continue;
+      }
+      out.push(...paragraphs(run), ...block(node));
+      run = [];
+    }
+    return [...out, ...paragraphs(run)];
+  }
+
+  function block(node: KbNode): DocBlock[] {
+    const a = node.attributes;
+    switch (node.type) {
+      case 'paragraph':
+        return paragraphs(node.children);
+      case 'heading':
+        return [{ type: 'heading', level: Number(a.level), id: String(a.id), text: inlines(node.children) }];
+      case 'list':
+        return [{ type: 'list', ordered: Boolean(a.ordered), items: node.children.map((item) => blocks(item.children)) }];
+      case 'blockquote':
+        return [{ type: 'quote', blocks: blocks(node.children) }];
+      case 'hr':
+        return [{ type: 'rule' }];
+      case 'fence': {
+        const code: DocBlock = { type: 'code', text: String(a.content ?? '').replace(/\n$/, '') };
+        return typeof a.language === 'string' && a.language !== '' ? [{ ...code, language: a.language }] : [code];
+      }
+      case 'table':
+        return [table(node)];
+      case 'tag': {
+        const definition = node.name === undefined ? undefined : registry.components.get(node.name);
+        return definition ? component(definition, node) : blocks(node.children);
+      }
+      case 'variable':
+        return [];
+      default:
+        return blocks(node.children);
+    }
+  }
+
+  function component(definition: SomeComponent, node: KbNode): DocBlock[] {
+    const result = z.array(docBlock).safeParse(definition.toDocument(componentData(definition, node), context));
+    if (!result.success) {
+      throw new Error(`toDocument of ${definition.name} returned blocks that are not DocBlocks:\n${z.prettifyError(result.error)}`);
+    }
+    return result.data;
+  }
+
+  /** The text of a paragraph, with each picture in it as a block of its own between the text around it. */
+  function paragraphs(nodes: KbNode[]): DocBlock[] {
+    const out: DocBlock[] = [];
+    let run: KbNode[] = [];
+    const flush = () => {
+      const text = inlines(run);
+      if (text.some((t) => t.type !== 'text' || t.text.trim() !== '')) out.push({ type: 'paragraph', text });
+      run = [];
+    };
+    for (const node of nodes) {
+      if (node.type !== 'image') {
+        run.push(node);
+        continue;
+      }
+      flush();
+      const alt = String(node.attributes.alt ?? '');
+      // A picture without a file is outside the note's folder, which kb check reports; readers get its alt text, as in the app.
+      if (typeof node.attributes.file === 'string') out.push({ type: 'image', file: node.attributes.file, alt });
+      else if (alt !== '') out.push({ type: 'paragraph', text: [{ type: 'text', text: alt }] });
+    }
+    flush();
+    return out;
+  }
+
+  function table(node: KbNode): DocBlock {
+    const rows = (section: string) => node.children.filter((c) => c.type === section).flatMap((s) => s.children);
+    const [headRow] = rows('thead');
+    const cells = (row: KbNode) => row.children.map((cell) => inlines(cell.children));
+    const align = (headRow?.children ?? []).map((cell) => {
+      const value = cell.attributes.align;
+      return value === 'left' || value === 'center' || value === 'right' ? value : null;
+    });
+    return { type: 'table', align, head: headRow ? cells(headRow) : [], rows: rows('tbody').map(cells) };
+  }
+
+  return blocks(nodes);
+}
+
+function inlines(nodes: KbNode[]): Inline[] {
+  return nodes.flatMap((node): Inline[] => {
+    const a = node.attributes;
+    switch (node.type) {
+      case 'text':
+        return [{ type: 'text', text: String(a.content ?? '') }];
+      case 'softbreak':
+        // What a browser shows for a line break inside a paragraph.
+        return [{ type: 'text', text: ' ' }];
+      case 'hardbreak':
+        return [{ type: 'break' }];
+      case 'strong':
+      case 'em':
+        return [{ type: node.type, children: inlines(node.children) }];
+      case 's':
+        return [{ type: 'strike', children: inlines(node.children) }];
+      case 'code':
+        return [{ type: 'code', text: String(a.content ?? '') }];
+      case 'link':
+        return [{ type: 'link', href: String(a.href ?? ''), children: inlines(node.children) }];
+      case 'image':
+        return a.alt ? [{ type: 'text', text: String(a.alt) }] : [];
+      case 'variable':
+        return [];
+      default:
+        return inlines(node.children);
+    }
+  });
+}

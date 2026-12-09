@@ -1,0 +1,108 @@
+import { z } from 'zod';
+import type { DocBlock, Inline } from './document.ts';
+import type { KbNode } from './markdoc.ts';
+
+/** What a component receives: its attributes as the schema reads them, defaults included, and its content. */
+export interface ComponentData<A = Record<string, unknown>, C = KbNode[]> {
+  attributes: A;
+  /** What `children.extract` read from the tag, or the tag's child nodes when the component has no extract. */
+  children: C;
+}
+
+/** Turns nodes of the note into blocks of an exported document, for a component's content. */
+export interface DocumentContext {
+  /** Blocks for Markdown content, made the same way as the rest of the note's body. */
+  blocks(nodes: KbNode[]): DocBlock[];
+  /** Text with marks for inline content, such as a title or a short answer. */
+  inline(nodes: KbNode[]): Inline[];
+}
+
+/** What the app passes to a component's view; R is what the app renders nodes as. */
+export interface ViewProps<A = Record<string, unknown>, C = KbNode[], R = unknown> {
+  data: ComponentData<A, C>;
+  /** Renders nodes of the note, such as the tag's content, the way the rest of the note is rendered. */
+  markdown(nodes: KbNode[]): R;
+}
+
+export interface ComponentDefinition<A extends z.ZodObject = z.ZodObject, C = KbNode[]> {
+  /** The tag name, which is also the name of the component's folder. */
+  name: string;
+  /** The catalog lists components of one category together. */
+  category: string;
+  /** One English sentence on what the component is for, shown in the catalog. */
+  summary: string;
+  /** The tag's attributes; the catalog builds its attribute table from this schema and each `describe`. */
+  attributes: A;
+  /** Tags used only inside this component, each with the schema of its attributes. */
+  childTags?: Record<string, z.ZodObject>;
+  /** Reads structured content, such as questions, from the tag; without it, the content is the tag's child nodes. */
+  children?: { extract(node: KbNode): unknown; schema: z.ZodType<C> };
+  /** The component in an exported document, such as a PDF, as blocks that no file format is tied to. */
+  toDocument(data: ComponentData<z.output<A>, C>, context: DocumentContext): DocBlock[];
+  /** Loads the view the app shows. Only the app calls it: Node cannot load the .tsx file it imports. */
+  render(): Promise<{ default: unknown }>;
+}
+
+/** Gives a component's definition its types; the registry finds it as the default export of components/<name>/component.ts. */
+export function defineComponent<A extends z.ZodObject, C = KbNode[]>(definition: ComponentDefinition<A, C>): ComponentDefinition<A, C> {
+  return definition;
+}
+
+/** Any component, whatever its attributes and content, as the registry holds it. */
+export type SomeComponent = ComponentDefinition<z.ZodObject, unknown>;
+
+export interface Registry {
+  /** Every component by tag name, sorted by name. */
+  components: ReadonlyMap<string, SomeComponent>;
+  /** For each child tag, the components it may be used inside. */
+  parents: ReadonlyMap<string, string[]>;
+}
+
+const NAME = /^[a-z0-9-]+$/;
+
+/**
+ * Checks each component, given by the name of its folder in components/, and indexes them by tag.
+ * A component that breaks the rules stops the registry with an error that names its file.
+ */
+export function createRegistry(byFolder: Record<string, unknown>): Registry {
+  const components = new Map<string, SomeComponent>();
+  for (const folder of Object.keys(byFolder).sort()) {
+    const file = `components/${folder}/component.ts`;
+    if (!NAME.test(folder)) throw new Error(`components/${folder}/: component folder names may only use a-z, 0-9 and "-".`);
+    const definition = byFolder[folder];
+    if (typeof definition !== 'object' || definition === null) {
+      throw new Error(`${file} must export its component as the default: export default defineComponent({ ... }).`);
+    }
+    const d = definition as Partial<SomeComponent>;
+    if (d.name !== folder) throw new Error(`${file}: name must be "${folder}", the name of its folder.`);
+    for (const key of ['category', 'summary'] as const) {
+      if (typeof d[key] !== 'string' || d[key].trim() === '') throw new Error(`${file}: ${key} must be non-empty text.`);
+    }
+    if (!(d.attributes instanceof z.ZodObject)) throw new Error(`${file}: attributes must be a z.object({ ... }), even an empty one.`);
+    for (const key of ['toDocument', 'render'] as const) {
+      if (typeof d[key] !== 'function') throw new Error(`${file}: ${key} must be a function.`);
+    }
+    for (const [tag, schema] of Object.entries(d.childTags ?? {})) {
+      if (!NAME.test(tag)) throw new Error(`${file}: child tag "${tag}" may only use a-z, 0-9 and "-".`);
+      if (!(schema instanceof z.ZodObject)) throw new Error(`${file}: child tag "${tag}" must have a z.object({ ... }) for its attributes.`);
+    }
+    components.set(folder, definition as SomeComponent);
+  }
+
+  const parents = new Map<string, string[]>();
+  for (const definition of components.values()) {
+    for (const tag of Object.keys(definition.childTags ?? {})) {
+      // A tag must mean one thing wherever it appears, or the check could not tell which rules apply.
+      if (components.has(tag)) throw new Error(`components/${definition.name}/component.ts: child tag "${tag}" has the name of a component.`);
+      parents.set(tag, [...(parents.get(tag) ?? []), definition.name]);
+    }
+  }
+  return { components, parents };
+}
+
+/** Reads a component's tag with its schemas; throws when the attributes or the extracted content do not fit them. */
+export function componentData(definition: SomeComponent, node: KbNode): ComponentData<Record<string, unknown>, unknown> {
+  const attributes = definition.attributes.parse(node.attributes);
+  const children = definition.children ? definition.children.schema.parse(definition.children.extract(node)) : node.children;
+  return { attributes, children };
+}

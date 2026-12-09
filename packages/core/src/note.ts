@@ -1,8 +1,10 @@
+import type { Registry } from './component.ts';
 import { resolveFiles, type FileReference } from './files.ts';
 import { readFrontmatter, type Frontmatter } from './frontmatter.ts';
 import { resolveHeadings, type Heading } from './headings.ts';
 import type { Issue } from './issue.ts';
 import { parseBody, type KbNode } from './markdoc.ts';
+import { tagIssues } from './tags.ts';
 import { normalizeText } from './text.ts';
 
 /** Enough to list, sort and find notes without parsing their bodies. */
@@ -24,14 +26,15 @@ export interface Note extends NoteSummary {
   issues: Issue[];
 }
 
-/** Parses one note from its text as stored in the file. */
-export function parse(path: string, stored: string): Note {
+/** Parses one note from its text as stored in the file, and checks its tags against the components of the registry. */
+export function parse(path: string, stored: string, registry: Registry): Note {
   const text = normalizeText(stored);
   const { frontmatter, issues: frontmatterIssues } = readFrontmatter(path, text);
   const { body, issues: bodyIssues } = parseBody(path, text);
   const headings = resolveHeadings(body);
   const { files, issues: fileIssues } = resolveFiles(path, body, text);
-  return { ...placeOf(path), frontmatter, body, headings, files, issues: [...frontmatterIssues, ...bodyIssues, ...fileIssues] };
+  const issues = [...frontmatterIssues, ...bodyIssues, ...tagIssues(path, text, body, registry), ...fileIssues];
+  return { ...placeOf(path), frontmatter, body, headings, files, issues };
 }
 
 /** Reads only the frontmatter, which is far faster than parse when listing every note. */

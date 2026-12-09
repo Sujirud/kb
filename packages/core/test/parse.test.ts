@@ -1,20 +1,21 @@
 import { describe, expect, test } from 'vitest';
-import { parse, titleOf, type KbNode } from '../src/index.ts';
+import { createRegistry, parse, titleOf, type KbNode } from '../src/index.ts';
 
-const note = (body: string) => parse('notes/net/tcp/index.md', `---\ntitle: T\nsummary: S\n---\n${body}`);
+const none = createRegistry({});
+const note = (body: string) => parse('notes/net/tcp/index.md', `---\ntitle: T\nsummary: S\n---\n${body}`, none);
 const find = (node: KbNode, type: string): KbNode | undefined =>
   node.type === type ? node : node.children.map((c) => find(c, type)).find(Boolean);
 
 describe('parse', () => {
   test('takes the slug from the folder name and the topics from the folders above it', () => {
     expect(note('')).toMatchObject({ slug: 'tcp', topics: ['net'] });
-    expect(parse('notes/net/transport/tcp/index.md', '')).toMatchObject({ slug: 'tcp', topics: ['net', 'transport'] });
-    expect(parse('notes/tcp/index.md', '')).toMatchObject({ slug: 'tcp', topics: [] });
+    expect(parse('notes/net/transport/tcp/index.md', '', none)).toMatchObject({ slug: 'tcp', topics: ['net', 'transport'] });
+    expect(parse('notes/tcp/index.md', '', none)).toMatchObject({ slug: 'tcp', topics: [] });
   });
 
   test('names a note by its title, or by its slug when it has none', () => {
     expect(titleOf(note(''))).toBe('T');
-    expect(titleOf(parse('notes/net/tcp/index.md', '---\nsummary: S\n---\n'))).toBe('tcp');
+    expect(titleOf(parse('notes/net/tcp/index.md', '---\nsummary: S\n---\n', none))).toBe('tcp');
   });
 
   test('keeps code fences as raw text, even when they contain tags', () => {
@@ -26,6 +27,13 @@ describe('parse', () => {
   test('gives tags their name, attributes and the file lines from opening to closing tag', () => {
     const tag = find(note('\n{% callout\n  type="note" %}\nข้อความ\n{% /callout %}\n').body, 'tag');
     expect(tag).toMatchObject({ name: 'callout', attributes: { type: 'note' }, loc: { start: 6, end: 9 } });
+  });
+
+  test('leaves out a tag that has no closing or no opening, but keeps what it holds', () => {
+    const { body, issues } = note('\n{% callout %}\nไม่ปิด\n\n{% /quiz %}\n');
+    expect(find(body, 'tag')).toBeUndefined();
+    expect(find(body, 'paragraph')?.children[0].attributes.content).toBe('ไม่ปิด');
+    expect(issues.map((i) => i.rule)).toEqual(['syntax/missing-closing', 'syntax/missing-opening']);
   });
 
   test('puts inline content directly under its block', () => {
@@ -67,15 +75,15 @@ describe('parse', () => {
       ['file/outside-note', 10, 11],
       ['file/outside-note', 12, 13],
     ]);
-    expect(find(parse('notes/net/tcp/index.md', '![ขึ้นไป](../up.svg)\n').body, 'image')?.attributes.file).toBeUndefined();
+    expect(find(parse('notes/net/tcp/index.md', '![ขึ้นไป](../up.svg)\n', none).body, 'image')?.attributes.file).toBeUndefined();
   });
 
   test('reads a file stored with a byte order mark and CRLF or CR line ends as the same file with LF', () => {
     const lf = '---\ntitle: T\nsummary: S\n---\n\n## หัวข้อ\n\nบรรทัดแรก\nบรรทัดสอง ![รูป](a.svg)\n\nตัว\uFEFFกลางคำยังอยู่\n';
     const stored = `\uFEFF${lf.replaceAll('\n', '\r\n').replace('บรรทัดแรก\r\n', 'บรรทัดแรก\r')}`;
-    expect(parse('notes/net/tcp/index.md', stored)).toEqual(parse('notes/net/tcp/index.md', lf));
+    expect(parse('notes/net/tcp/index.md', stored, none)).toEqual(parse('notes/net/tcp/index.md', lf, none));
     // Only the mark that opens the file is taken out; one inside the text is part of it.
-    expect(JSON.stringify(parse('notes/net/tcp/index.md', stored).body)).toContain('ตัว\uFEFFกลาง');
+    expect(JSON.stringify(parse('notes/net/tcp/index.md', stored, none).body)).toContain('ตัว\uFEFFกลาง');
   });
 
   test('gives a # heading in the body the second level, since the title is the only first-level heading', () => {
