@@ -15,7 +15,8 @@ function memoryVault(files: Record<string, string>): Vault {
 describe('listNotes', () => {
   test('lists every note with its frontmatter, sorted by path, and skips hidden folders and other files', async () => {
     const vault = memoryVault({
-      'notes/net/udp/index.md': '---\ntitle: UDP\nsummary: s\ndraft: true\n---\n',
+      // Stored with a byte order mark and CRLF, as an editor on Windows may save it.
+      'notes/net/udp/index.md': '\uFEFF---\r\ntitle: UDP\r\nsummary: s\r\ndraft: true\r\n---\r\n',
       'notes/net/tcp/index.md': '---\ntitle: TCP\nsummary: s\ntags: [net]\n---\n# TCP\n',
       'notes/net/tcp/data/table.csv': 'a,b',
       'notes/.trash/old/index.md': '---\ntitle: Old\nsummary: s\n---\n',

@@ -70,6 +70,14 @@ describe('parse', () => {
     expect(find(parse('notes/net/tcp/index.md', '![ขึ้นไป](../up.svg)\n').body, 'image')?.attributes.file).toBeUndefined();
   });
 
+  test('reads a file stored with a byte order mark and CRLF or CR line ends as the same file with LF', () => {
+    const lf = '---\ntitle: T\nsummary: S\n---\n\n## หัวข้อ\n\nบรรทัดแรก\nบรรทัดสอง ![รูป](a.svg)\n\nตัว\uFEFFกลางคำยังอยู่\n';
+    const stored = `\uFEFF${lf.replaceAll('\n', '\r\n').replace('บรรทัดแรก\r\n', 'บรรทัดแรก\r')}`;
+    expect(parse('notes/net/tcp/index.md', stored)).toEqual(parse('notes/net/tcp/index.md', lf));
+    // Only the mark that opens the file is taken out; one inside the text is part of it.
+    expect(JSON.stringify(parse('notes/net/tcp/index.md', stored).body)).toContain('ตัว\uFEFFกลาง');
+  });
+
   test('gives a # heading in the body the second level, since the title is the only first-level heading', () => {
     const { body, headings } = note('# ส่วนแรก\n\n## ย่อย\n\n### ลึก\n');
     expect(headings.map((h) => h.level)).toEqual([2, 2, 3]);

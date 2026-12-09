@@ -47,7 +47,7 @@ The base path (`--base`) is set at build time, so moving the site to another add
 
 - Imports inside packages name the `.ts` extension, or Node cannot resolve them.
 - TypeScript stays erasable-only (no `enum`, `namespace` or parameter properties), because Node runs it through type stripping.
-- `packages/core` has no Node types and never imports `node:*` or `fs`. Paths inside core are vault-relative with `/`, and text is LF without a BOM; `NodeVault` is the only place that converts.
+- `packages/core` has no Node types and never imports `node:*` or `fs`. Paths inside core are vault-relative with `/`, and `NodeVault` is the only place that converts them to and from OS paths. A vault returns a file's text as stored; `parse` and `summarize` make it LF without a byte order mark themselves, so the CLI, the server and the browser get the same lines and columns.
 - Nothing outside core imports Markdoc; other code receives `KbNode`, never the Markdoc AST.
 - Import Markdoc as a default import (`Markdoc.parse`): it is CommonJS, so named imports fail in Node.
 - Markdoc gives 0-based lines and no columns; core takes columns from the source line.

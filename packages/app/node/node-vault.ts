@@ -1,11 +1,11 @@
 import { readdir, readFile } from 'node:fs/promises';
 import nodePath from 'node:path';
-import { normalizeText, type Vault } from '@kb/core';
+import type { Vault } from '@kb/core';
 
 /** node:path, or path.win32 / path.posix to handle the other platform's paths. */
 type PathApi = typeof nodePath.posix;
 
-/** The only place that converts between OS paths and vault paths, and normalizes line endings. */
+/** The only place that converts between OS paths and vault paths. */
 export class NodeVault implements Vault {
   readonly root: string;
   readonly #path: PathApi;
@@ -45,6 +45,6 @@ export class NodeVault implements Vault {
   }
 
   async read(path: string): Promise<string> {
-    return normalizeText(await readFile(this.toOsPath(path), 'utf8'));
+    return readFile(this.toOsPath(path), 'utf8');
   }
 }

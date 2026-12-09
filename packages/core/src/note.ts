@@ -3,6 +3,7 @@ import { readFrontmatter, type Frontmatter } from './frontmatter.ts';
 import { resolveHeadings, type Heading } from './headings.ts';
 import type { Issue } from './issue.ts';
 import { parseBody, type KbNode } from './markdoc.ts';
+import { normalizeText } from './text.ts';
 
 /** Enough to list, sort and find notes without parsing their bodies. */
 export interface NoteSummary {
@@ -23,8 +24,9 @@ export interface Note extends NoteSummary {
   issues: Issue[];
 }
 
-/** Parses one note; the text must already be normalized (LF, no byte order mark). */
-export function parse(path: string, text: string): Note {
+/** Parses one note from its text as stored in the file. */
+export function parse(path: string, stored: string): Note {
+  const text = normalizeText(stored);
   const { frontmatter, issues: frontmatterIssues } = readFrontmatter(path, text);
   const { body, issues: bodyIssues } = parseBody(path, text);
   const headings = resolveHeadings(body);
@@ -33,8 +35,8 @@ export function parse(path: string, text: string): Note {
 }
 
 /** Reads only the frontmatter, which is far faster than parse when listing every note. */
-export function summarize(path: string, text: string): NoteSummary {
-  return { ...placeOf(path), frontmatter: readFrontmatter(path, text).frontmatter };
+export function summarize(path: string, stored: string): NoteSummary {
+  return { ...placeOf(path), frontmatter: readFrontmatter(path, normalizeText(stored)).frontmatter };
 }
 
 /** The note's name as readers see it: its title, or its slug while the title is missing, which kb check reports. */

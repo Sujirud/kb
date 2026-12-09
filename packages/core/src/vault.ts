@@ -1,7 +1,7 @@
 import { error, type Issue } from './issue.ts';
 import { parse, summarize, type Note, type NoteSummary } from './note.ts';
 
-/** Reads files by vault-relative path with "/"; text comes back as LF without a byte order mark. */
+/** Reads files by vault-relative path with "/"; text comes back as stored, and parse and summarize normalize it. */
 export interface Vault {
   /** Every file under the prefix, recursively, as vault-relative paths. */
   list(prefix: string): Promise<string[]>;
