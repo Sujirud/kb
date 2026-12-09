@@ -73,8 +73,9 @@ main:focus { outline: none; }
 svg { display: block; max-width: 100%; height: auto; }
 .hl { background: linear-gradient(transparent 55%, var(--marker) 55%, var(--marker) 92%, transparent 92%); box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 0 4px; margin: 0 -4px; }
 .kicker { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .06em; color: var(--ink-2); }
-.skip-link { position: fixed; top: 8px; left: 8px; z-index: 80; padding: 8px 14px; border-radius: var(--r); background: var(--card); box-shadow: var(--shadow-pop); font-size: var(--fs-small); transform: translateY(-200%); }
-.skip-link:focus { transform: none; }
+/* the shadow only while shown: hidden above the screen, it still reaches past the top edge */
+.skip-link { position: fixed; top: 8px; left: 8px; z-index: 80; padding: 8px 14px; border-radius: var(--r); background: var(--card); font-size: var(--fs-small); transform: translateY(-200%); }
+.skip-link:focus { transform: none; box-shadow: var(--shadow-pop); }
 
 /* ---------- Buttons ---------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: var(--r); border: 1px solid var(--rule-2); background: var(--card); font-size: var(--fs-small); font-weight: 500; line-height: 1; text-decoration: none; color: var(--ink); white-space: nowrap; }

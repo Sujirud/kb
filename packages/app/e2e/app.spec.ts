@@ -119,6 +119,17 @@ for (const [width, hideSidebar, left] of [[1280, false, 272], [1280, true, 0], [
   });
 }
 
+test('the hidden skip link casts no shadow into the page', async ({ page }) => {
+  // Its shadow reached past the top edge, and the top bar's blur smeared it into a dark patch on iOS.
+  await page.goto(`${server.url}sequence-number/`);
+  const link = page.locator('.skip-link');
+  await expect(link).toHaveCSS('box-shadow', 'none');
+  // WebKit moves Tab focus past links unless the user turns that on, so focus it directly.
+  await link.focus();
+  await expect(link).toBeInViewport();
+  await expect(link).not.toHaveCSS('box-shadow', 'none');
+});
+
 test('a page that matches no note says so and leads home', async ({ page }) => {
   await page.goto(`${server.url}no-such-note/`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('ไม่พบหน้านี้');
