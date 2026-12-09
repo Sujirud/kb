@@ -46,9 +46,13 @@ export function validate(model: VaultModel, paths?: string[]): Issue[] {
     .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.line - b.line || a.col - b.col));
 }
 
+/** True when the path is inside a scope, or is a folder that holds one, since a bad folder name concerns every file under it. */
 export function inScope(path: string, scopes?: string[]): boolean {
   if (scopes === undefined) return true;
-  return scopes.some((s) => s === '' || path === s || path.startsWith(s.endsWith('/') ? s : `${s}/`));
+  return scopes.some((s) => {
+    const folder = s === '' || s.endsWith('/') ? s : `${s}/`;
+    return path === s || path.startsWith(folder) || (path.endsWith('/') && folder.startsWith(path));
+  });
 }
 
 function nameIssues(files: string[]): Issue[] {

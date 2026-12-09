@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 
@@ -37,6 +37,20 @@ describe('kb check with paths', () => {
   test('resolves paths from the current folder inside the vault', async () => {
     const result = await kb(`${fixtures}slugs/notes/b`, 'check', 'tcp/index.md');
     expect(result.stdout).toMatch(/^notes\/b\/tcp\/index\.md:1:1 error note\/duplicate-slug\n/);
+    expect(result.stdout).toMatch(/\n1 error, 1 note checked\.\n$/);
+  });
+
+  test('reports a bad name of a folder that holds the given path', async () => {
+    const result = await kb(`${fixtures}names`, 'check', 'notes/Networking/tcp');
+    expect(result.code).toBe(1);
+    expect(result.stdout).toMatch(/^notes\/Networking\/:1:1 error path\/invalid-name\n/);
+    expect(result.stdout).toMatch(/\n1 error, 1 note checked\.\n$/);
+  });
+
+  // macOS and Windows find a file whatever the case of its path, so the check must report on the file they found.
+  test.skipIf(!existsSync(`${fixtures}VALID`))('takes a path in any case as the file it names', async () => {
+    const result = await kb(`${fixtures}names`, 'check', 'NOTES/networking/TCP');
+    expect(result.code).toBe(1);
     expect(result.stdout).toMatch(/\n1 error, 1 note checked\.\n$/);
   });
 

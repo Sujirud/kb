@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { inScope, loadVault, validate, type Issue } from '@kb/core';
 import type { Output } from './output.ts';
@@ -10,14 +10,14 @@ export async function check(args: string[], out: Output, err: Output): Promise<n
   if (vault === undefined) return 2;
   const scopes: string[] = [];
   for (const arg of args) {
-    const full = path.resolve(cwd, arg);
+    const full = realPath(path.resolve(cwd, arg));
+    if (full === undefined) {
+      err.write(`Path not found: ${arg}\n`);
+      return 2;
+    }
     const vaultPath = vault.toVaultPath(full);
     if (vaultPath === undefined) {
       err.write(`${arg} is outside the knowledge base at ${vault.root}.\n`);
-      return 2;
-    }
-    if (!existsSync(full)) {
-      err.write(`Path not found: ${arg}\n`);
       return 2;
     }
     scopes.push(vaultPath);
@@ -34,6 +34,16 @@ export async function check(args: string[], out: Output, err: Output): Promise<n
   }
   out.write(`${issues.map(format).join('\n\n')}\n\n${issues.length} ${issues.length === 1 ? 'error' : 'errors'}, ${checked} checked.\n`);
   return 1;
+}
+
+/** The path as the file system stores it, since macOS and Windows also find a file by a path in another case. */
+function realPath(osPath: string): string | undefined {
+  try {
+    return realpathSync.native(osPath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
 }
 
 function format(issue: Issue): string {
