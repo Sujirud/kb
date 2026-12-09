@@ -54,7 +54,8 @@ test('a shared link opens on its note, and the page names the note before any sc
 });
 
 test('the home page lists every note but drafts', async ({ page }) => {
-  await page.goto(site.url);
+  // A fragment that is not a valid escape names no heading, and must not stop the page.
+  await page.goto(`${site.url}#%`);
   const main = page.getByRole('main');
   await expect(main.getByRole('link', { name: 'networking 2 โน้ต' })).toBeVisible();
   await expect(main.getByRole('link', { name: /UDP draft/ })).toHaveCount(0);
@@ -68,9 +69,12 @@ test('the home page lists every note but drafts', async ({ page }) => {
 
 test('a path with no page gets the 404 page, which leads home', async ({ page }) => {
   const requests = watchRequests(page);
-  const response = await page.goto(`${site.url}no/such/page`);
-  expect(response?.status()).toBe(404);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('ไม่พบหน้านี้');
+  // %E0 is a broken escape, which GitHub Pages also answers with the 404 page.
+  for (const missing of ['%E0/', 'no/such/page']) {
+    const response = await page.goto(`${site.url}${missing}`);
+    expect(response?.status(), missing).toBe(404);
+    await expect(page.getByRole('heading', { level: 1 }), missing).toHaveText('ไม่พบหน้านี้');
+  }
   await expect(page).toHaveTitle('ไม่พบหน้านี้ · kb');
   expect(requests.failed).toEqual([]);
   await page.getByRole('link', { name: 'กลับหน้าแรก' }).click();

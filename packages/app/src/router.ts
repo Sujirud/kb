@@ -9,8 +9,17 @@ function routeOf(pathname: string): Route {
   if (!pathname.startsWith(base)) return { page: 'missing' };
   const rest = pathname.slice(base.length);
   if (rest === '') return { page: 'home' };
-  const match = /^([^/]+)\/?$/.exec(rest);
-  return match ? { page: 'note', slug: decodeURIComponent(match[1]) } : { page: 'missing' };
+  const slug = decoded(/^([^/]+)\/?$/.exec(rest)?.[1] ?? '');
+  return slug ? { page: 'note', slug } : { page: 'missing' };
+}
+
+/** A broken escape such as %E0 throws in decodeURIComponent; it names no page and no heading. */
+function decoded(text: string): string | undefined {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return undefined;
+  }
 }
 
 export const homeHref = (hash = '') => `${base}${hash && `#${hash}`}`;
@@ -32,7 +41,8 @@ function navigate(href: string): void {
 export function scrollToHash(): void {
   if (!hashPending) return;
   hashPending = false;
-  document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+  const id = decoded(location.hash.slice(1));
+  if (id) document.getElementById(id)?.scrollIntoView();
 }
 
 export function useRoute(): Route {

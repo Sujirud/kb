@@ -19,10 +19,10 @@ const TYPES: Record<string, string> = {
  */
 export async function servePages(dir: string, base: string): Promise<{ url: string; close(): Promise<void> }> {
   const server = createServer(async (req, res) => {
-    const pathname = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
-    let file = pathname.startsWith(base) ? path.join(dir, pathname.slice(base.length)) : undefined;
+    const pathname = decodedPath(req.url ?? '/');
+    let file = pathname?.startsWith(base) ? path.join(dir, pathname.slice(base.length)) : undefined;
     const info = file === undefined ? undefined : await stat(file).catch(() => undefined);
-    if (info?.isDirectory() && !pathname.endsWith('/')) {
+    if (info?.isDirectory() && !pathname!.endsWith('/')) {
       res.writeHead(301, { Location: `${pathname}/` }).end();
       return;
     }
@@ -39,4 +39,13 @@ export async function servePages(dir: string, base: string): Promise<{ url: stri
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}${base}`,
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };
+}
+
+/** The decoded path of a request URL, or undefined when it holds a broken escape such as %E0. */
+function decodedPath(url: string): string | undefined {
+  try {
+    return decodeURIComponent(new URL(url, 'http://localhost').pathname);
+  } catch {
+    return undefined;
+  }
 }
