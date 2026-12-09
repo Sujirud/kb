@@ -1,0 +1,57 @@
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { isHidden, listNotes, type NoteSummary } from '@kb/core';
+import { HOME_TITLE, MISSING_TITLE, noteTitle } from '../src/titles.ts';
+import { buildApp } from './build.ts';
+import type { NodeVault } from './node-vault.ts';
+import { APP_CSP } from './server.ts';
+
+export interface SiteOptions {
+  vault: NodeVault;
+  /** Emptied first, so it must hold nothing else. */
+  outDir: string;
+  /** The URL path the site is served under, with "/" at both ends: "/kb/" for a GitHub Pages project, "/" for a domain of its own. */
+  base: string;
+}
+
+/**
+ * Writes the public website and returns the notes on it, which are all notes but drafts.
+ *
+ * Each note gets <base><slug>/index.html, the app with that note's title and summary in the head, so a shared
+ * link opens on the note and shows its title before any script runs. 404.html is what GitHub Pages serves for
+ * every other path. Under api/ go the note list and note files at the paths the local server answers.
+ */
+export async function buildSite({ vault, outDir, base }: SiteOptions): Promise<NoteSummary[]> {
+  await buildApp({ outDir, base });
+  const shell = await readFile(path.join(outDir, 'index.html'), 'utf8');
+  const notes = (await listNotes(vault)).filter((note) => !note.frontmatter.draft);
+
+  await writeFile(path.join(outDir, 'index.html'), page(shell, HOME_TITLE));
+  await writeFile(path.join(outDir, '404.html'), page(shell, MISSING_TITLE));
+  await mkdir(path.join(outDir, 'api'));
+  await writeFile(path.join(outDir, 'api', 'notes.json'), JSON.stringify(notes));
+  for (const note of notes) {
+    // kb check reserves the names the site uses itself, so a slug never lands on assets/ or api/.
+    await mkdir(path.join(outDir, note.slug));
+    await writeFile(path.join(outDir, note.slug, 'index.html'), page(shell, noteTitle(note), note.frontmatter.summary));
+    const folder = path.posix.dirname(note.path);
+    for (const file of await vault.list(folder)) {
+      if (isHidden(file)) continue;
+      const target = path.join(outDir, 'api', 'files', ...file.split('/'));
+      await mkdir(path.dirname(target), { recursive: true });
+      await copyFile(vault.toOsPath(file), target);
+    }
+  }
+  return notes;
+}
+
+/** GitHub Pages cannot send headers, so the policy the local server sends as a header goes in a meta tag before any script. */
+function page(shell: string, title: string, description?: string): string {
+  const csp = `<meta http-equiv="Content-Security-Policy" content="${escapeHtml(APP_CSP)}">`;
+  const head = `<title>${escapeHtml(title)}</title>${description ? `\n<meta name="description" content="${escapeHtml(description)}">` : ''}`;
+  return shell.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n${csp}`).replace(/<title>.*<\/title>/, () => head);
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"]/g, (c) => `&${{ '&': 'amp', '<': 'lt', '>': 'gt', '"': 'quot' }[c]};`);
+}

@@ -1,3 +1,4 @@
 node_modules/
 packages/app/dist/
 packages/app/test-results/
+_site/

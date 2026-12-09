@@ -1,6 +1,7 @@
 import { check } from './check.ts';
 import type { Output } from './output.ts';
 import { serve } from './serve.ts';
+import { site } from './site.ts';
 
 interface Command {
   usage: string;
@@ -18,6 +19,11 @@ const commands: Record<string, Command> = {
     usage: 'serve [--port <number>]',
     summary: 'Serve the app to this computer only, at 127.0.0.1',
     run: serve,
+  },
+  site: {
+    usage: 'site [--base <path>] [--out <folder>]',
+    summary: 'Write the public website, without drafts, into _site/ or the given folder',
+    run: site,
   },
   help: {
     usage: 'help',

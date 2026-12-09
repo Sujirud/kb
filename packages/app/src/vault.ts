@@ -2,6 +2,12 @@ import { normalizeText, parse, type Note, type NoteSummary } from '@kb/core';
 
 const base = import.meta.env.BASE_URL;
 
+/**
+ * The local server and the website answer the same paths below; the website is files written by kb site.
+ * Only the local server sends change events, since the website changes only when it is built again.
+ */
+export const live = import.meta.env.MODE !== 'site';
+
 async function get(url: string): Promise<Response> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${res.status} ${res.statusText} for ${url}`);

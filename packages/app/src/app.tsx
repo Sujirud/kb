@@ -5,8 +5,9 @@ import { Missing } from './missing.tsx';
 import { NotePage } from './note-page.tsx';
 import { useRoute } from './router.ts';
 import { Shell } from './shell.tsx';
+import { HOME_TITLE, MISSING_TITLE, noteTitle } from './titles.ts';
 import { topicTree } from './topics.ts';
-import { loadNoteList, watchNotes } from './vault.ts';
+import { live, loadNoteList, watchNotes } from './vault.ts';
 
 type Loaded = { notes: NoteSummary[]; version: number } | { error: string };
 
@@ -27,7 +28,7 @@ export function App() {
       }
     };
     void load();
-    return watchNotes(() => void load());
+    return live ? watchNotes(() => void load()) : undefined;
   }, []);
 
   const notes = loaded && 'notes' in loaded ? loaded.notes : undefined;
@@ -36,7 +37,7 @@ export function App() {
   const page = !notes ? undefined : route.page === 'home' ? 'home' : note ? 'note' : 'missing';
 
   useEffect(() => {
-    if (page) document.title = page === 'home' ? 'kb' : note ? `${note.frontmatter.title || note.slug} · kb` : 'ไม่พบหน้านี้ · kb';
+    if (page) document.title = page === 'home' ? HOME_TITLE : note ? noteTitle(note) : MISSING_TITLE;
   });
 
   if (loaded && 'error' in loaded) {

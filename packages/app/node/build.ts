@@ -19,10 +19,20 @@ export async function buildIsStale(root = REPO_ROOT): Promise<boolean> {
   return false;
 }
 
-export async function buildApp(): Promise<void> {
+/**
+ * Builds the app for kb serve into packages/app/dist or, given a site, into its folder for pages under its base path.
+ * A site is built in "site" mode, which leaves out what only the local server answers.
+ */
+export async function buildApp(site?: { outDir: string; base: string }): Promise<void> {
+  // Vite takes NODE_ENV from the environment, and under a test runner (NODE_ENV=test) it would ship React's development build.
+  process.env.NODE_ENV = 'production';
   // Imported here, so commands that never build do not load Vite.
   const { build } = await import('vite');
-  await build({ root: path.join(REPO_ROOT, 'packages/app'), logLevel: 'warn' });
+  await build({
+    root: path.join(REPO_ROOT, 'packages/app'),
+    logLevel: 'warn',
+    ...(site && { base: site.base, mode: 'site', build: { outDir: site.outDir, emptyOutDir: true } }),
+  });
 }
 
 async function modified(file: string): Promise<number | undefined> {
