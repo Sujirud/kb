@@ -91,6 +91,17 @@ for (const [width, label] of [[1280, 'แสดงแถบข้าง'], [800,
   });
 }
 
+test('the top bar is opaque and blurs nothing behind it', async ({ page }) => {
+  // On iOS 26, a sticky element with a backdrop filter loses its content while the page bounces past its end.
+  await page.goto(`${server.url}sequence-number/`);
+  const bar = await page.locator('.bar').evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { filter: style.backdropFilter || style.getPropertyValue('-webkit-backdrop-filter'), background: style.backgroundColor };
+  });
+  expect(bar.filter).toBe('none');
+  expect(bar.background).toMatch(/^rgb\(/);
+});
+
 test('a page that matches no note says so and leads home', async ({ page }) => {
   await page.goto(`${server.url}no-such-note/`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('ไม่พบหน้านี้');
