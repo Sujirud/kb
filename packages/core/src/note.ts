@@ -1,4 +1,5 @@
 import { readFrontmatter, type Frontmatter } from './frontmatter.ts';
+import { assignHeadingIds, type Heading } from './headings.ts';
 import type { Issue } from './issue.ts';
 import { parseBody, type KbNode } from './markdoc.ts';
 
@@ -9,6 +10,7 @@ export interface Note {
   slug: string;
   frontmatter: Frontmatter;
   body: KbNode;
+  headings: Heading[];
   issues: Issue[];
 }
 
@@ -17,5 +19,6 @@ export function parse(path: string, text: string): Note {
   const segments = path.split('/');
   const { frontmatter, issues: frontmatterIssues } = readFrontmatter(path, text);
   const { body, issues: bodyIssues } = parseBody(path, text);
-  return { path, slug: segments[segments.length - 2], frontmatter, body, issues: [...frontmatterIssues, ...bodyIssues] };
+  const headings = assignHeadingIds(body);
+  return { path, slug: segments[segments.length - 2], frontmatter, body, headings, issues: [...frontmatterIssues, ...bodyIssues] };
 }

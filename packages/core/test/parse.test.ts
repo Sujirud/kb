@@ -31,4 +31,16 @@ describe('parse', () => {
     expect(find(body, 'variable')?.attributes).toEqual({ value: { variable: 'user.name' } });
     expect(find(body, 'tag')?.attributes).toEqual({ title: { variable: 't' } });
   });
+
+  test('gives every heading an id made from its text, numbered when the text repeats', () => {
+    const { headings } = note('## ทำไมต้อง `SYN` ก่อน?\n\n### ทำไมต้อง SYN ก่อน\n\n## สรุป {% #summary %}\n\n## ทำไมต้อง SYN ก่อน!\n\n## ???\n');
+    expect(headings).toEqual([
+      { level: 2, id: 'ทำไมต้อง-syn-ก่อน', text: 'ทำไมต้อง SYN ก่อน?' },
+      { level: 3, id: 'ทำไมต้อง-syn-ก่อน-1', text: 'ทำไมต้อง SYN ก่อน' },
+      { level: 2, id: 'summary', text: 'สรุป' },
+      { level: 2, id: 'ทำไมต้อง-syn-ก่อน-2', text: 'ทำไมต้อง SYN ก่อน!' },
+      { level: 2, id: 'heading', text: '???' },
+    ]);
+    expect(find(note('## ทำไมต้อง SYN\n').body, 'heading')?.attributes.id).toBe('ทำไมต้อง-syn');
+  });
 });
