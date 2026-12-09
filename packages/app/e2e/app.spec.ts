@@ -8,7 +8,7 @@ let root: string;
 let server: RunningServer;
 
 test.beforeAll(async () => {
-  // A copy, because one test edits a note.
+  // A copy, because the tests that follow changes edit its files.
   root = await mkdtemp(path.join(tmpdir(), 'kb-e2e-'));
   await cp(path.join(import.meta.dirname, '../../../fixtures/check/valid'), root, { recursive: true });
   // A long note with contents, for the top bar's contents button and for reading at another text size.
@@ -53,17 +53,6 @@ test('the home page shows the topics and opens a note', async ({ page }) => {
     return [...document.fonts].filter((font) => font.status === 'loaded').map((font) => font.family.replaceAll('"', ''));
   });
   expect(fonts).toContain('Bai Jamjuree');
-});
-
-test('an open note follows changes to its file within a second', async ({ page }) => {
-  const events = page.waitForResponse((response) => response.url().endsWith('/api/events'));
-  await page.goto(`${server.url}sequence-number/`);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('เลขลำดับ');
-  await events;
-
-  const file = path.join(root, 'notes/networking/sequence-number/index.md');
-  await writeFile(file, (await readFile(file, 'utf8')).replace('title: เลขลำดับ', 'title: เลขลำดับของ TCP'));
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('เลขลำดับของ TCP', { timeout: 1000 });
 });
 
 test('a change loads again only the files it touched, and a moved folder counts as every file in it', async ({ page }) => {
