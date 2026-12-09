@@ -97,7 +97,7 @@ git push
 
 ## บน Windows
 
-ใช้ได้แบบ native ผ่าน PowerShell 7 หรือ Windows Terminal ด้วยคำสั่งชุดเดียวกัน ถ้าใช้ WSL ให้เก็บ repo และรันทุกคำสั่งฝั่งเดียวกัน ระบบออกแบบให้ข้าม OS ได้ (ชื่อไฟล์ตัวพิมพ์เล็ก ปลายบรรทัดแบบ LF) แต่ test ทั้งหมดรันบน macOS และ Linux ส่วน Windows มีแค่ test ที่จำลอง path แบบ Windows
+ใช้ได้แบบ native ผ่าน PowerShell 7 หรือ Windows Terminal ด้วยคำสั่งชุดเดียวกัน ถ้าใช้ WSL ให้เก็บ repo และรันทุกคำสั่งฝั่งเดียวกัน ระบบออกแบบให้ข้าม OS ได้ (ชื่อไฟล์ตัวพิมพ์เล็ก ปลายบรรทัดแบบ LF) แต่ test รันบน macOS เท่านั้น บน Linux มีแค่ workflow ที่รัน `kb check` และ `kb site` ทุกครั้งที่ push และ Windows มีแค่ test ที่จำลอง path แบบ Windows
 
 ## แก้ปัญหาที่พบบ่อย
 
