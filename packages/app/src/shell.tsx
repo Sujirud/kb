@@ -1,0 +1,188 @@
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { ChevronIcon, CloseIcon, MenuIcon, MoonIcon, SidebarIcon, SunIcon } from './icons.tsx';
+import { useMedia, usePref } from './prefs.ts';
+import { followLink, homeHref, noteHref } from './router.ts';
+import type { Folder, NoteEntry } from './topics.ts';
+
+/** Below this width the sidebar is a drawer over the page. */
+const NARROW = '(max-width: 899px)';
+
+/** The note on screen: its slug, and the folders from the top-level topic down to it. */
+export interface Current {
+  slug: string;
+  folders: string[];
+}
+
+interface ShellProps {
+  tree: Folder;
+  current?: Current;
+  /** The home page has the logo as its heading, so the bar leaves it out. */
+  home: boolean;
+  children: ReactNode;
+}
+
+const ToolsSlot = createContext<HTMLElement | null>(null);
+
+/** Puts a page's own buttons in the top bar, before the theme button. */
+export function BarTools({ children }: { children: ReactNode }) {
+  const slot = useContext(ToolsSlot);
+  return slot && createPortal(children, slot);
+}
+
+/**
+ * The sidebar with every note, the top bar, and the page in between.
+ * It stays mounted from page to page, so the folders the reader opened and the sidebar's scroll stay put.
+ */
+export function Shell({ tree, current, home, children }: ShellProps) {
+  const narrow = useMedia(NARROW);
+  const [hidden, setHidden] = usePref('kb-sidebar-hidden');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
+  const barButton = useRef<HTMLButtonElement>(null);
+  const sidebarButton = useRef<HTMLButtonElement>(null);
+  const sidebar = useRef<HTMLElement>(null);
+  // The button that hides or shows the sidebar disappears, so focus moves to the one that takes its place.
+  const focusAfterToggle = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => setDrawerOpen(false), [current?.slug]);
+
+  useEffect(() => {
+    focusAfterToggle.current?.focus();
+    focusAfterToggle.current = null;
+  }, [hidden]);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    sidebarButton.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setDrawerOpen(false);
+      barButton.current?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [drawerOpen]);
+
+  useLayoutEffect(() => {
+    sidebar.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+  }, [current?.slug]);
+
+  const sidebarShown = narrow ? drawerOpen : !hidden;
+  const closeDrawer = () => {
+    setDrawerOpen(false);
+    barButton.current?.focus();
+  };
+  const showSidebar = () => {
+    if (narrow) return setDrawerOpen(true);
+    focusAfterToggle.current = sidebarButton.current;
+    setHidden(false);
+  };
+  const hideSidebar = () => {
+    if (narrow) return closeDrawer();
+    focusAfterToggle.current = barButton.current;
+    setHidden(true);
+  };
+  const barLabel = narrow ? 'เปิดรายการโน้ต' : 'แสดงแถบข้าง';
+
+  return (
+    <div className={`app${sidebarShown ? '' : ' sb-closed'}${narrow && drawerOpen ? ' sb-open' : ''}`}>
+      <a className="skip-link" href="#" onClick={skipToMain}>ข้ามไปที่เนื้อหา</a>
+      <aside className="sidebar" aria-label="รายการโน้ต" ref={sidebar}>
+        <div className="sb-head">
+          <a className="logo" href={homeHref()} onClick={followLink} aria-label="kb หน้าแรก">kb<b>.</b></a>
+          <button className="icon-btn" type="button" ref={sidebarButton} onClick={hideSidebar} aria-label={narrow ? 'ปิดรายการโน้ต' : 'ซ่อนแถบข้าง'}>
+            {narrow ? <CloseIcon /> : <SidebarIcon />}
+          </button>
+        </div>
+        <Tree tree={tree} current={current} />
+      </aside>
+      {narrow && drawerOpen && <div className="scrim" onClick={closeDrawer} />}
+      <div className="main">
+        <header className="bar">
+          {!sidebarShown || narrow ? (
+            <button className="icon-btn" type="button" ref={barButton} onClick={showSidebar} aria-label={barLabel} data-tip={barLabel} aria-expanded={sidebarShown}>
+              {narrow ? <MenuIcon /> : <SidebarIcon />}
+            </button>
+          ) : null}
+          {!home && (!sidebarShown || narrow) && <a className="logo" href={homeHref()} onClick={followLink} aria-label="kb หน้าแรก">kb<b>.</b></a>}
+          <span className="spacer" />
+          <span className="bar-tools" ref={setToolsSlot} />
+          <ThemeButton />
+        </header>
+        <ToolsSlot.Provider value={toolsSlot}>{children}</ToolsSlot.Provider>
+      </div>
+    </div>
+  );
+}
+
+// Focuses the page's main element without a #fragment, which could match a heading id in a note.
+function skipToMain(event: MouseEvent<HTMLAnchorElement>): void {
+  event.preventDefault();
+  document.querySelector('main')?.focus();
+}
+
+function Tree({ tree, current }: { tree: Folder; current?: Current }) {
+  return (
+    <nav className="tree" aria-label="โน้ตทั้งหมด">
+      <p className="kicker">หัวข้อ</p>
+      {tree.folders.map((folder) => <FolderItem key={folder.name} folder={folder} current={current} />)}
+      {tree.notes.length > 0 && (
+        <ul className="tree-root">{tree.notes.map((note) => <NoteItem key={note.slug} note={note} current={current} />)}</ul>
+      )}
+    </nav>
+  );
+}
+
+function FolderItem({ folder, current }: { folder: Folder; current?: Current }) {
+  const details = useRef<HTMLDetailsElement>(null);
+  const holdsCurrent = current !== undefined && folder.path.every((name, i) => current.folders[i] === name);
+  // Opened here rather than through the open prop, so folders the reader opened stay open on the next page.
+  useLayoutEffect(() => {
+    if (holdsCurrent && details.current) details.current.open = true;
+  }, [holdsCurrent]);
+  return (
+    <details ref={details}>
+      <summary>
+        <ChevronIcon />
+        <span className="tree-name">{folder.name}</span>
+        <span className="count">{folder.count}</span>
+      </summary>
+      <ul>
+        {folder.folders.map((child) => <li key={child.name}><FolderItem folder={child} current={current} /></li>)}
+        {folder.notes.map((note) => <NoteItem key={note.slug} note={note} current={current} />)}
+      </ul>
+    </details>
+  );
+}
+
+function NoteItem({ note, current }: { note: NoteEntry; current?: Current }) {
+  return (
+    <li>
+      <a href={noteHref(note.slug)} onClick={followLink} aria-current={note.slug === current?.slug ? 'page' : undefined}>
+        {note.title}
+        {note.draft && <span className="badge badge-draft">draft</span>}
+      </a>
+    </li>
+  );
+}
+
+/** The theme key matches public/theme.js, which applies the saved theme before the first paint. */
+function ThemeButton() {
+  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark');
+  const toggle = () => {
+    const theme = dark ? 'light' : 'dark';
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('kb-theme', theme);
+    } catch {
+      // The theme then lasts until the page closes.
+    }
+    setDark(!dark);
+  };
+  return (
+    <button className="icon-btn" type="button" onClick={toggle} aria-label={dark ? 'เปลี่ยนเป็นโหมดสว่าง' : 'เปลี่ยนเป็นโหมดมืด'} data-tip={dark ? 'โหมดสว่าง' : 'โหมดมืด'} data-tip-end="">
+      {dark ? <SunIcon /> : <MoonIcon />}
+    </button>
+  );
+}

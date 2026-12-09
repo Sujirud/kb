@@ -1,0 +1,8 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    // Tests run in Node and pass functions to the page, so they need both.
+    "lib": ["es2024", "dom", "dom.iterable"]
+  },
+  "include": ["."]
+}

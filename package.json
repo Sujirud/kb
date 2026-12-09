@@ -10,9 +10,11 @@
   },
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p packages/core && tsc -p packages/app && tsc -p packages/cli"
+    "test:e2e": "playwright test -c packages/app",
+    "typecheck": "tsc -p packages/core && tsc -p packages/app && tsc -p packages/app/src && tsc -p packages/app/e2e && tsc -p packages/cli"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@types/node": "24.19.4",
     "typescript": "7.0.2",
     "vitest": "5.1.2"

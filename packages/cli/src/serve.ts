@@ -1,4 +1,4 @@
-import { startServer } from '@kb/app/node';
+import { buildApp, buildIsStale, startServer } from '@kb/app/node';
 import type { Output } from './output.ts';
 import { openVault } from './vault.ts';
 
@@ -16,6 +16,10 @@ export async function serve(args: string[], out: Output, err: Output): Promise<n
   }
   const vault = openVault(process.cwd(), err);
   if (vault === undefined) return 2;
+  if (await buildIsStale()) {
+    out.write('Building the app...\n');
+    await buildApp();
+  }
   try {
     // The process keeps running for as long as the server listens.
     const server = await startServer({ vault, port });

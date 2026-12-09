@@ -1,0 +1,45 @@
+import { readdir, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** The repository that holds packages/; the app is built into packages/app/dist. */
+const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+
+// Everything the built app is made from, relative to the repository root.
+const SOURCES = ['package-lock.json', 'packages/core/src', 'packages/app/src', 'packages/app/public', 'packages/app/index.html', 'packages/app/vite.config.ts'];
+const BUILT = 'packages/app/dist/index.html';
+
+/** True when there is no build yet, or a source file changed after it. */
+export async function buildIsStale(root = REPO_ROOT): Promise<boolean> {
+  const built = await modified(path.join(root, BUILT));
+  if (built === undefined) return true;
+  for (const source of SOURCES) {
+    if ((await newest(path.join(root, source))) > built) return true;
+  }
+  return false;
+}
+
+export async function buildApp(): Promise<void> {
+  // Imported here, so commands that never build do not load Vite.
+  const { build } = await import('vite');
+  await build({ root: path.join(REPO_ROOT, 'packages/app'), logLevel: 'warn' });
+}
+
+async function modified(file: string): Promise<number | undefined> {
+  try {
+    return (await stat(file)).mtimeMs;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+}
+
+async function newest(source: string): Promise<number> {
+  const info = await stat(source).catch(() => undefined);
+  if (info === undefined) return 0;
+  if (!info.isDirectory()) return info.mtimeMs;
+  // Folder times count too: deleting a file changes only its folder.
+  const entries = await readdir(source, { recursive: true });
+  const times = await Promise.all(entries.map(async (entry) => (await stat(path.join(source, entry))).mtimeMs));
+  return Math.max(info.mtimeMs, ...times);
+}
