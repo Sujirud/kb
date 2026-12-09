@@ -40,7 +40,7 @@ export async function listNotes(vault: Vault): Promise<NoteSummary[]> {
 
 /** All issues in the vault, or only those inside the given vault-relative files and folders. */
 export function validate(model: VaultModel, paths?: string[]): Issue[] {
-  const issues = [...model.notes.flatMap((note) => note.issues), ...nameIssues(model.files), ...structureIssues(model)];
+  const issues = [...model.notes.flatMap((note) => note.issues), ...nameIssues(model.files), ...structureIssues(model), ...missingFileIssues(model)];
   return issues
     .filter((issue) => inScope(issue.path, paths))
     .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.line - b.line || a.col - b.col));
@@ -86,6 +86,24 @@ function suggestName(name: string, isFile: boolean): string | undefined {
   const base = (dot > 0 ? name.slice(0, dot) : name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   const extension = dot > 0 ? name.slice(dot).toLowerCase().replace(/[^.a-z0-9]/g, '') : '';
   return base === '' ? undefined : base + extension;
+}
+
+function missingFileIssues(model: VaultModel): Issue[] {
+  const files = new Set(model.files);
+  const issues: Issue[] = [];
+  for (const note of model.notes) {
+    const folder = note.path.slice(0, note.path.lastIndexOf('/') + 1);
+    const inFolder = model.files.filter((file) => file.startsWith(folder)).map((file) => file.slice(folder.length));
+    for (const reference of note.files) {
+      if (files.has(reference.path)) continue;
+      const written = reference.path.slice(folder.length);
+      const name = written.slice(written.lastIndexOf('/') + 1);
+      const sameName = inFolder.filter((file) => file.slice(file.lastIndexOf('/') + 1) === name);
+      const hint = sameName.length === 1 ? `Did you mean "${sameName[0]}"?` : 'Paths start from the note\'s folder, as in assets/diagram.svg.';
+      issues.push(error(note.path, reference.line, reference.col, 'file/missing', `Image file "${written}" does not exist in this note's folder.`, hint));
+    }
+  }
+  return issues;
 }
 
 function structureIssues(model: VaultModel): Issue[] {

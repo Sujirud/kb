@@ -1,3 +1,4 @@
+import { resolveFiles, type FileReference } from './files.ts';
 import { readFrontmatter, type Frontmatter } from './frontmatter.ts';
 import { resolveHeadings, type Heading } from './headings.ts';
 import type { Issue } from './issue.ts';
@@ -17,6 +18,8 @@ export interface NoteSummary {
 export interface Note extends NoteSummary {
   body: KbNode;
   headings: Heading[];
+  /** The files in the note's folder that its pictures use. */
+  files: FileReference[];
   issues: Issue[];
 }
 
@@ -25,7 +28,8 @@ export function parse(path: string, text: string): Note {
   const { frontmatter, issues: frontmatterIssues } = readFrontmatter(path, text);
   const { body, issues: bodyIssues } = parseBody(path, text);
   const headings = resolveHeadings(body);
-  return { ...placeOf(path), frontmatter, body, headings, issues: [...frontmatterIssues, ...bodyIssues] };
+  const { files, issues: fileIssues } = resolveFiles(path, body, text);
+  return { ...placeOf(path), frontmatter, body, headings, files, issues: [...frontmatterIssues, ...bodyIssues, ...fileIssues] };
 }
 
 /** Reads only the frontmatter, which is far faster than parse when listing every note. */

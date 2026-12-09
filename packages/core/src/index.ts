@@ -1,3 +1,4 @@
+export type { FileReference } from './files.ts';
 export type { Frontmatter } from './frontmatter.ts';
 export type { Heading } from './headings.ts';
 export type { Issue } from './issue.ts';

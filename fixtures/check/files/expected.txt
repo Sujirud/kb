@@ -1,0 +1,17 @@
+notes/net/pictures/index.md:12:13 error file/missing
+  Image file "asets/ok.svg" does not exist in this note's folder.
+  Did you mean "assets/ok.svg"?
+
+notes/net/pictures/index.md:16:10 error file/missing
+  Image file "none.svg" does not exist in this note's folder.
+  Paths start from the note's folder, as in assets/diagram.svg.
+
+notes/net/pictures/index.md:20:16 error file/outside-note
+  Image "../other/shared.svg" is outside this note's folder, so the website does not publish it.
+  Copy the file into this note's folder, for example into assets/, and use a path from there.
+
+notes/net/pictures/index.md:24:13 error file/outside-note
+  Image "https://example.org/x.png" is on another website, which the app blocks.
+  Save the image into this note's folder, for example into assets/, and use a path from there.
+
+4 errors, 2 notes checked.

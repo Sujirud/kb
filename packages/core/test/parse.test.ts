@@ -51,6 +51,25 @@ describe('parse', () => {
     expect(find(note('## ทำไมต้อง SYN\n').body, 'heading')?.attributes.id).toBe('ทำไมต้อง-syn');
   });
 
+  test('gives each picture in the note folder its vault path, and reports a picture anywhere else', () => {
+    const { body, files, issues } = note(
+      'ภาพ ![หนึ่ง](one.svg) และ ![สอง](./assets/two.svg)\nต่อด้วย ![สาม](assets/../three.svg)\n\n' +
+      '![ขึ้นไป](../up.svg)\n\n![จากราก](/root.svg)\n\n![เว็บอื่น](https://example.org/web.png)\n',
+    );
+    expect(files).toEqual([
+      { path: 'notes/net/tcp/one.svg', line: 5, col: 14 },
+      { path: 'notes/net/tcp/assets/two.svg', line: 5, col: 34 },
+      { path: 'notes/net/tcp/three.svg', line: 6, col: 16 },
+    ]);
+    expect(find(body, 'image')?.attributes.file).toBe('notes/net/tcp/one.svg');
+    expect(issues.map((i) => [i.rule, i.line, i.col])).toEqual([
+      ['file/outside-note', 8, 11],
+      ['file/outside-note', 10, 11],
+      ['file/outside-note', 12, 13],
+    ]);
+    expect(find(parse('notes/net/tcp/index.md', '![ขึ้นไป](../up.svg)\n').body, 'image')?.attributes.file).toBeUndefined();
+  });
+
   test('gives a # heading in the body the second level, since the title is the only first-level heading', () => {
     const { body, headings } = note('# ส่วนแรก\n\n## ย่อย\n\n### ลึก\n');
     expect(headings.map((h) => h.level)).toEqual([2, 2, 3]);

@@ -84,7 +84,7 @@ export function NotePage({ tree, summary: listed }: { tree: Folder; summary: Not
           )}
         </header>
         <div className="prose">
-          {note && <NoteBody body={note.body} path={note.path} />}
+          {note && <NoteBody body={note.body} />}
           {loaded && 'error' in loaded && <p>โหลดเนื้อหาไม่สำเร็จ: {loaded.error}</p>}
         </div>
       </main>

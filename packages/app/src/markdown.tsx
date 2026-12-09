@@ -2,23 +2,18 @@ import type { KbNode } from '@kb/core';
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import { fileUrl, useRevision } from './vault.ts';
 
-interface Context {
-  /** The folder of the note, for images with a relative path. */
-  folder: string;
-}
-
 /** The body of a note as React elements: Markdown only; tags show their content. */
-export function NoteBody({ body, path }: { body: KbNode; path: string }) {
-  return <>{children(body, { folder: path.slice(0, path.lastIndexOf('/') + 1) })}</>;
+export function NoteBody({ body }: { body: KbNode }) {
+  return <>{children(body)}</>;
 }
 
-function children(node: KbNode, context: Context): ReactNode[] {
-  return node.children.map((child, i) => render(child, context, i));
+function children(node: KbNode): ReactNode[] {
+  return node.children.map((child, i) => render(child, i));
 }
 
-function render(node: KbNode, context: Context, key: number): ReactNode {
+function render(node: KbNode, key: number): ReactNode {
   const a = node.attributes;
-  const inner = () => children(node, context);
+  const inner = () => children(node);
   switch (node.type) {
     case 'text':
       return String(a.content ?? '');
@@ -45,10 +40,9 @@ function render(node: KbNode, context: Context, key: number): ReactNode {
     case 'link':
       return <a key={key} href={String(a.href ?? '')} title={optional(a.title)}>{inner()}</a>;
     case 'image': {
-      const src = String(a.src ?? '');
-      const file = vaultFile(src, context.folder);
       const label = { alt: String(a.alt ?? ''), title: optional(a.title) };
-      return file === undefined ? <img key={key} src={src} {...label} /> : <VaultImage key={key} path={file} {...label} />;
+      // Core gives a file only to a picture in the note's folder; kb check reports any other, which shows its alt text.
+      return typeof a.file === 'string' ? <VaultImage key={key} path={a.file} {...label} /> : <img key={key} {...label} />;
     }
     case 'list':
       return a.ordered ? <ol key={key}>{inner()}</ol> : <ul key={key}>{inner()}</ul>;
@@ -87,17 +81,6 @@ const optional = (value: unknown) => (typeof value === 'string' && value !== '' 
 
 const align = (value: unknown): CSSProperties | undefined =>
   value === 'left' || value === 'center' || value === 'right' ? { textAlign: value } : undefined;
-
-/** The vault path of a relative src, which points into the note's folder; undefined for a URL or a site path such as /tcp/. */
-function vaultFile(src: string, folder: string): string | undefined {
-  if (/^[a-z][a-z0-9+.-]*:|^\//i.test(src)) return undefined;
-  const segments: string[] = [];
-  for (const segment of `${folder}${src}`.split('/')) {
-    if (segment === '..') segments.pop();
-    else if (segment !== '.' && segment !== '') segments.push(segment);
-  }
-  return segments.join('/');
-}
 
 /** A picture from the vault, fetched again only when its own file changes. */
 function VaultImage({ path, alt, title }: { path: string; alt: string; title?: string }) {

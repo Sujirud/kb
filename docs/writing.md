@@ -45,7 +45,7 @@ draft: true
 
 - Write one paragraph per line.
 - The title is the page's only first-level heading, so sections start at `##`. A `#` in the body is shown as a second-level heading anyway.
-- Every image has alt text, and the sentence before it says what to notice in it. Images use a path relative to the note's folder; images from other websites are blocked.
+- Every image has alt text, and the sentence before it says what to notice in it. Images use a path from the note's folder, such as `assets/diagram.svg`; `npx --no kb check` reports an image from another website, from the root (`/`), from outside the folder (`..`) or with no file, since the website publishes only the note's own folder.
 - Code blocks are fenced and name their language, such as ` ```bash `.
 - Write no personal information: the repository and its history are public.
 
