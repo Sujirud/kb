@@ -70,6 +70,27 @@ test('a link to a heading lands on it, even when the heading shares a name with 
   await expect(page.getByRole('heading', { name: 'Root' })).toBeInViewport();
 });
 
+for (const [width, label] of [[1280, 'แสดงแถบข้าง'], [800, 'เปิดรายการโน้ต']] as const) {
+  test(`every button tip in the top bar stays on the screen at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`${server.url}sequence-number/`);
+    if (width >= 900) await page.getByRole('button', { name: 'ซ่อนแถบข้าง' }).click();
+    await expect(page.getByRole('button', { name: label })).toBeVisible();
+    // A tip is laid out while hidden, so its box can be measured without waiting for a hover.
+    const tips = await page.locator('.bar [data-tip]').evaluateAll((buttons) => buttons.map((button) => {
+      const box = button.getBoundingClientRect();
+      const tip = getComputedStyle(button, '::after');
+      const left = box.left + parseFloat(tip.left) + new DOMMatrix(tip.transform).m41;
+      return { tip: (button as HTMLElement).dataset.tip, left, right: left + parseFloat(tip.width) };
+    }));
+    expect(tips.map((tip) => tip.tip)).toContain(label);
+    for (const tip of tips) {
+      expect(tip.left, tip.tip).toBeGreaterThanOrEqual(0);
+      expect(tip.right, tip.tip).toBeLessThanOrEqual(width);
+    }
+  });
+}
+
 test('a page that matches no note says so and leads home', async ({ page }) => {
   await page.goto(`${server.url}no-such-note/`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('ไม่พบหน้านี้');

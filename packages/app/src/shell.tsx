@@ -101,7 +101,7 @@ export function Shell({ tree, current, home, children }: ShellProps) {
       <div className="main">
         <header className="bar">
           {!sidebarShown || narrow ? (
-            <button className="icon-btn" type="button" ref={barButton} onClick={showSidebar} aria-label={barLabel} data-tip={barLabel} aria-expanded={sidebarShown}>
+            <button className="icon-btn" type="button" ref={barButton} onClick={showSidebar} aria-label={barLabel} data-tip={barLabel} data-tip-start="" aria-expanded={sidebarShown}>
               {narrow ? <MenuIcon /> : <SidebarIcon />}
             </button>
           ) : null}
