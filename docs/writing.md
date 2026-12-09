@@ -38,7 +38,7 @@ draft: true
 
 - `title` (required): the note's name as readers see it.
 - `summary` (required): one sentence on what the note explains. It is the page description on the public website and the line under the title in note lists.
-- `tags`, `aliases` (optional): lists of strings.
+- `tags`, `aliases` (optional): lists of strings. Tags show under the summary on the note's page.
 - `draft` (optional): `true` keeps the note off the public website. The file itself is still in the public repository.
 
 ## The body
