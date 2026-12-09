@@ -1,7 +1,7 @@
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Request } from '@playwright/test';
 import { NodeVault, startServer, type RunningServer } from '../node/index.ts';
 
 let root: string;
@@ -16,8 +16,19 @@ test.beforeAll(async () => {
   const filler = (from: number) => Array.from({ length: 30 }, (_, i) => `ย่อหน้าที่ ${from + i} ${sentence.repeat(4)}`).join('\n\n');
   await mkdir(path.join(root, 'notes/misc/reading'), { recursive: true });
   await writeFile(path.join(root, 'notes/misc/reading/index.md'), `---\ntitle: การอ่านยาว\nsummary: s\n---\n\n## ส่วนแรก\n\n${filler(1)}\n\n## ส่วนที่สอง\n\n${filler(31)}\n`);
+  // A note with two pictures, one in a folder, for reloading only the files that change.
+  const pictures = path.join(root, 'notes/misc/pictures');
+  await mkdir(path.join(pictures, 'assets'), { recursive: true });
+  await writeFile(path.join(pictures, 'index.md'), '---\ntitle: รูป\nsummary: s\n---\n\n![หนึ่ง](one.svg)\n\n![สอง](assets/two.svg)\n');
+  await writeFile(path.join(pictures, 'one.svg'), picture(10));
+  await writeFile(path.join(pictures, 'assets/two.svg'), picture(20));
   server = await startServer({ vault: new NodeVault(root), port: 0 });
 });
+
+/** An SVG as wide as width, so a test can tell which version of a picture is on screen. */
+function picture(width: number): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="10"><rect width="${width}" height="10"/></svg>`;
+}
 
 test.afterAll(async () => {
   await server.close();
@@ -55,6 +66,57 @@ test('an open note follows changes to its file within a second', async ({ page }
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('เลขลำดับของ TCP', { timeout: 1000 });
 });
 
+test('a change loads again only the files it touched, and a moved folder counts as every file in it', async ({ page }) => {
+  const folder = path.join(root, 'notes/misc/pictures');
+  const one = page.getByRole('img', { name: 'หนึ่ง' });
+  const two = page.getByRole('img', { name: 'สอง' });
+  const events = page.waitForResponse((response) => response.url().endsWith('/api/events'));
+  await page.goto(`${server.url}pictures/`);
+  await expect(one).toHaveJSProperty('naturalWidth', 10);
+  await expect(two).toHaveJSProperty('naturalWidth', 20);
+  await events;
+
+  /** Makes a change, waits until the page shows it, and lists the note's files that were fetched again. */
+  const refetched = async (change: () => Promise<void>, shown: () => Promise<void>) => {
+    const files: string[] = [];
+    const record = (request: Request) => {
+      const { pathname } = new URL(request.url());
+      if (pathname.startsWith('/api/files/')) files.push(decodeURIComponent(pathname.slice('/api/files/'.length)));
+    };
+    // Every change loads the note list again, so waiting for it means the whole change has arrived.
+    const list = page.waitForResponse((response) => response.url().endsWith('/api/notes.json'));
+    page.on('request', record);
+    await change();
+    await shown();
+    await list;
+    // What one change loads again goes out within a frame or two; this leaves time for a needless request to show.
+    await page.waitForTimeout(300);
+    page.off('request', record);
+    return files.sort();
+  };
+
+  expect(await refetched(
+    () => writeFile(path.join(folder, 'one.svg'), picture(11)),
+    () => expect(one).toHaveJSProperty('naturalWidth', 11, { timeout: 1000 }),
+  )).toEqual(['notes/misc/pictures/one.svg']);
+
+  const note = path.join(folder, 'index.md');
+  expect(await refetched(
+    async () => writeFile(note, `${await readFile(note, 'utf8')}\nย่อหน้าท้ายที่เพิ่มเข้ามา\n`),
+    () => expect(page.getByText('ย่อหน้าท้ายที่เพิ่มเข้ามา')).toBeVisible({ timeout: 1000 }),
+  )).toEqual(['notes/misc/pictures/index.md']);
+
+  await mkdir(path.join(folder, 'assets-next'));
+  await writeFile(path.join(folder, 'assets-next/two.svg'), picture(21));
+  expect(await refetched(
+    async () => {
+      await rename(path.join(folder, 'assets'), path.join(folder, 'assets-old'));
+      await rename(path.join(folder, 'assets-next'), path.join(folder, 'assets'));
+    },
+    () => expect(two).toHaveJSProperty('naturalWidth', 21, { timeout: 1000 }),
+  )).toEqual(['notes/misc/pictures/assets/two.svg']);
+});
+
 test('seven open tabs all load, and all follow changes', async ({ context }) => {
   // Browsers open at most six connections to one server, shared by every tab.
   const pages = await Promise.all(Array.from({ length: 7 }, () => context.newPage()));
@@ -62,9 +124,13 @@ test('seven open tabs all load, and all follow changes', async ({ context }) => 
     await page.goto(`${server.url}inbox-note/`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('โน้ตที่ยังไม่จัดหัวข้อ');
   }
+  // The title comes from the note list and the body from the note's file, which only the changed paths reload.
   const file = path.join(root, 'notes/inbox-note/index.md');
-  await writeFile(file, (await readFile(file, 'utf8')).replace('title: โน้ตที่ยังไม่จัดหัวข้อ', 'title: โน้ตรอจัดหัวข้อ'));
-  for (const page of pages) await expect(page.getByRole('heading', { level: 1 })).toHaveText('โน้ตรอจัดหัวข้อ', { timeout: 1000 });
+  await writeFile(file, `${(await readFile(file, 'utf8')).replace('title: โน้ตที่ยังไม่จัดหัวข้อ', 'title: โน้ตรอจัดหัวข้อ')}\nย่อหน้าที่ทุกแท็บเห็น\n`);
+  for (const page of pages) {
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('โน้ตรอจัดหัวข้อ', { timeout: 1000 });
+    await expect(page.getByText('ย่อหน้าที่ทุกแท็บเห็น')).toBeVisible({ timeout: 1000 });
+  }
 });
 
 test('a link to a heading lands on it, even when the heading shares a name with part of the page', async ({ page }) => {

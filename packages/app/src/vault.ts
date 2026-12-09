@@ -1,4 +1,5 @@
 import { normalizeText, parse, type Note, type NoteSummary } from '@kb/core';
+import { useSyncExternalStore } from 'react';
 
 const base = import.meta.env.BASE_URL;
 
@@ -14,9 +15,10 @@ async function get(url: string): Promise<Response> {
   return res;
 }
 
-/** The URL of a file under notes/. The version changes with every reload, so a changed file is fetched again. */
-export function fileUrl(path: string, version: number): string {
-  return `${base}api/files/${path.split('/').map(encodeURIComponent).join('/')}?v=${version}`;
+/** The URL of a file under notes/. A changed file gets its revision in the URL, so the browser fetches it again. */
+export function fileUrl(path: string, revision: number): string {
+  const url = `${base}api/files/${path.split('/').map(encodeURIComponent).join('/')}`;
+  return revision === 0 ? url : `${url}?v=${revision}`;
 }
 
 /** Every note with its frontmatter, sorted by path. */
@@ -24,27 +26,64 @@ export async function loadNoteList(): Promise<NoteSummary[]> {
   return (await get(`${base}api/notes.json`)).json();
 }
 
-export async function loadNote(path: string, version: number): Promise<Note> {
-  return parse(path, normalizeText(await (await get(fileUrl(path, version))).text()));
+export async function loadNote(path: string, revision: number): Promise<Note> {
+  return parse(path, normalizeText(await (await get(fileUrl(path, revision))).text()));
+}
+
+/** Each vault path that changed since the page opened, file or folder, with the number of the last batch it was in. */
+const changedIn = new Map<string, number>();
+let batches = 0;
+const changeListeners = new Set<() => void>();
+const onChange = (listener: () => void) => {
+  changeListeners.add(listener);
+  return () => {
+    changeListeners.delete(listener);
+  };
+};
+
+function record(paths: string[]): void {
+  batches++;
+  for (const path of paths) changedIn.set(path, batches);
+  for (const listener of changeListeners) listener();
+}
+
+/** The last batch that changed the file or a folder above it, since a moved or deleted folder comes as one path; 0 for none. */
+function revisionOf(path: string): number {
+  let revision = 0;
+  for (let end = path.length; end > 0; end = path.lastIndexOf('/', end - 1)) {
+    revision = Math.max(revision, changedIn.get(path.slice(0, end)) ?? 0);
+  }
+  return revision;
+}
+
+/** The revision of one file under notes/, for what shows that file: it moves only when that file changes. */
+export function useRevision(path: string): number {
+  return useSyncExternalStore(onChange, () => revisionOf(path));
+}
+
+/** How many batches of changes have arrived, for what depends on every note, such as the note list. */
+export function useChangeCount(): number {
+  return useSyncExternalStore(onChange, () => batches);
 }
 
 /**
- * Calls onChange whenever files under notes/ change; returns a function that stops listening.
+ * Follows changes to files under notes/ for useRevision and useChangeCount; returns a function that stops.
  *
  * Browsers open at most six connections to one server across all tabs, and an event stream holds one for good,
  * so six open tabs would leave none for loading pages. One tab at a time holds a lock and the stream, and passes
  * each change on to the other tabs; when it closes, the lock and the stream move to another tab.
  */
-export function watchNotes(onChange: () => void): () => void {
+export function watchNotes(): () => void {
   const others = new BroadcastChannel('kb-changes');
-  others.addEventListener('message', onChange);
+  others.addEventListener('message', (message: MessageEvent<string[]>) => record(message.data));
   const stop = new AbortController();
   navigator.locks
     .request('kb-changes', { signal: stop.signal }, () => new Promise<void>((release) => {
       const events = new EventSource(`${base}api/events`);
-      events.addEventListener('change', () => {
-        onChange();
-        others.postMessage(null);
+      events.addEventListener('change', (event) => {
+        const paths = JSON.parse(event.data) as string[];
+        record(paths);
+        others.postMessage(paths);
       });
       stop.signal.addEventListener('abort', () => {
         events.close();

@@ -7,7 +7,7 @@ import { followLink, homeHref, scrollToHash } from './router.ts';
 import { BarTools } from './shell.tsx';
 import { Stepper } from './stepper.tsx';
 import { sections, type Folder } from './topics.ts';
-import { loadNote } from './vault.ts';
+import { loadNote, useRevision } from './vault.ts';
 
 /** Below this width the contents leave the side of the note and open as a sheet from the bottom. */
 const SHEET = '(max-width: 1179px)';
@@ -19,8 +19,8 @@ type TextSize = (typeof TEXT_SIZES)[number];
 type ContentsPlace = 'shown' | 'hidden';
 
 /** The head comes from the note list at once; the body follows when the note file has loaded. */
-export function NotePage({ tree, summary: listed, version }: { tree: Folder; summary: NoteSummary; version: number }) {
-  const loaded = useNote(listed.path, version);
+export function NotePage({ tree, summary: listed }: { tree: Folder; summary: NoteSummary }) {
+  const loaded = useNote(listed.path);
   const note = loaded && 'note' in loaded ? loaded.note : undefined;
   const { summary, tags, draft } = listed.frontmatter;
   const contents = (note?.headings ?? []).filter((h) => h.level <= 3);
@@ -84,7 +84,7 @@ export function NotePage({ tree, summary: listed, version }: { tree: Folder; sum
           )}
         </header>
         <div className="prose">
-          {note && <NoteBody body={note.body} path={note.path} version={version} />}
+          {note && <NoteBody body={note.body} path={note.path} />}
           {loaded && 'error' in loaded && <p>โหลดเนื้อหาไม่สำเร็จ: {loaded.error}</p>}
         </div>
       </main>
@@ -96,12 +96,13 @@ export function NotePage({ tree, summary: listed, version }: { tree: Folder; sum
   );
 }
 
-/** The parsed note at that path; on a reload the previous version stays until the new one is ready. */
-function useNote(path: string, version: number): { note: Note } | { error: string } | undefined {
+/** The parsed note at that path, loaded again when its file changes; the shown note stays until the new one is ready. */
+function useNote(path: string): { note: Note } | { error: string } | undefined {
+  const revision = useRevision(path);
   const [state, setState] = useState<{ path: string; result: { note: Note } | { error: string } }>();
   useEffect(() => {
     let current = true;
-    loadNote(path, version).then(
+    loadNote(path, revision).then(
       (note) => current && setState({ path, result: { note } }),
       // A failed reload keeps the note on screen; a note that is gone leaves the list on the next change.
       (error: unknown) => current && setState((shown) => (shown?.path === path && 'note' in shown.result ? shown : { path, result: { error: String(error) } })),
@@ -109,7 +110,7 @@ function useNote(path: string, version: number): { note: Note } | { error: strin
     return () => {
       current = false;
     };
-  }, [path, version]);
+  }, [path, revision]);
   return state?.path === path ? state.result : undefined;
 }
 

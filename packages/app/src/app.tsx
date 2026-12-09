@@ -7,29 +7,28 @@ import { useRoute } from './router.ts';
 import { Shell } from './shell.tsx';
 import { HOME_TITLE, MISSING_TITLE, noteTitle } from './titles.ts';
 import { topicTree } from './topics.ts';
-import { live, loadNoteList, watchNotes } from './vault.ts';
+import { live, loadNoteList, useChangeCount, watchNotes } from './vault.ts';
 
-type Loaded = { notes: NoteSummary[]; version: number } | { error: string };
+type Loaded = { notes: NoteSummary[] } | { error: string };
 
 export function App() {
   const route = useRoute();
   const [loaded, setLoaded] = useState<Loaded>();
+  const changes = useChangeCount();
 
+  useEffect(() => (live ? watchNotes() : undefined), []);
+  // Any change can add, move or rename a note, so every batch loads the list again.
   useEffect(() => {
-    let latest = 0;
-    const load = async () => {
-      const version = ++latest;
-      try {
-        const notes = await loadNoteList();
-        if (version === latest) setLoaded({ notes, version });
-      } catch (error) {
-        // After the first load, a failed reload keeps the notes on screen; the next change tries again.
-        if (version === latest) setLoaded((current) => (current && 'notes' in current ? current : { error: String(error) }));
-      }
+    let current = true;
+    loadNoteList().then(
+      (notes) => current && setLoaded({ notes }),
+      // After the first load, a failed reload keeps the notes on screen; the next change tries again.
+      (error: unknown) => current && setLoaded((shown) => (shown && 'notes' in shown ? shown : { error: String(error) })),
+    );
+    return () => {
+      current = false;
     };
-    void load();
-    return live ? watchNotes(() => void load()) : undefined;
-  }, []);
+  }, [changes]);
 
   const notes = loaded && 'notes' in loaded ? loaded.notes : undefined;
   const tree = useMemo(() => topicTree(notes ?? []), [notes]);
@@ -51,7 +50,7 @@ export function App() {
   if (!loaded) return null;
   return (
     <Shell tree={tree} home={page === 'home'} current={note}>
-      {page === 'home' ? <Home tree={tree} /> : note ? <NotePage tree={tree} summary={note} version={loaded.version} /> : <Missing />}
+      {page === 'home' ? <Home tree={tree} /> : note ? <NotePage tree={tree} summary={note} /> : <Missing />}
     </Shell>
   );
 }
