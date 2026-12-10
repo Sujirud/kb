@@ -2,6 +2,7 @@ import Markdoc from '@markdoc/markdoc';
 import type { Node, ValidationError } from '@markdoc/markdoc';
 import { error, type Issue } from './issue.ts';
 import { sharedLineIssues } from './layout.ts';
+import { linkSyntaxIssues, splitWikiLinks } from './links.ts';
 
 /** 1-based line numbers, both ends included. */
 export interface Range {
@@ -44,6 +45,8 @@ export function parseBody(path: string, text: string): { body: KbNode; issues: I
     }
   }
   const [body] = convert(ast, { start: 1, end: lines.length });
+  splitWikiLinks(body);
+  issues.push(...linkSyntaxIssues(path, lines, body));
   return { body, issues };
 }
 

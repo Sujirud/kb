@@ -16,7 +16,7 @@ export function error(path: string, line: number, col: number, rule: string, mes
 }
 
 /** The last line of an error that sends the author to a section of the guide for writing notes. */
-export function seeGuide(section: 'frontmatter' | 'components'): string {
+export function seeGuide(section: 'frontmatter' | 'links' | 'components'): string {
   return `See: docs/writing.md#${section}`;
 }
 

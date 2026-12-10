@@ -219,6 +219,37 @@ test('a link to a heading lands on it, even when the heading shares a name with 
   await expect(page.getByRole('heading', { name: 'Root' })).toBeInViewport();
 });
 
+test('a note lists the notes that link to it, which follow changes, and its links lead to notes and headings', async ({ page }) => {
+  await page.goto(`${server.url}tcp-handshake/`);
+  const backlinks = page.getByRole('region', { name: 'โน้ตที่ลิงก์มาที่นี่' });
+  await expect(backlinks.getByRole('link')).toHaveText(['เลขลำดับเลขที่ TCP ใช้เรียงข้อมูลและยืนยันการรับ']);
+
+  // A link by title works before kb fmt writes the slug, and a link to a heading of its own note scrolls there.
+  const filler = Array.from({ length: 60 }, (_, i) => `ย่อหน้าที่ ${i + 1}`).join('\n\n');
+  await mkdir(path.join(root, 'notes/misc/linker'), { recursive: true });
+  await writeFile(path.join(root, 'notes/misc/linker/index.md'), `---\ntitle: กขค ลิงก์\nsummary: ลิงก์หลายแบบ\n---\n\nดู [[TCP handshake|การจับมือ]] หรือ [[linker#ท้ายโน้ต]] และ [[ไม่มีโน้ตนี้]]\n\n${filler}\n\n## ท้ายโน้ต\n\nจบ\n`);
+  await expect(backlinks.getByRole('link')).toHaveText([/^กขค ลิงก์/, /^เลขลำดับ/]);
+
+  await backlinks.getByRole('link', { name: /^กขค ลิงก์/ }).click();
+  await expect(page).toHaveURL(`${server.url}linker/`);
+  await expect(page.getByText('ไม่มีโน้ตนี้')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'ไม่มีโน้ตนี้' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'กขค ลิงก์ › ท้ายโน้ต' }).click();
+  await expect(page.getByRole('heading', { name: 'ท้ายโน้ต' })).toBeInViewport();
+  await page.getByRole('link', { name: 'การจับมือ' }).scrollIntoViewIfNeeded();
+  await page.getByRole('link', { name: 'การจับมือ' }).click();
+  await expect(page).toHaveURL(`${server.url}tcp-handshake/`);
+
+  // A note that no other note links to has no such section.
+  await page.goto(`${server.url}inbox-note/`);
+  await expect(page.getByText('เนื้อหา')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'โน้ตที่ลิงก์มาที่นี่' })).toHaveCount(0);
+  await page.goto(`${server.url}sequence-number/`);
+  await page.getByRole('link', { name: 'TCP handshake › การเชื่อมต่อแบบ TCP' }).click();
+  await expect(page).toHaveURL(`${server.url}tcp-handshake/#${encodeURIComponent('การเชื่อมต่อแบบ-tcp')}`);
+  await expect(page.getByRole('heading', { name: 'การเชื่อมต่อแบบ TCP' })).toBeInViewport();
+});
+
 const narrowBar = ['เปิดรายการโน้ต', 'สารบัญ', 'ตั้งค่าการแสดงผล'];
 for (const [width, labels] of [[1280, ['แสดงแถบข้าง', 'ตั้งค่าการแสดงผล']], [800, narrowBar], [360, narrowBar]] as const) {
   test(`every button in the top bar and its tip stay on the screen at ${width}px`, async ({ page }) => {
@@ -246,6 +277,7 @@ test('the reader\'s text size scales everything in the note column and nothing e
   await page.setViewportSize({ width: 1280, height: 4000 });
   await page.goto(`${server.url}tcp-handshake/`);
   await expect(page.getByRole('cell', { name: 'SYN' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'โน้ตที่ลิงก์มาที่นี่' })).toBeVisible();
   // A widget's text is in a document of its own, which takes the note's size.
   await expect(page.getByRole('status')).toHaveCount(0);
   const widgetText = () => page.frames().find((frame) => frame.url().includes('/sized.html'))!.evaluate(() => getComputedStyle(document.documentElement).fontSize);

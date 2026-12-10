@@ -1,12 +1,22 @@
-import { componentOf, type KbNode, type Note, type SomeComponent } from '@kb/core';
-import { Fragment, type CSSProperties, type ReactNode } from 'react';
+import { componentOf, linkAnchor, linkText, resolveLink, type KbNode, type LinkIndex, type Note, type SomeComponent, type WikiLink } from '@kb/core';
+import { createContext, Fragment, useContext, type CSSProperties, type ReactNode } from 'react';
 import { ComponentTag, NoteFile, registry } from './components.tsx';
+import { followLink, noteHref } from './router.ts';
 import { fileUrl, useRevision, useRevisions, widgetUrl } from './vault.ts';
 import { widgetLibraries } from './widgets.ts';
 
-/** The body of a note as React elements. A component's tag or fence is shown by its view; any other tag shows its content. */
-export function NoteBody({ note }: { note: Note }) {
-  return <NoteFile value={{ path: note.path, issues: note.issues }}>{nodes(note.body.children)}</NoteFile>;
+const Notes = createContext<LinkIndex | undefined>(undefined);
+
+/**
+ * The body of a note as React elements. A component's tag or fence is shown by its view; any other tag shows its
+ * content. Links to other notes find them in `notes`, the notes of the list.
+ */
+export function NoteBody({ note, notes }: { note: Note; notes: LinkIndex }) {
+  return (
+    <Notes.Provider value={notes}>
+      <NoteFile value={{ path: note.path, issues: note.issues }}>{nodes(note.body.children)}</NoteFile>
+    </Notes.Provider>
+  );
 }
 
 function nodes(list: KbNode[]): ReactNode[] {
@@ -43,6 +53,8 @@ function render(node: KbNode, key: number): ReactNode {
       return <code key={key}>{String(a.content ?? '')}</code>;
     case 'link':
       return <a key={key} href={String(a.href ?? '')} title={optional(a.title)}>{inner()}</a>;
+    case 'wikilink':
+      return <NoteLink key={key} link={a as unknown as WikiLink} />;
     case 'image': {
       const label = { alt: String(a.alt ?? ''), title: optional(a.title) };
       // Core gives a file only to a picture in the note's folder; kb check reports any other, which shows its alt text.
@@ -108,6 +120,18 @@ function VaultComponent({ component, node }: { component: SomeComponent; node: K
     return fileUrl(path, revision);
   };
   return <ComponentTag component={component} node={node} markdown={nodes} documentUrl={documentUrl} fileUrl={noteFileUrl} />;
+}
+
+/**
+ * A link to a note, and to one of its headings. A link to a note the list does not have, which kb check reports or
+ * which is a draft on the website, shows its text without leading anywhere.
+ */
+function NoteLink({ link }: { link: WikiLink }) {
+  const resolved = resolveLink(link.target, useContext(Notes)!);
+  if (resolved === undefined || 'ambiguous' in resolved) return linkText(link);
+  const anchor = linkAnchor(link);
+  const href = `${noteHref(resolved.note.slug)}${anchor === undefined ? '' : `#${encodeURIComponent(anchor)}`}`;
+  return <a href={href} onClick={followLink}>{linkText(link, resolved.note)}</a>;
 }
 
 /** A picture from the vault, fetched again only when its own file changes. */

@@ -24,6 +24,7 @@ beforeAll(async () => {
   await write(path.join(dir, 'kb/notes/net/tcp/widgets/loss.html'), '<p>loss</p>');
   await write(path.join(dir, 'kb/vendor/plot.js'), 'window.plot = 1;');
   await write(path.join(dir, 'kb/notes/net/tcp/index.md'), tcp);
+  await write(path.join(dir, 'kb/notes/net/ip/index.md'), '---\ntitle: IP\nsummary: s\n---\n\nUnder [[TCP]].\n');
   await write(path.join(dir, 'kb/notes/net/.DS_Store'), '');
   await write(path.join(dir, 'kb/notes/live/a/index.md'), '');
   await write(path.join(dir, 'app/index.html'), '<!doctype html><title>kb</title>');
@@ -120,6 +121,12 @@ describe('local server', () => {
     expect(String(note.headers['content-security-policy'])).toMatch(/\bsandbox\b/);
     expect((await get('/api/files/notes/net/udp/index.md')).status).toBe(404);
     expect((await get('/api/files/notes/net/.DS_Store')).status).toBe(400);
+  });
+
+  test('lists the paths of the notes that link to a note', async () => {
+    expect(JSON.parse((await get('/api/backlinks/tcp.json')).body)).toEqual(['notes/net/ip/index.md']);
+    expect(JSON.parse((await get('/api/backlinks/ip.json')).body)).toEqual([]);
+    expect((await get('/api/backlinks/udp.json')).status).toBe(404);
   });
 
   test('reads nothing outside notes/ and vendor/', async () => {

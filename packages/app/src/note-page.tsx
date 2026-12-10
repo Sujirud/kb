@@ -1,13 +1,14 @@
-import { titleOf, type Heading, type Note, type NoteSummary } from '@kb/core';
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { linkIndex, titleOf, type Heading, type Note, type NoteSummary } from '@kb/core';
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { CloseIcon, SettingsIcon, TocIcon } from './icons.tsx';
 import { NoteBody } from './markdown.tsx';
+import { NoteList } from './note-list.tsx';
 import { useMedia, useRootPref } from './prefs.ts';
 import { followLink, holdPlace, homeHref, scrollToHash } from './router.ts';
 import { BarTools } from './shell.tsx';
 import { Stepper } from './stepper.tsx';
 import { anchorOf, sections, type Folder } from './topics.ts';
-import { loadNote, useRevision } from './vault.ts';
+import { loadBacklinks, loadNote, useChangeCount, useRevision } from './vault.ts';
 
 /** Below this width the contents leave the side of the note and open as a sheet from the bottom. */
 const SHEET = '(max-width: 1179px)';
@@ -18,10 +19,11 @@ type TextSize = (typeof TEXT_SIZES)[number];
 /** Whether the contents sit beside the note on a wide screen; the sheet on narrower ones opens either way. */
 type ContentsPlace = 'shown' | 'hidden';
 
-/** The head comes from the note list at once; the body follows when the note file has loaded. */
-export function NotePage({ tree, summary: listed }: { tree: Folder; summary: NoteSummary }) {
+/** The head comes from the note list at once; the body follows when the note file has loaded, and then its backlinks. */
+export function NotePage({ tree, notes, summary: listed }: { tree: Folder; notes: NoteSummary[]; summary: NoteSummary }) {
   const loaded = useNote(listed.path);
   const note = loaded && 'note' in loaded ? loaded.note : undefined;
+  const links = useMemo(() => linkIndex(notes), [notes]);
   const { summary, tags, draft } = listed.frontmatter;
   const contents = (note?.headings ?? []).filter((h) => h.level <= 3);
   const hasContents = contents.filter((h) => h.level === 2).length >= 2;
@@ -35,9 +37,10 @@ export function NotePage({ tree, summary: listed }: { tree: Folder; summary: Not
 
   useEffect(() => setSheetOpen(false), [listed.slug, sheet]);
 
+  // After every render, since a link to a heading of this note changes the URL and not the note.
   useEffect(() => {
     if (note) scrollToHash();
-  }, [note]);
+  });
 
   useEffect(() => {
     if (!sheetOpen) return;
@@ -84,15 +87,40 @@ export function NotePage({ tree, summary: listed }: { tree: Folder; summary: Not
           )}
         </header>
         <div className="prose">
-          {note && <NoteBody note={note} />}
+          {note && <NoteBody note={note} notes={links} />}
           {loaded && 'error' in loaded && <p>โหลดเนื้อหาไม่สำเร็จ: {loaded.error}</p>}
         </div>
+        {note && <Backlinks slug={listed.slug} notes={notes} />}
       </main>
       {hasContents && (
         <Contents headings={contents} onHide={hideContents} onClose={closeSheet} closeButton={sheetClose} onPick={() => setSheetOpen(false)} />
       )}
       {sheet && sheetOpen && <div className="scrim" onClick={closeSheet} />}
     </div>
+  );
+}
+
+/** The notes that link here, if any, loaded again on every change, since a change to any note can add or take one away. */
+function Backlinks({ slug, notes }: { slug: string; notes: NoteSummary[] }) {
+  const changes = useChangeCount();
+  const [shown, setShown] = useState<{ slug: string; paths: string[] }>();
+  const id = useId();
+  useEffect(() => {
+    let current = true;
+    // A failed load keeps the list on screen; the next change tries again.
+    loadBacklinks(slug).then((paths) => current && setShown({ slug, paths }), () => undefined);
+    return () => {
+      current = false;
+    };
+  }, [slug, changes]);
+  const paths = shown?.slug === slug ? shown.paths : [];
+  const list = paths.flatMap((path) => notes.find((n) => n.path === path) ?? []);
+  if (list.length === 0) return null;
+  return (
+    <section className="backlinks" aria-labelledby={id}>
+      <h2 id={id}>โน้ตที่ลิงก์มาที่นี่</h2>
+      <NoteList notes={list} />
+    </section>
   );
 }
 

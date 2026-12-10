@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadRegistry } from '@kb/app/node';
-import { parse, toDocBlocks } from '@kb/core';
+import { linkIndex, parse, toDocBlocks } from '@kb/core';
 import { describe, expect, test } from 'vitest';
 import { readExamples, readGuide } from '../src/components.ts';
 
@@ -26,7 +26,7 @@ describe.each([
         const note = parse(`notes/${name}/index.md`, `---\ntitle: Example\nsummary: An example.\n---\n\n${example.text}`, registry);
         const where = `components/${name}/examples/${example.name}.md`;
         expect(note.issues, where).toEqual([]);
-        expect(() => toDocBlocks(note.body.children, registry), where).not.toThrow();
+        expect(() => toDocBlocks(note.body.children, registry, linkIndex([note])), where).not.toThrow();
       }
     }
   });

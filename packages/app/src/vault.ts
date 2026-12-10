@@ -35,6 +35,11 @@ export async function loadNoteList(): Promise<NoteSummary[]> {
   return (await get(`${base}api/notes.json`)).json();
 }
 
+/** The paths of the notes that link to the note, in the order a list shows them. */
+export async function loadBacklinks(slug: string): Promise<string[]> {
+  return (await get(`${base}api/backlinks/${encodeURIComponent(slug)}.json`)).json();
+}
+
 /** A note, ready to show: parsed, and with the views of the components it uses loaded. */
 export async function loadNote(path: string, revision: number): Promise<Note> {
   const note = parse(path, await (await get(fileUrl(path, revision))).text(), registry);

@@ -1,0 +1,53 @@
+notes/net/sequence-number/index.md:8:20 error link/not-slug
+  [[UDP]] names a note by its title; a link names its slug, "udp", so it keeps working when the title changes.
+  Fix: npx --no kb fmt notes/net/sequence-number/index.md
+
+notes/net/sequence-number/index.md:8:41 error link/missing-note
+  No note has the slug, title or alias "tcp-handshak". Did you mean [[tcp-handshake]]?
+  See: docs/writing.md#links
+
+notes/net/sequence-number/index.md:8:70 error link/missing-heading
+  Note "tcp-handshake" has no heading "Sequence number". Did you mean "Sequence numbers"?
+  See: docs/writing.md#links
+
+notes/net/sequence-number/index.md:10:7 error link/ambiguous
+  "ports" is the title or an alias of more than one note. Link by the slug of the one you mean: [[port-numbers]] (notes/net/port-numbers/index.md), [[udp]] (notes/net/udp/index.md).
+  See: docs/writing.md#links
+
+notes/net/sequence-number/index.md:12:18 error link/not-a-link
+  The text of this link has emphasis or code, so Markdown splits it and it is not a link. Write the text after "|" as plain text.
+  See: docs/writing.md#links
+
+notes/net/sequence-number/index.md:14:15 error link/not-a-link
+  Markdown reads [[udp]] with the "(" or "[" right after it as a Markdown link, so it is not a link to a note. Leave a space between ]] and the "(" or "[" after it.
+  See: docs/writing.md#links
+
+notes/net/sequence-number/index.md:14:52 error link/not-a-link
+  Markdown reads [[udp]] with the "(" or "[" right after it as a Markdown link, so it is not a link to a note. Leave a space between ]] and the "(" or "[" after it.
+  See: docs/writing.md#links
+
+notes/net/sequence-number/index.md:16:18 error link/not-a-link
+  Line 27 defines the Markdown link [tcp], so Markdown reads [[tcp]] as that link. Remove that line, or rename it and the Markdown links that use it.
+  See: docs/writing.md#links
+
+notes/net/sequence-number/index.md:18:23 error link/not-a-link
+  [[udp]] is inside the text of a Markdown link, and a link cannot hold another link. Move it out of the brackets of the Markdown link.
+  See: docs/writing.md#links
+
+notes/net/sequence-number/index.md:20:9 error link/not-a-link
+  [[ has no closing ]], so it is not a link. Close the link with ]], or put code such as a[[0]] in backticks.
+  See: docs/writing.md#links
+
+notes/net/tcp-handshake/index.md:4:11 error frontmatter/alias-collision
+  Alias "three-way handshake" is also the alias of notes/net/udp/index.md, so a link to it could mean either note. Remove the alias, or change it.
+  See: docs/writing.md#links
+
+notes/net/udp/index.md:4:11 error frontmatter/alias-collision
+  Alias "Three-way  handshake" is also the alias of notes/net/tcp-handshake/index.md, so a link to it could mean either note. Remove the alias, or change it.
+  See: docs/writing.md#links
+
+notes/net/udp/index.md:4:33 error frontmatter/alias-collision
+  Alias "ports" is also the title of notes/net/port-numbers/index.md, so a link to it could mean either note. Remove the alias, or change it.
+  See: docs/writing.md#links
+
+13 errors, 4 notes checked.

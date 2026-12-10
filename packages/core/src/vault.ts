@@ -1,7 +1,8 @@
 import { componentData, componentUses, type Registry } from './component.ts';
-import { error, seeCatalog, type Issue } from './issue.ts';
-import { parse, summarize, type Note, type NoteSummary } from './note.ts';
-import { tagAt } from './position.ts';
+import { error, fixWithFmt, seeCatalog, seeGuide, type Issue } from './issue.ts';
+import { linkAnchor, linkIndex, nameKey, resolveLink } from './links.ts';
+import { parse, readLinks, summarize, type LinkedNote, type Note, type NoteSummary } from './note.ts';
+import { escapeRegExp, locate, tagAt } from './position.ts';
 import { closest } from './suggest.ts';
 import { normalizeText } from './text.ts';
 
@@ -39,12 +40,15 @@ const LIBRARY = /^vendor\/([^/]+)\.js$/;
 export async function loadVault(vault: Vault, registry: Registry): Promise<VaultModel> {
   const files = (await vault.list('notes')).filter((path) => !isHidden(path)).sort();
   const existing = new Set(files);
+  const texts = new Map<string, string>();
   const notes = await Promise.all(files.filter((path) => NOTE.test(path)).map(async (path) => {
     const text = await vault.read(path);
     const note = parse(path, text, registry);
+    texts.set(path, normalizeText(text));
     note.issues.push(...(await fileTextIssues(note, normalizeText(text), registry, existing, vault)));
     return note;
   }));
+  for (const note of notes) note.issues.push(...aliasIssues(note, notes, texts.get(note.path)!));
   const libraries = (await vault.list('vendor')).flatMap((path) => LIBRARY.exec(path)?.[1] ?? []).sort();
   return { files, libraries, notes, registry };
 }
@@ -76,10 +80,53 @@ async function fileTextIssues(note: Note, text: string, registry: Registry, exis
   return issues;
 }
 
+/**
+ * Each alias that is also another note's slug, title or alias: a link to it would go to the note with that slug,
+ * or be ambiguous. Two notes with one title are reported only where a link names it, which kb fmt cannot fix.
+ */
+function aliasIssues(note: Note, notes: Note[], text: string): Issue[] {
+  const issues: Issue[] = [];
+  const lines = text.split('\n');
+  const close = lines.indexOf('---', 1);
+  const key = lines.findIndex((line, i) => i < close && /^aliases\s*:/.test(line)) + 1;
+  for (const alias of new Set(note.frontmatter.aliases)) {
+    const name = nameKey(alias);
+    const other = notes.find((n) => n !== note && (n.slug === name || [n.frontmatter.title, ...n.frontmatter.aliases].some((a) => nameKey(a) === name)));
+    if (other === undefined) continue;
+    const what = other.slug === name ? 'slug' : nameKey(other.frontmatter.title) === name ? 'title' : 'alias';
+    const effect = what === 'slug' ? 'so a link to it goes to that note' : 'so a link to it could mean either note';
+    const at = locate(lines, key, close, new RegExp(escapeRegExp(alias))) ?? { line: Math.max(1, key), col: 1 };
+    issues.push(error(note.path, at.line, at.col, 'frontmatter/alias-collision',
+      `Alias "${alias}" is also the ${what} of ${other.path}, ${effect}. Remove the alias, or change it.`, seeGuide('links')));
+  }
+  return issues;
+}
+
 /** Every note's path, slug and frontmatter, sorted by path; bodies are not parsed. */
 export async function listNotes(vault: Vault): Promise<NoteSummary[]> {
-  const files = (await vault.list('notes')).filter((path) => !isHidden(path) && NOTE.test(path)).sort();
-  return Promise.all(files.map(async (path) => summarize(path, await vault.read(path))));
+  return Promise.all((await noteFiles(vault)).map(async (path) => summarize(path, await vault.read(path))));
+}
+
+/** The links of each note by path, with the text they were read from. */
+export type LinkCache = Map<string, { text: string; note: LinkedNote }>;
+
+/**
+ * Every note's summary and the links in its body, sorted by path, for backlinks; tags are not checked. A cache
+ * that lives between calls keeps the links of each note whose text has not changed, so they are not read again.
+ */
+export async function listLinkedNotes(vault: Vault, cache?: LinkCache): Promise<LinkedNote[]> {
+  return Promise.all((await noteFiles(vault)).map(async (path) => {
+    const text = await vault.read(path);
+    const cached = cache?.get(path);
+    if (cached?.text === text) return cached.note;
+    const note = readLinks(path, text);
+    cache?.set(path, { text, note });
+    return note;
+  }));
+}
+
+async function noteFiles(vault: Vault): Promise<string[]> {
+  return (await vault.list('notes')).filter((path) => !isHidden(path) && NOTE.test(path)).sort();
 }
 
 /** All issues in the vault, or only those inside the given vault-relative files and folders. */
@@ -89,6 +136,7 @@ export function validate(model: VaultModel, paths?: string[]): Issue[] {
     ...nameIssues(model.files),
     ...structureIssues(model),
     ...missingFileIssues(model),
+    ...linkIssues(model),
   ];
   return issues
     .filter((issue) => inScope(issue.path, paths))
@@ -135,6 +183,49 @@ function suggestName(name: string, isFile: boolean): string | undefined {
   const base = (dot > 0 ? name.slice(0, dot) : name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   const extension = dot > 0 ? name.slice(dot).toLowerCase().replace(/[^.a-z0-9]/g, '') : '';
   return base === '' ? undefined : base + extension;
+}
+
+/** Each link to no note, to one of several, by title or alias where a slug belongs, or to a heading the note lacks. */
+function linkIssues(model: VaultModel): Issue[] {
+  const index = linkIndex(model.notes);
+  const names = new Map<string, string>();
+  for (const note of model.notes) {
+    for (const name of [note.slug, note.frontmatter.title, ...note.frontmatter.aliases]) names.set(nameKey(name), note.slug);
+  }
+  const issues: Issue[] = [];
+  for (const note of model.notes) {
+    for (const link of note.links) {
+      const report = (rule: string, message: string, hint: string) => issues.push(error(note.path, link.line, link.col, `link/${rule}`, message, hint));
+      if (link.target === '') {
+        report('missing-note', 'A link names a note before any "#" or "|", by its slug.', seeGuide('links'));
+        continue;
+      }
+      const resolved = resolveLink(link.target, index);
+      if (resolved === undefined) {
+        const suggestion = closest(nameKey(link.target), names.keys());
+        const mean = suggestion === undefined ? '' : ` Did you mean [[${names.get(suggestion)}]]?`;
+        report('missing-note', `No note has the slug, title or alias "${link.target}".${mean}`, seeGuide('links'));
+        continue;
+      }
+      if ('ambiguous' in resolved) {
+        const options = resolved.ambiguous.map((n) => `[[${n.slug}]] (${n.path})`).join(', ');
+        report('ambiguous', `"${link.target}" is the title or an alias of more than one note. Link by the slug of the one you mean: ${options}.`, seeGuide('links'));
+        continue;
+      }
+      if (resolved.by !== 'slug') {
+        report('not-slug', `[[${link.target}]] names a note by its ${resolved.by}; a link names its slug, "${resolved.note.slug}", so it keeps working when the title changes.`,
+          fixWithFmt(note.path));
+      }
+      const anchor = linkAnchor(link);
+      const headings = model.notes.find((n) => n.path === resolved.note.path)!.headings;
+      if (anchor === undefined || headings.some((h) => h.id === anchor)) continue;
+      const suggestion = closest(anchor, headings.map((h) => h.id));
+      const mean = suggestion === undefined ? '' : ` Did you mean "${headings.find((h) => h.id === suggestion)!.text}"?`;
+      const known = headings.length === 0 ? 'It has no headings.' : `Its headings are ${headings.map((h) => `"${h.text}"`).join(', ')}.`;
+      report('missing-heading', `Note "${resolved.note.slug}" has no heading "${link.heading}".${mean || ` ${known}`}`, seeGuide('links'));
+    }
+  }
+  return issues;
 }
 
 function missingFileIssues(model: VaultModel): Issue[] {

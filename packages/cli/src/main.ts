@@ -1,3 +1,4 @@
+import { backlinks } from './backlinks.ts';
 import { catalog } from './catalog.ts';
 import { check } from './check.ts';
 import { fmt } from './fmt.ts';
@@ -19,8 +20,13 @@ const commands: Record<string, Command> = {
   },
   fmt: {
     usage: 'fmt [paths]',
-    summary: 'Fix line endings and the layout of tags in every note, or in the given files and folders',
+    summary: 'Write links with slugs, and fix line endings and the layout of tags, in every note or the given files and folders',
     run: fmt,
+  },
+  backlinks: {
+    usage: 'backlinks <slug>',
+    summary: 'List the notes that link to a note',
+    run: backlinks,
   },
   catalog: {
     usage: 'catalog [name]',

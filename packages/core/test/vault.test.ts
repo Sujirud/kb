@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { listNotes, type Vault } from '../src/index.ts';
+import { listLinkedNotes, listNotes, type LinkCache, type Vault } from '../src/index.ts';
 
 function memoryVault(files: Record<string, string>): Vault {
   return {
@@ -25,5 +25,21 @@ describe('listNotes', () => {
       { path: 'notes/net/tcp/index.md', slug: 'tcp', topics: ['net'], frontmatter: { title: 'TCP', summary: 's', tags: ['net'], aliases: [], draft: false } },
       { path: 'notes/net/udp/index.md', slug: 'udp', topics: ['net'], frontmatter: { title: 'UDP', summary: 's', tags: [], aliases: [], draft: true } },
     ]);
+  });
+});
+
+describe('listLinkedNotes', () => {
+  test('reads the links of a note again only when its text changed', async () => {
+    const files: Record<string, string> = {
+      'notes/a/index.md': '---\ntitle: A\nsummary: s\n---\n[[b]]\n',
+      'notes/b/index.md': '---\ntitle: B\nsummary: s\n---\n',
+    };
+    const cache: LinkCache = new Map();
+    const [a, b] = await listLinkedNotes(memoryVault(files), cache);
+    expect(a.links).toEqual([{ target: 'b' }]);
+    files['notes/a/index.md'] = '---\ntitle: A\nsummary: s\n---\n[[c]]\n';
+    const [changed, same] = await listLinkedNotes(memoryVault(files), cache);
+    expect(changed.links).toEqual([{ target: 'c' }]);
+    expect(same).toBe(b);
   });
 });

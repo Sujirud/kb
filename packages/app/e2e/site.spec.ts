@@ -24,7 +24,8 @@ test.beforeAll(async () => {
   await writeFile(path.join(vault, 'notes/networking/tcp-handshake/answer.csv'), 'x\n21\n');
   await appendFile(path.join(vault, 'notes/networking/tcp-handshake/index.md'), '\n{% widget src="widgets/answer.html" libs=["double"] data="answer.csv" height=60 %}\nคำตอบ\n{% /widget %}\n');
   await mkdir(path.join(vault, 'notes/networking/udp-draft'));
-  await writeFile(path.join(vault, 'notes/networking/udp-draft/index.md'), '---\ntitle: UDP draft\nsummary: s\ndraft: true\n---\n');
+  await writeFile(path.join(vault, 'notes/networking/udp-draft/index.md'), '---\ntitle: UDP draft\nsummary: s\ndraft: true\n---\n\nต่างจาก [[tcp-handshake]]\n');
+  await appendFile(path.join(vault, 'notes/networking/tcp-handshake/index.md'), '\nร่างที่ยังไม่เผยแพร่ [[udp-draft|UDP]]\n');
   await buildSite({ vault: new NodeVault(vault), outDir: path.join(root, 'site'), base: '/kb/' });
   site = await servePages(path.join(root, 'site'), '/kb/');
 });
@@ -96,6 +97,14 @@ test('the home page lists every note but drafts', async ({ page }) => {
 
   expect((await page.goto(`${site.url}udp-draft/`))?.status()).toBe(404);
   expect((await page.request.get(`${site.url}api/files/notes/networking/udp-draft/index.md`)).status()).toBe(404);
+});
+
+test('a note lists the published notes that link to it, and a link to a draft is only its text', async ({ page }) => {
+  await page.goto(`${site.url}tcp-handshake/`);
+  await expect(page.getByRole('region', { name: 'โน้ตที่ลิงก์มาที่นี่' }).getByRole('link')).toHaveText([/^เลขลำดับ/]);
+  await expect(page.getByText('ร่างที่ยังไม่เผยแพร่ UDP')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'UDP' })).toHaveCount(0);
+  expect((await page.request.get(`${site.url}api/backlinks/udp-draft.json`)).status()).toBe(404);
 });
 
 test('a path with no page gets the 404 page, which leads home', async ({ page }) => {

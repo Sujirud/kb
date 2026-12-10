@@ -1,3 +1,4 @@
+import { linkText, type WikiLink } from './links.ts';
 import type { KbNode } from './markdoc.ts';
 
 export interface Heading {
@@ -21,7 +22,7 @@ export function resolveHeadings(body: KbNode): Heading[] {
       return;
     }
     const text = plainText(node).trim();
-    let id = typeof node.attributes.id === 'string' ? node.attributes.id : slugify(text);
+    let id = typeof node.attributes.id === 'string' ? node.attributes.id : headingId(text);
     if (node.attributes.id === undefined) {
       const base = id;
       for (let n = 1; used.has(id); n++) id = `${base}-${n}`;
@@ -38,10 +39,13 @@ export function resolveHeadings(body: KbNode): Heading[] {
 
 function plainText(node: KbNode): string {
   if (node.type === 'text' || node.type === 'code') return String(node.attributes.content ?? '');
+  // The note list is not at hand here, so a link counts as its text or its name as written.
+  if (node.type === 'wikilink') return linkText(node.attributes as unknown as WikiLink);
   return node.children.map(plainText).join('');
 }
 
-function slugify(text: string): string {
+/** The id a heading's text makes, and the one a link to the heading names: [[slug#heading]] compares by it too. */
+export function headingId(text: string): string {
   // \p{M} keeps Thai vowels and tone marks, which are combining marks.
   const slug = text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
   return slug === '' ? 'heading' : slug;

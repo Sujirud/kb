@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { createRegistry, defineComponent, defineFence, parse, toDocBlocks, z, type DocBlock } from '../src/index.ts';
+import { createRegistry, defineComponent, defineFence, linkIndex, parse, toDocBlocks, z, type DocBlock } from '../src/index.ts';
 
 const text = (value: string) => ({ type: 'text', text: value }) as const;
 const paragraph = (...values: string[]): DocBlock => ({ type: 'paragraph', text: values.map(text) });
@@ -32,7 +32,7 @@ const mermaid = defineFence({
 });
 const registry = createRegistry({ box, broken, mermaid });
 
-const blocks = (body: string) => toDocBlocks(parse('notes/net/tcp/index.md', `---\ntitle: T\nsummary: S\n---\n${body}`, registry).body.children, registry);
+const blocks = (body: string) => toDocBlocks(parse('notes/net/tcp/index.md', `---\ntitle: T\nsummary: S\n---\n${body}`, registry).body.children, registry, linkIndex([]));
 
 describe('toDocBlocks', () => {
   test('turns Markdown into blocks, with each picture as a block of its own', () => {
@@ -77,6 +77,21 @@ describe('toDocBlocks', () => {
       { type: 'table', align: ['left', 'right'], head: [[text('ก')], [text('ข')]], rows: [[[text('1')], [text('2')]]] },
       paragraph('เนื้อหาของ tag ที่ไม่รู้จัก'),
     ]);
+  });
+
+  test('links to a note by slug and heading id with the text readers see, and leaves a link to a note not given as text', () => {
+    const udp = parse('notes/net/udp/index.md', '---\ntitle: UDP\nsummary: S\n---\n', registry);
+    const note = parse('notes/net/tcp/index.md', '---\ntitle: T\nsummary: S\n---\n[[UDP#หัวข้อ ไทย]] [[udp|ดู]] [[draft]]\n', registry);
+    expect(toDocBlocks(note.body.children, registry, linkIndex([udp]))).toEqual([{
+      type: 'paragraph',
+      text: [
+        { type: 'note-link', slug: 'udp', id: 'หัวข้อ-ไทย', children: [text('UDP › หัวข้อ ไทย')] },
+        text(' '),
+        { type: 'note-link', slug: 'udp', children: [text('ดู')] },
+        text(' '),
+        text('draft'),
+      ],
+    }]);
   });
 
   test("gives a component's tag the blocks of its toDocument, and stops at blocks that are not DocBlocks", () => {

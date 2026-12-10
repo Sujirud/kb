@@ -1,6 +1,6 @@
-import { titleOf, type NoteSummary } from '@kb/core';
 import { Fragment, useEffect } from 'react';
-import { followLink, noteHref, scrollToHash } from './router.ts';
+import { NoteList } from './note-list.tsx';
+import { scrollToHash } from './router.ts';
 import { anchorOf, sections, type Folder } from './topics.ts';
 
 /** The group of notes outside every topic folder. */
@@ -82,23 +82,5 @@ function SubHead({ folder }: { folder: Folder }) {
       ))}
       <span>{path[path.length - 1]}</span>
     </h3>
-  );
-}
-
-function NoteList({ notes }: { notes: NoteSummary[] }) {
-  return (
-    <ul className="note-list">
-      {notes.map((note) => (
-        <li key={note.slug}>
-          <a href={noteHref(note.slug)} onClick={followLink}>
-            <span className="nl-title">
-              {titleOf(note)}
-              {note.frontmatter.draft && <span className="badge badge-draft">draft</span>}
-            </span>
-            <span className="nl-sum">{note.frontmatter.summary}</span>
-          </a>
-        </li>
-      ))}
-    </ul>
   );
 }

@@ -23,7 +23,16 @@ export { editTagAttributes, format } from './format.ts';
 export type { Frontmatter } from './frontmatter.ts';
 export type { Heading } from './headings.ts';
 export type { Issue } from './issue.ts';
+export {
+  backlinks,
+  linkAnchor,
+  linkIndex,
+  linkText,
+  resolveLink,
+  type LinkIndex,
+  type WikiLink,
+} from './links.ts';
 export type { KbNode, Range } from './markdoc.ts';
-export { parse, titleOf, type Note, type NoteSummary } from './note.ts';
+export { byTitle, parse, titleOf, type Note, type NoteSummary } from './note.ts';
 export { closest } from './suggest.ts';
-export { inScope, isHidden, listNotes, loadVault, validate, type Vault, type VaultModel } from './vault.ts';
+export { inScope, isHidden, listLinkedNotes, listNotes, loadVault, validate, type LinkCache, type Vault, type VaultModel } from './vault.ts';

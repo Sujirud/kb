@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isHidden, listNotes } from '@kb/core';
+import { backlinks, isHidden, listLinkedNotes, listNotes, type LinkCache } from '@kb/core';
 import { readWidgetPath } from '../src/widgets.ts';
 import type { NodeVault } from './node-vault.ts';
 import { WIDGET_CSP, widgetDocument } from './widget.ts';
@@ -60,14 +60,17 @@ const TYPES: Record<string, string> = {
 /**
  * Serves the built app, read-only access to notes/ and vendor/, and change events, on 127.0.0.1 only.
  *
- * Routes: /api/notes.json lists every note with its frontmatter, /api/files/notes/… returns one file as it is
- * on disk, /api/events streams batches of changed vault paths as server-sent events, /widgets/notes/… is the
+ * Routes: /api/notes.json lists every note with its frontmatter, /api/backlinks/<slug>.json the paths of the notes
+ * that link to a note, /api/files/notes/… returns one file as it is on disk, /api/events streams batches of
+ * changed vault paths as server-sent events, /widgets/notes/… is the
  * document of a widget made from its HTML file, /vendor/<name>.js is a library for widgets, and every other path
  * is the app.
  */
 export async function startServer({ vault, port, appDir = fileURLToPath(new URL('../dist/', import.meta.url)) }: ServerOptions): Promise<RunningServer> {
   const clients = new Set<ServerResponse>();
   let origins: string[] = [];
+  // Backlinks need the links of every note, so those of a note whose text has not changed are kept.
+  const links: LinkCache = new Map();
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     res.setHeader('Cache-Control', 'no-cache');
@@ -85,6 +88,7 @@ export async function startServer({ vault, port, appDir = fileURLToPath(new URL(
 
     if (url.pathname === '/api/events') return subscribe(req, res);
     if (url.pathname === '/api/notes.json') return noteList(res);
+    if (url.pathname.startsWith('/api/backlinks/')) return backlinkList(url.pathname.slice('/api/backlinks/'.length), res);
     if (url.pathname.startsWith('/api/files/')) return noteFile(url.pathname.slice('/api/files/'.length), res);
     if (url.pathname.startsWith('/api/')) return send(res, 404, 'Not found.');
     if (url.pathname.startsWith('/widgets/')) return widget(url.pathname.slice(1), res);
@@ -104,6 +108,14 @@ export async function startServer({ vault, port, appDir = fileURLToPath(new URL(
   async function noteList(res: ServerResponse): Promise<void> {
     res.writeHead(200, { 'Content-Type': TYPES['.json'] });
     res.end(JSON.stringify(await listNotes(vault)));
+  }
+
+  async function backlinkList(name: string, res: ServerResponse): Promise<void> {
+    const notes = await listLinkedNotes(vault, links);
+    const note = name.endsWith('.json') ? notes.find((n) => n.slug === name.slice(0, -'.json'.length)) : undefined;
+    if (note === undefined) return send(res, 404, 'Not found.');
+    res.writeHead(200, { 'Content-Type': TYPES['.json'] });
+    res.end(JSON.stringify(backlinks(note, notes).map((n) => n.path)));
   }
 
   async function noteFile(urlPath: string, res: ServerResponse): Promise<void> {

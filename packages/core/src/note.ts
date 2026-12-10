@@ -4,6 +4,7 @@ import { readFrontmatter, type Frontmatter } from './frontmatter.ts';
 import { resolveHeadings, type Heading } from './headings.ts';
 import type { Issue } from './issue.ts';
 import { indentIssues } from './layout.ts';
+import { findLinks, type LinkReference, type WikiLink } from './links.ts';
 import { parseBody, type KbNode } from './markdoc.ts';
 import { tagIssues } from './tags.ts';
 import { normalizeText } from './text.ts';
@@ -24,7 +25,14 @@ export interface Note extends NoteSummary {
   headings: Heading[];
   /** The files the note uses: those in its folder that its pictures and tags name, and libraries in vendor/. */
   files: FileReference[];
+  /** Its [[...]] links, in the order they are written. */
+  links: LinkReference[];
   issues: Issue[];
+}
+
+/** A note with the links in its body, enough to list backlinks. */
+export interface LinkedNote extends NoteSummary {
+  links: WikiLink[];
 }
 
 /** Parses one note from its text as stored in the file, and checks its tags against the components of the registry. */
@@ -34,8 +42,16 @@ export function parse(path: string, stored: string, registry: Registry): Note {
   const { body, issues: bodyIssues } = parseBody(path, text);
   const headings = resolveHeadings(body);
   const { files, issues: fileIssues } = resolveFiles(path, body, text, registry);
+  const links = findLinks(body, text.split('\n')).map(({ written, inTable, ...link }) => link);
   const issues = [...frontmatterIssues, ...bodyIssues, ...tagIssues(path, text, body, registry), ...indentIssues(path, text, body), ...fileIssues];
-  return { ...placeOf(path), frontmatter, body, headings, files, issues };
+  return { ...placeOf(path), frontmatter, body, headings, files, links, issues };
+}
+
+/** The summary and links of a note, without checking its tags, which needs no registry. */
+export function readLinks(path: string, stored: string): LinkedNote {
+  const text = normalizeText(stored);
+  const links = findLinks(parseBody(path, text).body, text.split('\n')).map(({ line, col, written, inTable, ...link }) => link);
+  return { ...placeOf(path), frontmatter: readFrontmatter(path, text).frontmatter, links };
 }
 
 /** Reads only the frontmatter, which is far faster than parse when listing every note. */
@@ -46,6 +62,13 @@ export function summarize(path: string, stored: string): NoteSummary {
 /** The note's name as readers see it: its title, or its slug while the title is missing, which kb check reports. */
 export function titleOf(note: NoteSummary): string {
   return note.frontmatter.title || note.slug;
+}
+
+const collator = new Intl.Collator('th');
+
+/** The order of notes in every list readers see: by title, in Thai order, which puts Thai titles before Latin ones. */
+export function byTitle(a: NoteSummary, b: NoteSummary): number {
+  return collator.compare(titleOf(a), titleOf(b)) || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 }
 
 /** Where a note sits: notes/<topic>/.../<slug>/index.md. */

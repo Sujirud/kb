@@ -1,5 +1,6 @@
 import { z } from './zod.ts';
 import { componentData, componentOf, type DocumentContext, type Registry, type SomeComponent } from './component.ts';
+import { linkAnchor, linkText, resolveLink, type LinkIndex, type WikiLink } from './links.ts';
 import type { KbNode } from './markdoc.ts';
 
 /** Text with its marks, as a document block holds it. */
@@ -8,6 +9,8 @@ export type Inline =
   | { type: 'strong' | 'em' | 'strike'; children: Inline[] }
   | { type: 'code'; text: string }
   | { type: 'link'; href: string; children: Inline[] }
+  /** A link to a note, and to one of its headings by id, which an exporter turns into a URL on the public website. */
+  | { type: 'note-link'; slug: string; id?: string; children: Inline[] }
   | { type: 'break' };
 
 type Align = 'left' | 'center' | 'right' | null;
@@ -45,6 +48,7 @@ const inline: z.ZodType<Inline> = z.lazy(() =>
     z.strictObject({ type: z.enum(['strong', 'em', 'strike']), children: z.array(inline) }),
     z.strictObject({ type: z.literal('code'), text: z.string() }),
     z.strictObject({ type: z.literal('link'), href: z.string(), children: z.array(inline) }),
+    z.strictObject({ type: z.literal('note-link'), slug: z.string(), id: z.string().optional(), children: z.array(inline) }),
     z.strictObject({ type: z.literal('break') }),
   ]),
 );
@@ -70,13 +74,15 @@ const docBlock: z.ZodType<DocBlock> = z.lazy(() =>
   ]),
 );
 
-const INLINE = new Set(['text', 'softbreak', 'hardbreak', 'strong', 'em', 's', 'code', 'link', 'image', 'variable']);
+const INLINE = new Set(['text', 'softbreak', 'hardbreak', 'strong', 'em', 's', 'code', 'link', 'wikilink', 'image', 'variable']);
 
 /**
  * Turns nodes of a note body into document blocks. A component's tag or fence becomes what its toDocument returns,
- * checked against DocBlock so a mistake shows up at its component; any other tag becomes its content.
+ * checked against DocBlock so a mistake shows up at its component; any other tag becomes its content. A link to a
+ * note that is not in `notes`, such as a draft left off the website, becomes its text.
  */
-export function toDocBlocks(nodes: KbNode[], registry: Registry): DocBlock[] {
+export function toDocBlocks(nodes: KbNode[], registry: Registry, notes: LinkIndex): DocBlock[] {
+  const inlines = (nodes: KbNode[]) => inlineText(nodes, notes);
   const context: DocumentContext = { blocks, inline: inlines };
 
   function blocks(nodes: KbNode[]): DocBlock[] {
@@ -168,7 +174,8 @@ export function toDocBlocks(nodes: KbNode[], registry: Registry): DocBlock[] {
   return blocks(nodes);
 }
 
-function inlines(nodes: KbNode[]): Inline[] {
+function inlineText(nodes: KbNode[], notes: LinkIndex): Inline[] {
+  const inlines = (children: KbNode[]) => inlineText(children, notes);
   return nodes.flatMap((node): Inline[] => {
     const a = node.attributes;
     switch (node.type) {
@@ -188,6 +195,14 @@ function inlines(nodes: KbNode[]): Inline[] {
         return [{ type: 'code', text: String(a.content ?? '') }];
       case 'link':
         return [{ type: 'link', href: String(a.href ?? ''), children: inlines(node.children) }];
+      case 'wikilink': {
+        const link = a as unknown as WikiLink;
+        const resolved = resolveLink(link.target, notes);
+        if (resolved === undefined || 'ambiguous' in resolved) return [{ type: 'text', text: linkText(link) }];
+        const id = linkAnchor(link);
+        const children: Inline[] = [{ type: 'text', text: linkText(link, resolved.note) }];
+        return [id === undefined ? { type: 'note-link', slug: resolved.note.slug, children } : { type: 'note-link', slug: resolved.note.slug, id, children }];
+      }
       case 'image':
         return a.alt ? [{ type: 'text', text: String(a.alt) }] : [];
       case 'variable':

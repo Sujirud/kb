@@ -1,4 +1,4 @@
-import { titleOf, type NoteSummary } from '@kb/core';
+import { byTitle, type NoteSummary } from '@kb/core';
 
 /** A topic folder under notes/. The root has the name "" and holds the top-level topics. */
 export interface Folder {
@@ -10,8 +10,6 @@ export interface Folder {
   /** Notes inside, at any depth. */
   count: number;
 }
-
-const byTitle = new Intl.Collator('th');
 
 /** The topic folders of notes/: folders sorted by name, notes by title in Thai order. */
 export function topicTree(notes: NoteSummary[]): Folder {
@@ -36,7 +34,7 @@ export function topicTree(notes: NoteSummary[]): Folder {
 
 function sort(folder: Folder): void {
   folder.folders.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  folder.notes.sort((a, b) => byTitle.compare(titleOf(a), titleOf(b)));
+  folder.notes.sort(byTitle);
   folder.folders.forEach(sort);
 }
 

@@ -1,19 +1,22 @@
 import { fixIndentation } from './layout.ts';
+import { findLinks, linkIndex, resolveLink, writeWithSlug, type LinkIndex } from './links.ts';
 import { parseBody, type KbNode, type Range } from './markdoc.ts';
 import { dynamicValue, tagSchema } from './tags.ts';
 import { normalizeText } from './text.ts';
 import type { VaultModel } from './vault.ts';
 
 /**
- * kb fmt for one note's text as stored: LF without a byte order mark, tags and their content indented as kb check
- * expects, a blank line around each tag at the top level, and attributes in the order of their schema. Every other
- * line stays as it is, and a formatted note formats to itself.
+ * kb fmt for one note's text as stored: LF without a byte order mark, links that name a note by its title or an
+ * alias written with its slug, tags and their content indented as kb check expects, a blank line around each tag at
+ * the top level, and attributes in the order of their schema. Every other line stays as it is, and a formatted note
+ * formats to itself.
  */
 export function format(text: string, model: VaultModel): string {
   const normalized = normalizeText(text);
   // A tag Markdoc cannot pair, or that shares a line with text, has no `open` in the tree, so nothing here moves it.
   const { body } = parseBody('', normalized);
-  const lines = fixIndentation(normalized.split('\n'), body);
+  // Links change only inside their lines, after any indentation, so the tree still fits the lines for what follows.
+  const lines = fixIndentation(withSlugs(normalized.split('\n'), body, linkIndex(model.notes)), body);
 
   const rewrites = new Map<number, { end: number; lines: string[] }>();
   const visit = (node: KbNode, inside: string[]): void => {
@@ -51,6 +54,20 @@ export function format(text: string, model: VaultModel): string {
     }
   }
   return out.join('\n');
+}
+
+/** The lines with each link that names one note by its title or an alias written with the note's slug. */
+function withSlugs(lines: string[], body: KbNode, index: LinkIndex): string[] {
+  const out = [...lines];
+  // From the end of each line, so the columns of the links before stay right.
+  for (const link of findLinks(body, lines).reverse()) {
+    const resolved = resolveLink(link.target, index);
+    if (link.written === undefined || resolved === undefined || 'ambiguous' in resolved || resolved.by === 'slug') continue;
+    const line = out[link.line - 1];
+    const at = link.col - 1;
+    out[link.line - 1] = line.slice(0, at) + writeWithSlug(link.written, resolved.note.slug, link.inTable) + line.slice(at + link.written.length);
+  }
+  return out;
 }
 
 /**

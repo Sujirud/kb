@@ -50,7 +50,7 @@ draft: true
 
 - `title` (required): the note's name as readers see it.
 - `summary` (required): one sentence on what the note explains. It is the page description on the public website and the line under the title in note lists.
-- `tags`, `aliases` (optional): lists of strings. Tags show under the summary on the note's page.
+- `tags`, `aliases` (optional): lists of strings. Tags show under the summary on the note's page; aliases are other names a link may use for the note.
 - `draft` (optional): `true` keeps the note off the public website. The file itself is still in the public repository.
 
 ## The body
@@ -64,6 +64,26 @@ draft: true
 Supported Markdown: headings, paragraphs, bold, italic, strikethrough (`~~text~~`), inline code, fenced code, links, images, nested ordered and unordered lists, tables, blockquotes and horizontal rules.
 
 A heading's anchor is its text in lowercase, with spaces turned into `-` and punctuation dropped; Thai text stays as it is. To fix an anchor, end the heading with `{% #my-id %}`.
+
+## Links
+
+Link to another note by its slug in double brackets. `npx --no kb check` reports a link to a note or a heading that does not exist.
+
+- `[[tcp-handshake]]` shows the note's title.
+- `[[tcp-handshake|การจับมือ]]` shows the text after `|`.
+- `[[tcp-handshake#สามขั้นตอน]]` links to a heading, written as its text or its anchor, and shows the title and the heading.
+- You may write a note's title or one of its aliases in place of the slug, as in `[[TCP handshake]]`. `npx --no kb fmt` then writes the slug and keeps what readers see, as `[[tcp-handshake|TCP handshake]]`, so a new title never breaks a link. A title or alias that more than one note has needs the slug.
+- In a table, write `|` as `\|`: `[[tcp-handshake\|การจับมือ]]`.
+- The text after `|` is plain text: emphasis or code in it splits the link.
+- Leave a space between `]]` and a `(` or `[` after it, and never define a Markdown link named like a link, as in `[tcp-handshake]: https://…`, since Markdown reads either as a link of its own. `npx --no kb check` reports each `[[` that did not become a link, and why.
+- `[[...]]` in inline code and code fences is plain text.
+- An alias must not be another note's slug, title or alias.
+
+Each note's page lists the notes that link to it. To see the same list:
+
+```bash
+npx --no kb backlinks tcp-handshake
+```
 
 ## Components
 
@@ -88,7 +108,7 @@ Text inside the inner tag, not indented.
 
 ## After you write
 
-Format the notes you touched. `npx --no kb fmt` makes line endings LF, takes the indentation off tags and their content, puts a blank line around each top-level tag and orders attributes as the component's page lists them, and changes nothing else. It names each file it changed.
+Format the notes you touched. `npx --no kb fmt` makes line endings LF, writes the slug into links that name a note by its title or an alias, takes the indentation off tags and their content, puts a blank line around each top-level tag and orders attributes as the component's page lists them, and changes nothing else. It names each file it changed.
 
 ```bash
 npx --no kb fmt notes/programming/git-merge-conflict

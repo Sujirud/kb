@@ -50,7 +50,7 @@ export function App() {
   if (!loaded) return null;
   return (
     <Shell tree={tree} home={page === 'home'} current={note}>
-      {page === 'home' ? <Home tree={tree} /> : note ? <NotePage tree={tree} summary={note} /> : <Missing />}
+      {page === 'home' ? <Home tree={tree} /> : note ? <NotePage tree={tree} notes={notes!} summary={note} /> : <Missing />}
     </Shell>
   );
 }
