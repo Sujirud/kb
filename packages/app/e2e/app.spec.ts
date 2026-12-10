@@ -199,11 +199,16 @@ test('a link to a heading lands on it, even when the heading shares a name with 
   // scrolled would push the heading down, and the browser's scroll anchoring would not keep it in place.
   const boxes = Array.from({ length: 6 }, (_, i) => `{% callout %}\nกล่องที่ ${i + 1}\n\nบรรทัดที่สอง\n{% /callout %}`).join('\n\n');
   const drawings = `${diagram(short)}\n\n${diagram('flowchart TD\nA --> B --> C --> D')}`;
-  await mkdir(path.join(root, 'notes/misc/long-note'), { recursive: true });
-  await writeFile(path.join(root, 'notes/misc/long-note/index.md'), `---\ntitle: Long\nsummary: s\n---\n\n${filler}\n\n${boxes}\n\n${drawings}\n\n## Root\n\nท้ายโน้ต\n`);
+  // A widget that turns out taller than its tag says, once its document has loaded.
+  const widget = '{% widget src="widgets/tall.html" height=60 %}\nกล่องสูง\n{% /widget %}';
+  await mkdir(path.join(root, 'notes/misc/long-note/widgets'), { recursive: true });
+  await writeFile(path.join(root, 'notes/misc/long-note/widgets/tall.html'), '<div style="height: 300px">สูง</div>\n');
+  await writeFile(path.join(root, 'notes/misc/long-note/index.md'), `---\ntitle: Long\nsummary: s\n---\n\n${filler}\n\n${boxes}\n\n${drawings}\n\n${widget}\n\n## Root\n\nท้ายโน้ต\n`);
   await page.goto(`${server.url}long-note/#root`);
   await expect(page.getByRole('note')).toHaveCount(6);
   await expect(page.locator('figure svg[aria-roledescription]')).toHaveCount(2);
+  await expect(page.frameLocator('iframe[title="widget tall"]').getByText('สูง')).toBeVisible();
+  await expect(page.getByRole('status')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Root' })).toBeInViewport();
 });
 
