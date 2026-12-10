@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod.ts';
 import { componentData, componentOf, type DocumentContext, type Registry, type SomeComponent } from './component.ts';
 import type { KbNode } from './markdoc.ts';
 

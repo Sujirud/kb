@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { NodeVault, startServer, type RunningServer } from '../node/index.ts';
+import { recordViolations } from './violations.ts';
 
 let root: string;
 let server: RunningServer;
@@ -59,6 +60,7 @@ test.afterAll(async () => {
 });
 
 test('the home page shows the topics and opens a note', async ({ page }) => {
+  const violations = await recordViolations(page);
   await page.goto(server.url);
   const main = page.getByRole('main');
   await expect(main.getByRole('link', { name: 'networking 2 โน้ต' })).toBeVisible();
@@ -76,6 +78,7 @@ test('the home page shows the topics and opens a note', async ({ page }) => {
     return [...document.fonts].filter((font) => font.status === 'loaded').map((font) => font.family.replaceAll('"', ''));
   });
   expect(fonts).toContain('Bai Jamjuree');
+  expect(await violations()).toEqual([]);
 });
 
 test('a component the page cannot show gives an error box in its place, and the rest of the note shows', async ({ page }) => {

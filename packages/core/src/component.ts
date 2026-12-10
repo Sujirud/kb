@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod.ts';
 import type { DocBlock, Inline } from './document.ts';
 import type { KbNode } from './markdoc.ts';
 

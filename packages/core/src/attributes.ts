@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod.ts';
 
 /** One attribute of a tag as an author reads it, in the catalog and in the errors of the check. */
 export interface AttributeInfo {

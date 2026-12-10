@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod.ts';
 import { attributeInfo } from './attributes.ts';
 import { componentData, type Registry, type SomeComponent } from './component.ts';
 import { error, seeCatalog, seeGuide, type Issue } from './issue.ts';

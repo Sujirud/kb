@@ -1,4 +1,4 @@
-export { z } from 'zod';
+export { z } from './zod.ts';
 export { attributeInfo, type AttributeInfo } from './attributes.ts';
 export {
   componentData,
