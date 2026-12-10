@@ -15,10 +15,12 @@ const TYPES: Record<string, string> = {
 
 /**
  * Serves a folder the way GitHub Pages serves a project site: only under its base path, a folder as its
- * index.html once the URL ends in "/", and 404.html with status 404 for every path that has no file.
+ * index.html once the URL ends in "/", 404.html with status 404 for every path that has no file, and every
+ * response to any origin, which a widget document's fonts need.
  */
 export async function servePages(dir: string, base: string): Promise<{ url: string; close(): Promise<void> }> {
   const server = createServer(async (req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
     const pathname = decodedPath(req.url ?? '/');
     let file = pathname?.startsWith(base) ? path.join(dir, pathname.slice(base.length)) : undefined;
     const info = file === undefined ? undefined : await stat(file).catch(() => undefined);

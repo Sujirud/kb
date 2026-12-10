@@ -28,6 +28,12 @@ export type DocBlock =
   | { type: 'image'; file: string; alt: string }
   /** A diagram in Mermaid syntax, which the app draws in the browser as a light-theme SVG before an exporter reads the document. */
   | { type: 'mermaid'; source: string }
+  /**
+   * A widget, in the order widgets come in the note: before an exporter reads the document, the app adds the picture
+   * the widget draws with kb.onExport, if it does, and a link to the page where it can be played. Its blocks are
+   * what is written inside its tag.
+   */
+  | { type: 'widget'; blocks: DocBlock[] }
   | { type: 'quote'; blocks: DocBlock[] }
   /** Content set apart from the text around it, such as a callout, in one of the tones a callout has. */
   | { type: 'box'; tone: 'note' | 'tip' | 'warning'; title?: Inline[]; blocks: DocBlock[] }
@@ -57,6 +63,7 @@ const docBlock: z.ZodType<DocBlock> = z.lazy(() =>
     z.strictObject({ type: z.literal('code'), language: z.string().optional(), text: z.string() }),
     z.strictObject({ type: z.literal('image'), file: z.string(), alt: z.string() }),
     z.strictObject({ type: z.literal('mermaid'), source: z.string() }),
+    z.strictObject({ type: z.literal('widget'), blocks: z.array(docBlock) }),
     z.strictObject({ type: z.literal('quote'), blocks: z.array(docBlock) }),
     z.strictObject({ type: z.literal('box'), tone: z.enum(['note', 'tip', 'warning']), title: z.array(inline).optional(), blocks: z.array(docBlock) }),
     z.strictObject({ type: z.literal('rule') }),

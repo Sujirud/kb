@@ -5,7 +5,9 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isHidden, listNotes } from '@kb/core';
+import { readWidgetPath } from '../src/widgets.ts';
 import type { NodeVault } from './node-vault.ts';
+import { WIDGET_CSP, widgetDocument } from './widget.ts';
 
 export interface ServerOptions {
   vault: NodeVault;
@@ -25,6 +27,9 @@ export const APP_CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; ob
 
 /** Note files are served as they are, so an HTML or SVG file opened on its own must not run with the app's origin. */
 const NOTE_FILE_CSP = 'sandbox';
+
+/** A widget document opened on its own, outside the app's frame, is sandboxed all the same. */
+const WIDGET_DOCUMENT_CSP = `${WIDGET_CSP}; sandbox allow-scripts`;
 
 /**
  * Fonts answer every origin, because widget documents have an opaque origin and the same files are public
@@ -53,10 +58,12 @@ const TYPES: Record<string, string> = {
 };
 
 /**
- * Serves the built app, read-only access to notes/ and change events, on 127.0.0.1 only.
+ * Serves the built app, read-only access to notes/ and vendor/, and change events, on 127.0.0.1 only.
  *
  * Routes: /api/notes.json lists every note with its frontmatter, /api/files/notes/… returns one file as it is
- * on disk, /api/events streams batches of changed vault paths as server-sent events, and every other path is the app.
+ * on disk, /api/events streams batches of changed vault paths as server-sent events, /widgets/notes/… is the
+ * document of a widget made from its HTML file, /vendor/<name>.js is a library for widgets, and every other path
+ * is the app.
  */
 export async function startServer({ vault, port, appDir = fileURLToPath(new URL('../dist/', import.meta.url)) }: ServerOptions): Promise<RunningServer> {
   const clients = new Set<ServerResponse>();
@@ -80,6 +87,8 @@ export async function startServer({ vault, port, appDir = fileURLToPath(new URL(
     if (url.pathname === '/api/notes.json') return noteList(res);
     if (url.pathname.startsWith('/api/files/')) return noteFile(url.pathname.slice('/api/files/'.length), res);
     if (url.pathname.startsWith('/api/')) return send(res, 404, 'Not found.');
+    if (url.pathname.startsWith('/widgets/')) return widget(url.pathname.slice(1), res);
+    if (url.pathname.startsWith('/vendor/')) return library(url.pathname.slice(1), res);
     if (font) res.setHeader('Access-Control-Allow-Origin', '*');
     return appFile(url.pathname, res);
   }
@@ -104,6 +113,24 @@ export async function startServer({ vault, port, appDir = fileURLToPath(new URL(
     if (data === undefined) return send(res, 404, 'Not found.');
     res.setHeader('Content-Security-Policy', NOTE_FILE_CSP);
     sendFile(res, segments[segments.length - 1], data);
+  }
+
+  async function widget(urlPath: string, res: ServerResponse): Promise<void> {
+    const segments = urlSegments(urlPath);
+    const found = segments && readWidgetPath(segments.join('/'));
+    if (found === undefined) return send(res, 404, 'Not found.');
+    const data = await readIfFile(vault.toOsPath(found.file));
+    const document = await widgetDocument('/', found.libraries, found.file, data?.toString('utf8'));
+    res.writeHead(data === undefined ? 404 : 200, { 'Content-Type': TYPES['.html'], 'Content-Security-Policy': WIDGET_DOCUMENT_CSP });
+    res.end(document);
+  }
+
+  async function library(urlPath: string, res: ServerResponse): Promise<void> {
+    const segments = urlSegments(urlPath);
+    const name = segments?.length === 2 ? segments[1] : '';
+    const data = name.endsWith('.js') ? await readIfFile(vault.toOsPath(`vendor/${name}`)) : undefined;
+    if (data === undefined) return send(res, 404, 'Not found.');
+    sendFile(res, name, data);
   }
 
   async function appFile(urlPath: string, res: ServerResponse): Promise<void> {

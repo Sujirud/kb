@@ -1,6 +1,7 @@
 import { parse, type Note, type NoteSummary } from '@kb/core';
 import { useSyncExternalStore } from 'react';
 import { loadViews, registry } from './components.tsx';
+import { widgetPath } from './widgets.ts';
 
 const base = import.meta.env.BASE_URL;
 
@@ -19,6 +20,13 @@ async function get(url: string): Promise<Response> {
 /** The URL of a file under notes/. A changed file gets its revision in the URL, so the browser fetches it again. */
 export function fileUrl(path: string, revision: number): string {
   const url = `${base}api/files/${path.split('/').map(encodeURIComponent).join('/')}`;
+  return revision === 0 ? url : `${url}?v=${revision}`;
+}
+
+/** The URL of the document of a widget; see widgetPath. It changes with the revision of the HTML file, as fileUrl does. */
+export function widgetUrl(file: string, libraries: string[], revision: number): string {
+  // Library names are only letters, digits, dots and dashes, which a URL holds as they are.
+  const url = `${base}${widgetPath(file.split('/').map(encodeURIComponent).join('/'), libraries)}`;
   return revision === 0 ? url : `${url}?v=${revision}`;
 }
 
@@ -60,9 +68,9 @@ function revisionOf(path: string): number {
   return revision;
 }
 
-/** The revision of one file under notes/, for what shows that file: it moves only when that file changes. */
-export function useRevision(path: string): number {
-  return useSyncExternalStore(onChange, () => revisionOf(path));
+/** The newest revision of files under notes/, for what shows those files: it moves only when one of them changes. */
+export function useRevision(...paths: string[]): number {
+  return useSyncExternalStore(onChange, () => Math.max(0, ...paths.map(revisionOf)));
 }
 
 /** How many batches of changes have arrived, for what depends on every note, such as the note list. */

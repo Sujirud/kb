@@ -78,6 +78,7 @@ interface TagProps {
   component: SomeComponent;
   node: KbNode;
   markdown: (nodes: KbNode[]) => ReactNode;
+  documentUrl: (attribute: string) => string;
 }
 
 /** A component's tag or fence, shown by the component's view, or by an error box when it cannot be. */
@@ -92,27 +93,36 @@ export function ComponentTag(props: TagProps) {
 
 const failed = (component: SomeComponent) => `องค์ประกอบ ${component.name} แสดงไม่ได้`;
 
-function ComponentView({ component, node, markdown }: TagProps) {
+function ComponentView({ component, node, markdown, documentUrl }: TagProps) {
   const { path, issues } = useContext(NoteFile);
   const [theme] = useRootPref<Theme>('theme', 'light');
-  let data;
-  try {
-    data = componentData(component, node);
-  } catch (error) {
-    // kb check reported why at the tag or inside it, in the words an author fixes it by.
+  // kb check reports why a use cannot be shown at the tag or inside it, in the words an author fixes it by.
+  const reported = (error: unknown) => {
     const issue = issues.find((i) => i.severity === 'error' && i.line >= node.loc.start && i.line <= node.loc.end);
     if (issue === undefined) throw error;
     const message = issue.hint === undefined ? issue.message : `${issue.message}\n${issue.hint}`;
     return <ErrorBox title={failed(component)} message={message} where={`${path}:${issue.line}:${issue.col}`} />;
+  };
+  let data;
+  try {
+    data = componentData(component, node);
+  } catch (error) {
+    return reported(error);
   }
+  // Core gives a file only when it is in the note's folder, which is all the app can serve.
+  const outside = Object.entries(component.files ?? {}).find(([attribute, kind]) => kind === 'note' && node.attributes[attribute] !== undefined && node.files?.[attribute] === undefined);
+  if (outside) return reported(new Error(`The ${outside[0]} attribute names a file outside the note's folder.`));
   const View = views.get(component)?.default;
   if (View === undefined) throw new Error(`The view of ${component.name} was not loaded before its note was shown.`);
   // The content starts below the opening tag, or below the opening line of a fence.
   const start = node.open?.end ?? node.loc.start;
-  const errorBox = ({ title, message, line }: { title: string; message: string; line?: number }) => (
-    <ErrorBox title={title} message={message} where={`${path}:${line === undefined ? node.loc.start : start + line}`} />
-  );
-  return <View data={data} markdown={markdown} theme={theme} errorBox={errorBox} />;
+  const errorBox = ({ title, message, line, file }: { title: string; message: string; line?: number; file?: string }) => {
+    const where = file === undefined
+      ? `${path}:${line === undefined ? node.loc.start : start + line}`
+      : `${node.files?.[file] ?? path}${line === undefined ? '' : `:${line}`}`;
+    return <ErrorBox title={title} message={message} where={where} />;
+  };
+  return <View data={data} markdown={markdown} theme={theme} documentUrl={documentUrl} errorBox={errorBox} />;
 }
 
 /** Shows an error box in place of a component that throws, so the rest of the note still shows. */

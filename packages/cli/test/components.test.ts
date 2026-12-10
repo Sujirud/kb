@@ -3,9 +3,10 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadRegistry } from '@kb/app/node';
 import { parse, toDocBlocks } from '@kb/core';
 import { describe, expect, test } from 'vitest';
-import { loadRegistry, readExamples, readGuide } from '../src/components.ts';
+import { readExamples, readGuide } from '../src/components.ts';
 
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
 

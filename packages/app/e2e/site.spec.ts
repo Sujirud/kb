@@ -4,6 +4,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { buildSite, NodeVault } from '../node/index.ts';
 import { servePages } from './pages-server.ts';
+import { recordViolations } from './violations.ts';
 
 let root: string;
 let site: Awaited<ReturnType<typeof servePages>>;
@@ -15,6 +16,12 @@ test.beforeAll(async () => {
   // A component's view and stylesheet load apart from the main chunk, as Mermaid does for the note's diagram, and
   // must be found under the base path too.
   await appendFile(path.join(vault, 'notes/networking/tcp-handshake/index.md'), '\n{% callout %}\nกล่องท้ายโน้ต\n{% /callout %}\n');
+  // A widget, whose document and library are files under the base path too.
+  await mkdir(path.join(vault, 'vendor'));
+  await writeFile(path.join(vault, 'vendor/double.js'), 'window.double = (x) => 2 * x;\n');
+  await mkdir(path.join(vault, 'notes/networking/tcp-handshake/widgets'));
+  await writeFile(path.join(vault, 'notes/networking/tcp-handshake/widgets/answer.html'), '<p id="out"></p>\n<script>\n  document.getElementById(\'out\').textContent = `สองเท่าคือ ${double(21)}`;\n</script>\n');
+  await appendFile(path.join(vault, 'notes/networking/tcp-handshake/index.md'), '\n{% widget src="widgets/answer.html" libs=["double"] height=60 %}\nคำตอบ\n{% /widget %}\n');
   await mkdir(path.join(vault, 'notes/networking/udp-draft'));
   await writeFile(path.join(vault, 'notes/networking/udp-draft/index.md'), '---\ntitle: UDP draft\nsummary: s\ndraft: true\n---\n');
   await buildSite({ vault: new NodeVault(vault), outDir: path.join(root, 'site'), base: '/kb/' });
@@ -54,6 +61,24 @@ test('a shared link opens on its note, and the page names the note before any sc
     return [...document.fonts].filter((font) => font.status === 'loaded').map((font) => font.family.replaceAll('"', ''));
   });
   expect(fonts).toContain('Bai Jamjuree');
+  expect(requests.failed).toEqual([]);
+  expect(requests.urls.filter((url) => !url.startsWith(site.url))).toEqual([]);
+});
+
+test('a widget loads under the base path, with its library and the app\'s fonts, and breaks no policy', async ({ page }) => {
+  const violations = await recordViolations(page);
+  const requests = watchRequests(page);
+  await page.goto(`${site.url}tcp-handshake/`);
+  // Chromium holds back a cross-origin frame until it is on the screen.
+  await page.locator('iframe[title="widget answer"]').scrollIntoViewIfNeeded();
+  await expect(page.frameLocator('iframe[title="widget answer"]').locator('#out')).toHaveText('สองเท่าคือ 42');
+  const widget = page.frames().find((frame) => frame.url() === `${site.url}widgets/notes/networking/tcp-handshake/widgets/answer+double.html`)!;
+  const fonts = await widget.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts].filter((font) => font.status === 'loaded').map((font) => font.family.replaceAll('"', ''));
+  });
+  expect(fonts).toContain('Bai Jamjuree');
+  expect(await violations()).toEqual([]);
   expect(requests.failed).toEqual([]);
   expect(requests.urls.filter((url) => !url.startsWith(site.url))).toEqual([]);
 });

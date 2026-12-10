@@ -1,10 +1,14 @@
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { isHidden, listNotes, type NoteSummary } from '@kb/core';
+import { componentUses, isHidden, listNotes, parse, type NoteSummary, type Registry } from '@kb/core';
 import { HOME_TITLE, MISSING_TITLE, noteTitle } from '../src/titles.ts';
-import { buildApp } from './build.ts';
+import { widgetFiles, widgetLibraries, widgetPath } from '../src/widgets.ts';
+import { buildApp, REPO_ROOT } from './build.ts';
+import { loadRegistry } from './components.ts';
+import { escapeHtml } from './html.ts';
 import type { NodeVault } from './node-vault.ts';
 import { APP_CSP } from './server.ts';
+import { widgetDocument } from './widget.ts';
 
 export interface SiteOptions {
   vault: NodeVault;
@@ -19,10 +23,13 @@ export interface SiteOptions {
  *
  * Each note gets <base><slug>/index.html, the app with that note's title and summary in the head, so a shared
  * link opens on the note and shows its title before any script runs. 404.html is what GitHub Pages serves for
- * every other path. Under api/ go the note list and note files at the paths the local server answers.
+ * every other path. Under api/, widgets/ and vendor/ go the note list, note files, widget documents and widget
+ * libraries at the paths the local server answers.
  */
 export async function buildSite({ vault, outDir, base }: SiteOptions): Promise<NoteSummary[]> {
   await buildApp({ outDir, base });
+  // The components the app was just built with, which say where the widgets in a note are.
+  const registry = await loadRegistry(REPO_ROOT);
   const shell = await readFile(path.join(outDir, 'index.html'), 'utf8');
   const notes = (await listNotes(vault)).filter((note) => !note.frontmatter.draft);
 
@@ -41,8 +48,29 @@ export async function buildSite({ vault, outDir, base }: SiteOptions): Promise<N
       await mkdir(path.dirname(target), { recursive: true });
       await copyFile(vault.toOsPath(file), target);
     }
+    await writeWidgets(vault, registry, note, outDir, base);
   }
+  const libraries = (await vault.list('vendor')).filter((file) => /^vendor\/[^/]+\.js$/.test(file));
+  if (libraries.length > 0) await mkdir(path.join(outDir, 'vendor'));
+  for (const file of libraries) await copyFile(vault.toOsPath(file), path.join(outDir, file));
   return notes;
+}
+
+/** The document of each widget in the note, with the libraries that use of it asks for. */
+async function writeWidgets(vault: NodeVault, registry: Registry, note: NoteSummary, outDir: string, base: string): Promise<void> {
+  const { body } = parse(note.path, await vault.read(note.path), registry);
+  for (const { node, component } of componentUses(body, registry)) {
+    const libraries = widgetLibraries(component, node);
+    for (const file of Object.values(widgetFiles(component, node))) {
+      const text = await vault.read(file).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return undefined;
+        throw error;
+      });
+      const target = path.join(outDir, ...widgetPath(file, libraries).split('/'));
+      await mkdir(path.dirname(target), { recursive: true });
+      await writeFile(target, await widgetDocument(base, libraries, file, text));
+    }
+  }
 }
 
 /** GitHub Pages cannot send headers, so the policy the local server sends as a header goes in a meta tag before any script. */
@@ -50,8 +78,4 @@ function page(shell: string, title: string, description?: string): string {
   const csp = `<meta http-equiv="Content-Security-Policy" content="${escapeHtml(APP_CSP)}">`;
   const head = `<title>${escapeHtml(title)}</title>${description ? `\n<meta name="description" content="${escapeHtml(description)}">` : ''}`;
   return shell.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n${csp}`).replace(/<title>.*<\/title>/, () => head);
-}
-
-function escapeHtml(text: string): string {
-  return text.replace(/[&<>"]/g, (c) => `&${{ '&': 'amp', '<': 'lt', '>': 'gt', '"': 'quot' }[c]};`);
 }

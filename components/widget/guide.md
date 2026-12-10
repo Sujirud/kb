@@ -1,0 +1,72 @@
+## When to use
+
+- Something the reader learns by changing a value and watching what follows: a slider that moves a chart, a small simulation, a calculator.
+- Put a sentence before the widget that says what to try.
+
+## When not to use
+
+- For something that does not change as the reader plays with it. A picture, a table or a Mermaid diagram shows it with less code, and prints as it is.
+- For data from the internet: a widget cannot make requests.
+
+## The file
+
+A widget is an HTML file in the note's folder, usually in `widgets/`. It holds only what goes in the body of a page: elements, a `<style>` and a `<script>`. The app makes the page around it, with the app's fonts, colour tokens and controls, and runs it in a sandbox:
+
+```html
+<div class="controls">
+  <label for="loss">อัตราการสูญหาย</label>
+  <input id="loss" type="range" min="0" max="20" value="10">
+  <output id="loss-out" for="loss"></output>
+</div>
+<svg id="chart" viewBox="0 0 520 140" aria-hidden="true"></svg>
+
+<style>
+  body { display: grid; gap: 16px; }
+  .controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px 14px; font-size: .8333rem; }
+  .controls output { font-family: var(--font-mono); font-weight: 600; min-width: 3.5ch; text-align: right; }
+  /* on a phone the label and value share a row, and the slider takes the next */
+  @media (max-width: 520px) {
+    .controls { grid-template-columns: 1fr auto; }
+    .controls input { grid-column: 1 / -1; grid-row: 2; }
+  }
+  .bar { fill: var(--bar); }
+  .bar.chosen { fill: var(--pen); }
+</style>
+
+<script>
+  const slider = document.getElementById('loss');
+  // The average time to connect at an RTT of 50 ms, when a lost SYN or SYN-ACK waits a 1 s timeout.
+  const time = (loss) => 50 + (1 / (1 - loss) ** 2 - 1) * 1000;
+  const draw = () => {
+    const chosen = Number(slider.value);
+    let bars = '';
+    for (let i = 0; i <= 20; i++) {
+      const h = (time(i / 100) / time(0.2)) * 140;
+      bars += `<rect class="bar${i === chosen ? ' chosen' : ''}" x="${i * 25}" y="${140 - h}" width="20" height="${h}" rx="3"/>`;
+    }
+    document.getElementById('chart').innerHTML = bars;
+    document.getElementById('loss-out').textContent = `${chosen}%`;
+  };
+  slider.addEventListener('input', draw);
+  draw();
+</script>
+```
+
+- Colours come from the app's tokens: `var(--ink)` for text, `var(--ink-2)` for secondary text, `var(--pen)` for what stands out, `var(--bar)` for chart bars, `var(--rule)` for lines. The widget sits on the frame's colour, so set no background.
+- Text sizes are in `rem`; `1rem` is the size of the note's text.
+- `<input type="range">`, `<input type="checkbox">`, `<button>` and `<select>` already look like the app's controls; leave them unstyled apart from their layout.
+- The frame is about 770px wide on a computer and about 310px on a phone, so lay the widget out for both.
+- `libs=["name"]` loads `vendor/name.js` before the file. Only libraries already in `vendor/` can be used; adding one needs the owner's approval.
+- The sandbox blocks requests of any kind, including pictures and fonts from other sites, and storage such as `localStorage`. Keep state in variables, and draw pictures as SVG or on a canvas.
+
+## The rest of the tag
+
+- `height` is about how tall the widget is on a computer, in pixels. The page keeps that much room while the widget loads, then the frame takes the widget's own height, up to 1600px.
+- The text between `{% widget %}` and `{% /widget %}` is the caption under the widget, and what paper shows in its place. Say what the widget shows, in a sentence or two with its numbers.
+
+## Common mistakes
+
+- A script that fails. `npx --no kb check` does not run it; open the note in the app, which shows the error and its line in the file in place of the widget. Safari hides the details of an error thrown as the script first runs, so look in Chrome.
+- A whole page with `<html>`, `<head>` or `<body>`, or a `<script src>` to a website. The file is only the body's content, and libraries come from `vendor/`.
+- Font sizes in `px`, which do not follow the note's text size.
+- A widget with no text inside the tag, which `kb check` reports: paper cannot run the script.

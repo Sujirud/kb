@@ -20,6 +20,9 @@ async function write(file: string, text: string): Promise<void> {
 beforeAll(async () => {
   dir = await mkdtemp(path.join(tmpdir(), 'kb-server-'));
   await write(path.join(dir, 'kb/private/secret.txt'), 'SECRET');
+  await write(path.join(dir, 'kb/private/secret.html'), 'SECRET');
+  await write(path.join(dir, 'kb/notes/net/tcp/widgets/loss.html'), '<p>loss</p>');
+  await write(path.join(dir, 'kb/vendor/plot.js'), 'window.plot = 1;');
   await write(path.join(dir, 'kb/notes/net/tcp/index.md'), tcp);
   await write(path.join(dir, 'kb/notes/net/.DS_Store'), '');
   await write(path.join(dir, 'kb/notes/live/a/index.md'), '');
@@ -73,7 +76,7 @@ describe('local server', () => {
   test('refuses requests from other sites and from opaque origins', async () => {
     expect((await get('/api/notes.json', { origin: `http://${host}` })).status).toBe(200);
     for (const origin of ['https://evil.example', 'null', `http://127.0.0.1:${Number(new URL(server.url).port) + 1}`]) {
-      for (const urlPath of ['/', '/assets/app.js', '/api/notes.json', '/api/files/notes/net/tcp/index.md', '/api/events']) {
+      for (const urlPath of ['/', '/assets/app.js', '/api/notes.json', '/api/files/notes/net/tcp/index.md', '/api/events', '/widgets/notes/net/tcp/widgets/loss.html', '/vendor/plot.js']) {
         const res = await get(urlPath, { origin });
         expect(res.status, `${urlPath} from ${origin}`).toBe(403);
         expect(corsHeaders(res.headers)).toEqual([]);
@@ -87,7 +90,7 @@ describe('local server', () => {
       expect(font.status).toBe(200);
       expect(font.headers['access-control-allow-origin']).toBe('*');
     }
-    for (const urlPath of ['/', '/tcp/', '/assets/app.js', '/api/notes.json', '/api/files/notes/net/tcp/index.md']) {
+    for (const urlPath of ['/', '/tcp/', '/assets/app.js', '/api/notes.json', '/api/files/notes/net/tcp/index.md', '/widgets/notes/net/tcp/widgets/loss+plot.html', '/vendor/plot.js']) {
       const res = await get(urlPath, { origin: `http://${host}` });
       expect(res.status, urlPath).toBe(200);
       expect(corsHeaders(res.headers), urlPath).toEqual([]);
@@ -119,7 +122,7 @@ describe('local server', () => {
     expect((await get('/api/files/notes/net/.DS_Store')).status).toBe(400);
   });
 
-  test('reads nothing outside notes/', async () => {
+  test('reads nothing outside notes/ and vendor/', async () => {
     const secret = path.join(dir, 'kb', 'private', 'secret.txt');
     const attempts = [
       '/api/files/private/secret.txt',
@@ -132,6 +135,13 @@ describe('local server', () => {
       `/api/files/notes/${encodeURIComponent(secret)}`,
       '/..%2Fkb%2Fprivate%2Fsecret.txt',
       '/assets/..%2F..%2Fkb%2Fprivate%2Fsecret.txt',
+      '/widgets/private/secret.html',
+      '/widgets/notes/../private/secret.html',
+      '/widgets/notes/%2e%2e/private/secret.html',
+      '/widgets/notes%2F..%2Fprivate%2Fsecret.html',
+      '/vendor/../private/secret.txt',
+      '/vendor/%2e%2e/private/secret.txt',
+      '/vendor/..%2Fprivate%2Fsecret.txt',
     ];
     for (const urlPath of attempts) {
       const res = await get(urlPath);

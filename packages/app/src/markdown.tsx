@@ -1,7 +1,8 @@
-import { componentOf, type KbNode, type Note } from '@kb/core';
+import { componentOf, type KbNode, type Note, type SomeComponent } from '@kb/core';
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import { ComponentTag, NoteFile, registry } from './components.tsx';
-import { fileUrl, useRevision } from './vault.ts';
+import { fileUrl, useRevision, widgetUrl } from './vault.ts';
+import { widgetFiles, widgetLibraries } from './widgets.ts';
 
 /** The body of a note as React elements. A component's tag or fence is shown by its view; any other tag shows its content. */
 export function NoteBody({ note }: { note: Note }) {
@@ -14,7 +15,7 @@ function nodes(list: KbNode[]): ReactNode[] {
 
 function render(node: KbNode, key: number): ReactNode {
   const component = componentOf(registry, node);
-  if (component) return <ComponentTag key={key} component={component} node={node} markdown={nodes} />;
+  if (component) return <VaultComponent key={key} component={component} node={node} />;
   const a = node.attributes;
   const inner = () => nodes(node.children);
   switch (node.type) {
@@ -84,6 +85,18 @@ const optional = (value: unknown) => (typeof value === 'string' && value !== '' 
 
 const align = (value: unknown): CSSProperties | undefined =>
   value === 'left' || value === 'center' || value === 'right' ? { textAlign: value } : undefined;
+
+/** A component's tag or fence, with the documents of the widgets it names, which load again when their files change. */
+function VaultComponent({ component, node }: { component: SomeComponent; node: KbNode }) {
+  const files = widgetFiles(component, node);
+  const revision = useRevision(...Object.values(files));
+  const documentUrl = (attribute: string) => {
+    const file = files[attribute];
+    if (file === undefined) throw new Error(`The ${attribute} attribute names no HTML file in the note's folder.`);
+    return widgetUrl(file, widgetLibraries(component, node), revision);
+  };
+  return <ComponentTag component={component} node={node} markdown={nodes} documentUrl={documentUrl} />;
+}
 
 /** A picture from the vault, fetched again only when its own file changes. */
 function VaultImage({ path, alt, title }: { path: string; alt: string; title?: string }) {

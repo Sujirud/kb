@@ -1,0 +1,13 @@
+.widget { margin-inline: 0; }
+.widget-frame { position: relative; }
+.widget-frame iframe { display: block; width: 100%; border: 0; }
+/* While the document loads, a dashed box over the frame keeps the declared height, so the page does not jump. */
+.widget-frame.is-loading { border-style: dashed; border-color: var(--rule-2); box-shadow: none; }
+.widget-loading {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px;
+  border-radius: inherit; background: var(--card); color: var(--ink-2); font-size: calc(var(--fs-caption) * var(--text-scale));
+}
+/* The text inside the tag, which also goes on paper, is the caption under the frame. */
+.widget figcaption { margin-top: 12px; color: var(--ink-2); font-size: calc(16px * var(--text-scale)); line-height: 1.7; }
+.widget figcaption > * { margin: 0; }
+.widget figcaption > * + * { margin-top: .6em; }

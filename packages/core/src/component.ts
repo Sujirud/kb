@@ -30,10 +30,17 @@ export interface ViewProps<A = Record<string, unknown>, C = KbNode[], R = unknow
   markdown(nodes: KbNode[]): R;
   theme: Theme;
   /**
-   * The app's error box, for a view to show in its place when its content cannot be shown, such as a diagram with
-   * a syntax error: a Thai title, the English message, and the line of the problem within the content, from 1.
+   * The URL of the document the app makes from the HTML file in the note's folder that an attribute names, such as
+   * a widget's src: the file as the body of a page with the app's fonts, base styles and widget helper, and the
+   * libraries in vendor/ that the attributes of the "libraries" kind ask for.
    */
-  errorBox(problem: { title: string; message: string; line?: number }): R;
+  documentUrl(attribute: string): string;
+  /**
+   * The app's error box, for a view to show in its place when its content cannot be shown, such as a diagram with
+   * a syntax error: a Thai title, the English message, and the line of the problem from 1, within the content or,
+   * given `file`, within the file that attribute names.
+   */
+  errorBox(problem: { title: string; message: string; line?: number; file?: string }): R;
 }
 
 /** What the files an attribute names are: see ComponentDefinition.files. */

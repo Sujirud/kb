@@ -2,8 +2,8 @@ import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** The repository that holds packages/; the app is built into packages/app/dist. */
-const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+/** The repository that holds packages/ and the components the app is built with; the app is built into packages/app/dist. */
+export const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
 // Everything the built app is made from, relative to the repository root.
 const SOURCES = [

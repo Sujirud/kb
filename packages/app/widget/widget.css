@@ -1,0 +1,60 @@
+/* The base styles of every widget document, after the app's tokens: the page's font and colours, and the app's own
+   controls, so a widget's plain <input>, <button> and <select> look like the rest of the page and nothing shows the
+   browser's own controls. Sizes are in rem, which is the note's text size. */
+*, *::before, *::after { box-sizing: border-box; }
+html { font-size: var(--fs-body); -webkit-text-size-adjust: 100%; }
+body { margin: 0; color: var(--ink); font-family: var(--font); font-size: 1rem; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+a, button, label, input, select { -webkit-tap-highlight-color: transparent; }
+::selection { background: var(--selection); }
+* { scrollbar-width: thin; scrollbar-color: var(--rule-2) transparent; }
+:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; border-radius: var(--r-sm); }
+a { color: var(--pen); }
+svg { display: block; max-width: 100%; height: auto; }
+input, button, select, textarea { font: inherit; color: inherit; caret-color: var(--pen); }
+
+button {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 40px; padding: 0 1rem;
+  border: 1px solid var(--rule-2); border-radius: var(--r); background: var(--card); font-size: .8333rem; font-weight: 500; line-height: 1;
+  cursor: pointer;
+}
+button:hover { background-image: linear-gradient(var(--hover), var(--hover)); border-color: var(--ink-2); }
+button:active { background-image: linear-gradient(var(--press), var(--press)); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+
+input[type="checkbox"] {
+  -webkit-appearance: none; appearance: none; display: inline-grid; place-content: center; width: 18px; height: 18px; margin: 0;
+  flex: none; border: 1.5px solid var(--control-line); border-radius: 5px; background: var(--card); cursor: pointer; vertical-align: -3px;
+}
+input[type="checkbox"]::before {
+  content: ""; width: 11px; height: 9px; background: var(--on-pen); transform: scale(0); transition: transform .1s;
+  clip-path: polygon(0 52%, 14% 38%, 38% 62%, 86% 0, 100% 14%, 38% 92%);
+}
+input[type="checkbox"]:checked { background: var(--pen); border-color: var(--pen); }
+input[type="checkbox"]:checked::before { transform: scale(1); }
+input[type="checkbox"]:enabled:not(:checked):hover { border-color: var(--ink-2); }
+input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
+
+/* the helper keeps --p, the filled part, at the slider's value */
+input[type="range"] { --p: 50%; -webkit-appearance: none; appearance: none; height: 24px; margin: 0; background: transparent; cursor: pointer; }
+input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(to right, var(--pen) var(--p), var(--rule-2) var(--p)); }
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%;
+  background: var(--card); border: 2px solid var(--pen); box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
+}
+input[type="range"]::-moz-range-track { height: 6px; border-radius: 999px; background: var(--rule-2); }
+input[type="range"]::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--pen); }
+input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--card); border: 2px solid var(--pen); }
+input[type="range"]:disabled { opacity: .45; cursor: not-allowed; }
+input[type="range"]:focus-visible { outline: none; }
+input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--pen); outline-offset: 2px; }
+input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid var(--pen); outline-offset: 2px; }
+
+/* the list a select opens is the browser's own; its button is the app's, with a down arrow drawn in two halves */
+select {
+  -webkit-appearance: none; appearance: none; height: 40px; padding: 0 2.5rem 0 .75rem; border: 1px solid var(--control-line); border-radius: var(--r);
+  background: var(--card); font-size: .8333rem; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink-2) 50%), linear-gradient(135deg, var(--ink-2) 50%, transparent 50%);
+  background-position: right 19px center, right 14px center; background-size: 5px 5px; background-repeat: no-repeat;
+}
+select:hover { border-color: var(--ink-2); }
+select:focus-visible { border-color: var(--pen); }
