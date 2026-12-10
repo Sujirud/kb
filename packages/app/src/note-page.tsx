@@ -3,7 +3,7 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type Ref
 import { CloseIcon, SettingsIcon, TocIcon } from './icons.tsx';
 import { NoteBody } from './markdown.tsx';
 import { useMedia, useRootPref } from './prefs.ts';
-import { followLink, homeHref, scrollToHash } from './router.ts';
+import { followLink, holdPlace, homeHref, scrollToHash } from './router.ts';
 import { BarTools } from './shell.tsx';
 import { Stepper } from './stepper.tsx';
 import { anchorOf, sections, type Folder } from './topics.ts';
@@ -265,7 +265,8 @@ function Settings({ button, contentsBeside }: SettingsProps) {
 }
 
 /**
- * Notes where the reader is, before the note's text changes size, and returns what scrolls back there after.
+ * Notes where the reader is, before the note's text changes size, and returns what scrolls back there after and
+ * holds that place while the page settles, such as a widget that takes its new height a moment later.
  * The anchor is the innermost box in the note column that reaches below the top bar, whatever element draws
  * it, and the same fraction of it stays at the bar's edge, so the reader keeps their place even inside a long
  * paragraph.
@@ -283,8 +284,12 @@ function readingPlace(): () => void {
   }
   const before = anchor.getBoundingClientRect();
   const fraction = Math.max(0, (edge - before.top) / before.height);
-  return () => {
+  const restore = () => {
     const after = anchor.getBoundingClientRect();
     window.scrollBy({ top: after.top + fraction * after.height - (before.top + fraction * before.height), behavior: 'instant' });
+  };
+  return () => {
+    restore();
+    holdPlace(anchor, restore);
   };
 }

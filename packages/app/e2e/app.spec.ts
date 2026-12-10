@@ -13,17 +13,21 @@ test.beforeAll(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'kb-e2e-'));
   await cp(path.join(import.meta.dirname, '../../../fixtures/check/valid'), root, { recursive: true });
   // The note the text size test opens holds every component the app shows, since each must scale with the text:
-  // it has a diagram that fits already, and gets one that scrolls sideways and one that cannot be drawn.
+  // it has a diagram that fits already, and gets one that scrolls sideways, one that cannot be drawn, and a widget.
   const callout = '{% callout type="tip" title="จำง่ายๆ" %}\nSYN ขอ, SYN-ACK รับและขอกลับ, ACK รับ\n{% /callout %}';
-  await appendFile(path.join(root, 'notes/networking/tcp-handshake/index.md'), `\n${callout}\n\n${diagram(wide)}\n\n${diagram(broken)}\n`);
+  await mkdir(path.join(root, 'notes/networking/tcp-handshake/widgets'), { recursive: true });
+  await writeFile(path.join(root, 'notes/networking/tcp-handshake/widgets/sized.html'), sized);
+  await appendFile(path.join(root, 'notes/networking/tcp-handshake/index.md'), `\n${callout}\n\n${diagram(wide)}\n\n${diagram(broken)}\n\n${widget('sized')}\n`);
   // A long note with contents, for the top bar's contents button and for reading at another text size.
   const sentence = 'ประโยคที่ยาวพอให้ย่อหน้าตัดเป็นหลายบรรทัดในคอลัมน์ของโน้ต ';
   const filler = (from: number) => Array.from({ length: 30 }, (_, i) => `ย่อหน้าที่ ${from + i} ${sentence.repeat(4)}`).join('\n\n');
   await mkdir(path.join(root, 'notes/misc/reading'), { recursive: true });
   const box = `{% callout type="warning" title="กล่องกลางทาง" %}\nย่อหน้าในกล่อง ${sentence.repeat(4)}\n{% /callout %}`;
+  await mkdir(path.join(root, 'notes/misc/reading/widgets'));
+  await writeFile(path.join(root, 'notes/misc/reading/widgets/sized.html'), sized);
   await writeFile(
     path.join(root, 'notes/misc/reading/index.md'),
-    `---\ntitle: การอ่านยาว\nsummary: s\n---\n\n## ส่วนแรก\n\n${filler(1)}\n\n## ส่วนที่สอง\n\n${filler(31)}\n\n${box}\n\n${filler(61)}\n\n${diagram(short)}\n\n${filler(91)}\n`,
+    `---\ntitle: การอ่านยาว\nsummary: s\n---\n\n## ส่วนแรก\n\n${filler(1)}\n\n## ส่วนที่สอง\n\n${filler(31)}\n\n${box}\n\n${filler(61)}\n\n${diagram(short)}\n\n${filler(91)}\n\n${widget('sized')}\n\n${filler(121)}\n`,
   );
   // Diagrams with Thai labels: one that fits a phone, one too wide for it, and one Mermaid cannot read, on line 20.
   await mkdir(path.join(root, 'notes/misc/diagrams'), { recursive: true });
@@ -48,6 +52,9 @@ const wide = 'flowchart LR\nA[เริ่ม] --> B[อ่านไฟล์] -
 // The arrow has no ":" before its message.
 const broken = 'sequenceDiagram\nClient->>Server SYN';
 const diagram = (source: string) => `\`\`\`mermaid\n${source}\n\`\`\``;
+// A widget sized in rem, which the note's text size sets, so it grows with the text a moment after the page does.
+const sized = '<div style="height: 10rem">ขนาดตามโน้ต</div>\n';
+const widget = (name: string) => `{% widget src="widgets/${name}.html" height=180 %}\nwidget ที่โตตามตัวอักษร\n{% /widget %}`;
 
 /** An SVG as wide as width, so a test can tell which version of a picture is on screen. */
 function picture(width: number): string {
@@ -236,8 +243,13 @@ for (const [width, labels] of [[1280, ['แสดงแถบข้าง', 'ต
 }
 
 test('the reader\'s text size scales everything in the note column and nothing else', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 4000 });
   await page.goto(`${server.url}tcp-handshake/`);
   await expect(page.getByRole('cell', { name: 'SYN' })).toBeVisible();
+  // A widget's text is in a document of its own, which takes the note's size.
+  await expect(page.getByRole('status')).toHaveCount(0);
+  const widgetText = () => page.frames().find((frame) => frame.url().includes('/sized.html'))!.evaluate(() => getComputedStyle(document.documentElement).fontSize);
+  expect(await widgetText()).toBe('18px');
   // The elements are kept on the page, since opening the settings adds elements of its own.
   await page.evaluate(() => {
     // Text in a drawing, such as a diagram, shows at its font size times the drawing's scale.
@@ -257,6 +269,7 @@ test('the reader\'s text size scales everything in the note column and nothing e
   await larger.click();
   await larger.click();
   await expect(page.getByRole('group', { name: 'ขนาดตัวอักษร' }).locator('output')).toHaveText('120%');
+  await expect.poll(widgetText).toBe('21.6px');
   const wrong = await page.evaluate(() => {
     // Text in a drawing, such as a diagram, shows at its font size times the drawing's scale.
     const size = (element: Element, pseudo?: string) => {
@@ -277,11 +290,15 @@ const readingPlaces = [
   ['a paragraph', (page: Page) => page.getByText(/^ย่อหน้าที่ 40 /)],
   ['a callout', (page: Page) => page.getByText(/^ย่อหน้าในกล่อง /)],
   ['a diagram', (page: Page) => page.locator('figure svg[aria-roledescription]')],
+  ['a widget', (page: Page) => page.locator('iframe[title="widget sized"]')],
 ] as const;
 for (const [where, find] of readingPlaces) {
   test(`changing the text size keeps the text at the top of the screen in place, in ${where}`, async ({ page }) => {
     await page.goto(`${server.url}reading/`);
     const paragraph = find(page);
+    // A widget loads once it is near the screen, and takes its height then.
+    await paragraph.scrollIntoViewIfNeeded();
+    await expect(paragraph.locator('xpath=..')).not.toHaveClass(/is-loading/);
     // A third of the paragraph is above the top bar's edge, where the reader's eyes are.
     await paragraph.evaluate((element) => {
       const box = element.getBoundingClientRect();
@@ -295,8 +312,9 @@ for (const [where, find] of readingPlaces) {
     await page.getByRole('button', { name: 'ตั้งค่าการแสดงผล' }).click();
     await page.getByRole('button', { name: 'เพิ่มขนาดตัวอักษร' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-text-size', '110');
+    // A widget takes its new height a moment after the page.
+    await expect.poll(async () => (await place()).height).toBeGreaterThan(before.height);
     const after = await place();
-    expect(after.height).toBeGreaterThan(before.height);
     // The same point of the paragraph is at the edge, to within 4px.
     expect(Math.abs(after.into - (before.into / before.height) * after.height)).toBeLessThan(4);
   });

@@ -29,7 +29,7 @@ const listeners = new Set<() => void>();
 
 // A #fragment can only be scrolled to once its page has loaded what it shows.
 let hashPending = location.hash !== '';
-/** Stops keeping the heading a link led to in place, while one is kept. */
+/** Stops holding the reader's place, while it is held. */
 let letGo: (() => void) | undefined;
 
 function navigate(href: string): void {
@@ -48,21 +48,22 @@ export function scrollToHash(): void {
   const target = id ? document.getElementById(id) : null;
   if (target === null) return;
   target.scrollIntoView();
-  keepInPlace(target);
-}
-
-/**
- * Keeps the element where it is on the screen while what is above it settles its size, such as a widget that takes
- * its height once its document has loaded, until the reader scrolls, presses a key or touches the page, or another
- * page shows. Browsers keep the place only for a change above the top of the screen, and the element can be lower.
- */
-function keepInPlace(target: HTMLElement): void {
   const top = target.getBoundingClientRect().top;
-  const observer = new ResizeObserver(() => {
-    if (!target.isConnected) return letGo?.();
+  holdPlace(target, () => {
     const moved = target.getBoundingClientRect().top - top;
     if (moved !== 0) window.scrollBy(0, moved);
   });
+}
+
+/**
+ * Runs restore, which scrolls the anchor back to where the reader sees it, whenever the page changes size while it
+ * settles, such as a widget that takes its height once its document has loaded, or again for a new text size; until
+ * the reader scrolls, presses a key or touches the page, or another page shows. Browsers keep the place only for a
+ * change above the top of the screen, and the anchor can be lower, or grow itself.
+ */
+export function holdPlace(anchor: Element, restore: () => void): void {
+  letGo?.();
+  const observer = new ResizeObserver(() => (anchor.isConnected ? restore() : letGo?.()));
   observer.observe(document.body);
   const endings = ['wheel', 'touchstart', 'keydown', 'pointerdown', 'popstate'];
   const stop = () => {
