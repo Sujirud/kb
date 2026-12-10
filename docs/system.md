@@ -7,7 +7,8 @@ How kb is built, and the rules for changing anything outside `notes/`. Get the o
 ```
 notes/                  the knowledge base (see docs/writing.md)
 components/<name>/      one folder per component a note can use as a tag or a code fence (see Components)
-vendor/<name>.js        a library that widgets can load, one file each (see Widgets); adding one needs the owner's approval
+vendor/<name>.js        a library that widgets can load, one file each (see Widgets), as published, under a comment with its version, source and licence;
+                        adding one needs the owner's approval
 packages/core/          parse, check and format notes: frontmatter, Markdoc, headings, tags, the vault model, document blocks
 packages/app/src/       the React app, built by Vite into packages/app/dist/
 packages/app/node/      the app's Node side: NodeVault, the registry for Node, the local server, widget documents, the app build, the public site build
