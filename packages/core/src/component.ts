@@ -35,6 +35,8 @@ export interface ViewProps<A = Record<string, unknown>, C = KbNode[], R = unknow
    * libraries in vendor/ that the attributes of the "libraries" kind ask for.
    */
   documentUrl(attribute: string): string;
+  /** The URL of the file in the note's folder that an attribute names, such as a widget's data; it changes when the file does. */
+  fileUrl(attribute: string): string;
   /**
    * The app's error box, for a view to show in its place when its content cannot be shown, such as a diagram with
    * a syntax error: a Thai title, the English message, and the line of the problem from 1, within the content or,

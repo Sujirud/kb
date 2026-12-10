@@ -1,6 +1,7 @@
-// The helper in every widget document. It tells the app, through postMessage, how tall the widget is and what goes
+// The helper in every widget document. It gives the widget `kb`, through which it gets its data and the page's theme
+// and text size from the app, and draws itself for paper; and it tells the app how tall the widget is and what goes
 // wrong in it, so the app sizes the frame and shows an error box. The document's origin is opaque, so messages go to
-// any origin, and the app takes them only from this frame.
+// any origin, and each side takes them only from the other's window.
 (() => {
   'use strict';
   const post = (message) => parent.postMessage({ kb: 1, ...message }, '*');
@@ -88,13 +89,91 @@
     }
   };
 
-  // The height goes to the app once the fonts have loaded, so the frame shows the widget as it will stay, and then
-  // after every change, at most every 50 ms. A timer, not an animation frame: browsers pause those in a frame that
-  // is off the screen.
+  // A callback the helper runs itself has its error reported, and the others still run.
+  const run = (callback, value) => {
+    try {
+      callback(value);
+    } catch (error) {
+      report(error);
+    }
+  };
+  const callbacks = { theme: [], data: [] };
+  // The theme and the data, once the app has sent them; a callback added later gets them at once.
+  const latest = {};
+  const deliver = (type, value) => {
+    latest[type] = value;
+    for (const callback of callbacks[type]) run(callback, value);
+  };
+  const root = document.documentElement;
+  let themed;
+  const firstTheme = new Promise((resolve) => (themed = resolve));
+  // The theme's colours are tokens on the root, and rem follows the size of the note's text.
+  const applyTheme = (theme) => {
+    root.dataset.theme = theme.mode;
+    root.style.fontSize = `${theme.fontSize}px`;
+    deliver('theme', theme);
+    themed();
+  };
+
+  let exporter;
+  const needsFunction = (name, callback) => {
+    if (typeof callback !== 'function') throw new TypeError(`kb.${name} needs a function.`);
+  };
+  const register = (type, name) => (callback) => {
+    needsFunction(name, callback);
+    callbacks[type].push(callback);
+    if (type in latest) run(callback, latest[type]);
+  };
+  window.kb = Object.freeze({
+    onData: register('data', 'onData'),
+    onTheme: register('theme', 'onTheme'),
+    onExport(callback) {
+      needsFunction('onExport', callback);
+      exporter = callback;
+    },
+  });
+
+  // The widget as it is now, drawn in the light theme for paper. The theme changes and changes back within one
+  // task, so the page never paints it.
+  const picture = () => {
+    if (exporter === undefined) return null;
+    const shown = latest.theme;
+    const relight = shown !== undefined && shown.mode !== 'light';
+    if (relight) applyTheme(Object.freeze({ ...shown, mode: 'light' }));
+    try {
+      const image = exporter();
+      if (typeof image === 'string' && (/^\s*<svg[\s>]/.test(image) || image.startsWith('data:image/png;base64,'))) return image;
+      report('kb.onExport needs a function that returns an <svg> element as text or a PNG data URL.');
+    } catch (error) {
+      report(error);
+    } finally {
+      if (relight) applyTheme(shown);
+    }
+    return null;
+  };
+
+  add.call(window, 'message', (event) => {
+    const message = event.data;
+    if (event.source !== parent || message?.kb !== 1) return;
+    if (message.type === 'theme' && ['light', 'dark'].includes(message.mode) && Number.isFinite(message.fontSize) && message.fontSize > 0) {
+      const shown = latest.theme;
+      // The widget redraws only for a theme or size it is not showing.
+      if (shown?.mode === message.mode && shown.fontSize === message.fontSize) return;
+      applyTheme(Object.freeze({ mode: message.mode, fontSize: message.fontSize }));
+    } else if (message.type === 'data' && 'data' in message) {
+      deliver('data', message.data);
+    } else if (message.type === 'export') {
+      post({ type: 'export', image: picture() });
+    }
+  });
+
+  // The height goes to the app once the widget has its theme and the fonts have loaded, so the frame shows the
+  // widget as it will stay, and then after every change, at most every 50 ms. A timer, not an animation frame:
+  // browsers pause those in a frame that is off the screen.
   let timer = 0;
   const measure = () => {
     clearTimeout(timer);
-    timer = setTimeout(() => post({ type: 'height', height: Math.ceil(document.documentElement.getBoundingClientRect().height) }), 50);
+    timer = setTimeout(() => post({ type: 'height', height: Math.ceil(root.getBoundingClientRect().height) }), 50);
   };
 
   // A slider's filled part is as long as its value, which the base styles read from --p.
@@ -106,11 +185,13 @@
   const isSlider = (target) => target instanceof HTMLInputElement && target.type === 'range';
   add.call(document, 'input', (event) => isSlider(event.target) && fill(event.target), true);
 
+  // By now the widget's script has run and asked for what it needs, so the app may send it.
   add.call(document, 'DOMContentLoaded', () => {
     // A document the app could not make from the widget file says why on its root.
-    const problem = document.documentElement.dataset.kbError;
+    const problem = root.dataset.kbError;
     if (problem) report(problem);
     document.querySelectorAll('input[type="range"]').forEach(fill);
-    document.fonts.ready.then(() => new ResizeObserver(measure).observe(document.documentElement));
+    post({ type: 'ready' });
+    firstTheme.then(() => document.fonts.ready).then(() => new ResizeObserver(measure).observe(root));
   });
 })();

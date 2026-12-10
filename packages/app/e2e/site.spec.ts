@@ -16,12 +16,13 @@ test.beforeAll(async () => {
   // A component's view and stylesheet load apart from the main chunk, as Mermaid does for the note's diagram, and
   // must be found under the base path too.
   await appendFile(path.join(vault, 'notes/networking/tcp-handshake/index.md'), '\n{% callout %}\nกล่องท้ายโน้ต\n{% /callout %}\n');
-  // A widget, whose document and library are files under the base path too.
+  // A widget, whose document, library and data are files under the base path too.
   await mkdir(path.join(vault, 'vendor'));
   await writeFile(path.join(vault, 'vendor/double.js'), 'window.double = (x) => 2 * x;\n');
   await mkdir(path.join(vault, 'notes/networking/tcp-handshake/widgets'));
-  await writeFile(path.join(vault, 'notes/networking/tcp-handshake/widgets/answer.html'), '<p id="out"></p>\n<script>\n  document.getElementById(\'out\').textContent = `สองเท่าคือ ${double(21)}`;\n</script>\n');
-  await appendFile(path.join(vault, 'notes/networking/tcp-handshake/index.md'), '\n{% widget src="widgets/answer.html" libs=["double"] height=60 %}\nคำตอบ\n{% /widget %}\n');
+  await writeFile(path.join(vault, 'notes/networking/tcp-handshake/widgets/answer.html'), '<p id="out"></p>\n<script>\n  kb.onData((rows) => (document.getElementById(\'out\').textContent = `สองเท่าคือ ${double(Number(rows[0].x))}`));\n</script>\n');
+  await writeFile(path.join(vault, 'notes/networking/tcp-handshake/answer.csv'), 'x\n21\n');
+  await appendFile(path.join(vault, 'notes/networking/tcp-handshake/index.md'), '\n{% widget src="widgets/answer.html" libs=["double"] data="answer.csv" height=60 %}\nคำตอบ\n{% /widget %}\n');
   await mkdir(path.join(vault, 'notes/networking/udp-draft'));
   await writeFile(path.join(vault, 'notes/networking/udp-draft/index.md'), '---\ntitle: UDP draft\nsummary: s\ndraft: true\n---\n');
   await buildSite({ vault: new NodeVault(vault), outDir: path.join(root, 'site'), base: '/kb/' });

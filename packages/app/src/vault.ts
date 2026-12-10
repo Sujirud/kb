@@ -68,9 +68,16 @@ function revisionOf(path: string): number {
   return revision;
 }
 
-/** The newest revision of files under notes/, for what shows those files: it moves only when one of them changes. */
-export function useRevision(...paths: string[]): number {
-  return useSyncExternalStore(onChange, () => Math.max(0, ...paths.map(revisionOf)));
+/** The revision of a file under notes/, for what shows the file: it moves only when the file changes. */
+export function useRevision(path: string): number {
+  return useSyncExternalStore(onChange, () => revisionOf(path));
+}
+
+/** The revision of each file, as useRevision gives it, for what shows files that change apart. */
+export function useRevisions(paths: string[]): number[] {
+  // The snapshot must stay the same value while nothing changes, so the revisions travel as one string.
+  const revisions = useSyncExternalStore(onChange, () => paths.map(revisionOf).join(' '));
+  return revisions === '' ? [] : revisions.split(' ').map(Number);
 }
 
 /** How many batches of changes have arrived, for what depends on every note, such as the note list. */

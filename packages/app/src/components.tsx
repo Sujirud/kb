@@ -79,6 +79,7 @@ interface TagProps {
   node: KbNode;
   markdown: (nodes: KbNode[]) => ReactNode;
   documentUrl: (attribute: string) => string;
+  fileUrl: (attribute: string) => string;
 }
 
 /** A component's tag or fence, shown by the component's view, or by an error box when it cannot be. */
@@ -93,7 +94,7 @@ export function ComponentTag(props: TagProps) {
 
 const failed = (component: SomeComponent) => `องค์ประกอบ ${component.name} แสดงไม่ได้`;
 
-function ComponentView({ component, node, markdown, documentUrl }: TagProps) {
+function ComponentView({ component, node, markdown, documentUrl, fileUrl }: TagProps) {
   const { path, issues } = useContext(NoteFile);
   const [theme] = useRootPref<Theme>('theme', 'light');
   // kb check reports why a use cannot be shown at the tag or inside it, in the words an author fixes it by.
@@ -122,7 +123,7 @@ function ComponentView({ component, node, markdown, documentUrl }: TagProps) {
       : `${node.files?.[file] ?? path}${line === undefined ? '' : `:${line}`}`;
     return <ErrorBox title={title} message={message} where={where} />;
   };
-  return <View data={data} markdown={markdown} theme={theme} documentUrl={documentUrl} errorBox={errorBox} />;
+  return <View data={data} markdown={markdown} theme={theme} documentUrl={documentUrl} fileUrl={fileUrl} errorBox={errorBox} />;
 }
 
 /** Shows an error box in place of a component that throws, so the rest of the note still shows. */

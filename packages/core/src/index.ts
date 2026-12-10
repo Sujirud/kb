@@ -16,6 +16,7 @@ export {
   type Theme,
   type ViewProps,
 } from './component.ts';
+export { CsvError, parseCsv } from './csv.ts';
 export { toDocBlocks, type DocBlock, type Inline } from './document.ts';
 export type { FileReference } from './files.ts';
 export { editTagAttributes, format } from './format.ts';

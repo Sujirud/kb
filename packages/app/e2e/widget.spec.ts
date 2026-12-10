@@ -52,6 +52,56 @@ const files: Record<string, string> = {
 </script>
 `,
   'edited.html': '<p id="out">แบบแรก</p>\n',
+  // Shows each row it gets and how many times it has got them, which a document loaded again would count from one.
+  'rows.html': `<p id="out"></p>
+<p id="calls"></p>
+<script>
+  let calls = 0;
+  kb.onData((rows) => {
+    calls++;
+    document.getElementById('out').textContent = rows.map((row) => \`\${row.name}=\${row.value}\`).join(' ');
+    document.getElementById('calls').textContent = \`ครั้งที่ \${calls}\`;
+  });
+</script>
+`,
+  'json.html': `<p id="out"></p>
+<script>
+  kb.onData((value) => (document.getElementById('out').textContent = JSON.stringify(value)));
+</script>
+`,
+  // Shows the theme it gets, and says when a message that is not the app's reaches it too.
+  'theme.html': `<p id="theme"></p>
+<p id="heard"></p>
+<script>
+  kb.onTheme((theme) => (document.getElementById('theme').textContent = \`\${theme.mode} \${theme.fontSize}\`));
+  addEventListener('message', (event) => {
+    if (event.data?.fontSize === 40) document.getElementById('heard').textContent = 'ได้ข้อความปลอม';
+  });
+</script>
+`,
+  // Posts what is not its to post: a theme to every frame of the page, a height that is no number, and its own error.
+  'noisy.html': `<button id="b" type="button">ส่ง</button>
+<script>
+  document.getElementById('b').addEventListener('click', () => {
+    for (let i = 0; i < parent.frames.length; i++) parent.frames[i].postMessage({ kb: 1, type: 'theme', mode: 'dark', fontSize: 40 }, '*');
+    parent.postMessage({ kb: 1, type: 'height', height: 'tall' }, '*');
+    parent.postMessage({ kb: 1, type: 'error', message: 'จาก noisy' }, '*');
+  });
+</script>
+`,
+  // A bar in the theme's colour, and the same bar for paper.
+  'paper.html': `<svg id="chart" viewBox="0 0 100 20"><rect id="bar" width="100" height="20"/></svg>
+<script>
+  const bar = document.getElementById('bar');
+  kb.onTheme(() => bar.setAttribute('fill', getComputedStyle(document.documentElement).getPropertyValue('--bar').trim()));
+  kb.onExport(() => document.getElementById('chart').outerHTML);
+</script>
+`,
+  'no-picture.html': `<p>ไม่มีภาพ</p>
+<script>
+  kb.onExport(() => 42);
+</script>
+`,
   // Asks another site for a page and a picture, and says what came of each.
   'network.html': `<p id="out"></p>
 <script>
@@ -65,7 +115,14 @@ const files: Record<string, string> = {
 `,
 };
 
-const widget = (file: string, height: number, libs = '') => `{% widget src="widgets/${file}" height=${height}${libs} %}\nคำบรรยายของ ${file}\n{% /widget %}`;
+const widget = (file: string, height: number, more = '') => `{% widget src="widgets/${file}" height=${height}${more} %}\nคำบรรยายของ ${file}\n{% /widget %}`;
+
+/** Data files, in every note's data/ folder. */
+const data: Record<string, string> = {
+  'rows.csv': 'name,value\n"ไทย, ลาว",1\nสอง,2\n',
+  'value.json': '{"loss": [0, 10], "unit": "%"}\n',
+  'broken.csv': 'name,value\nหนึ่ง,1\nสอง,2,000\n',
+};
 
 test.beforeAll(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'kb-widget-'));
@@ -84,11 +141,19 @@ test.beforeAll(async () => {
     ],
     offline: [widget('network.html', 60)],
     editing: [widget('edited.html', 60)],
+    data: [
+      widget('rows.html', 60, ' data="data/rows.csv"'),
+      widget('json.html', 60, ' data="data/value.json"'),
+      widget('rows.html', 60, ' data="data/broken.csv"'),
+    ],
+    themes: [widget('theme.html', 60), widget('noisy.html', 60), widget('paper.html', 60), widget('no-picture.html', 60)],
   };
   for (const [slug, uses] of Object.entries(notes)) {
     const note = path.join(root, 'notes/misc', slug);
     await mkdir(path.join(note, 'widgets'), { recursive: true });
     for (const [name, text] of Object.entries(files)) await writeFile(path.join(note, 'widgets', name), text);
+    await mkdir(path.join(note, 'data'));
+    for (const [name, text] of Object.entries(data)) await writeFile(path.join(note, 'data', name), text);
     await writeFile(path.join(note, 'index.md'), `---\ntitle: ${slug}\nsummary: s\n---\n\nก่อน widget\n\n${uses.join('\n\n')}\n\nหลัง widget\n`);
   }
   server = await startServer({ vault: new NodeVault(root), port: 0 });
@@ -182,4 +247,82 @@ test('a widget loads again when its file changes', async ({ page }) => {
   await expect(out).toHaveText('แบบแรก');
   await writeFile(path.join(root, 'notes/misc/editing/widgets/edited.html'), '<p id="out">แบบที่สอง</p>\n');
   await expect(out).toHaveText('แบบที่สอง');
+});
+
+test('a widget gets the rows of its CSV file or what its JSON file holds, and gets them again when the file changes', async ({ page }) => {
+  await openWidgets(page, 'data');
+  const [rows, json] = [page.frameLocator('iframe[title="widget rows"]'), page.frameLocator('iframe[title="widget json"]')];
+  await expect(rows.locator('#out')).toHaveText('ไทย, ลาว=1 สอง=2');
+  await expect(json.locator('#out')).toHaveText('{"loss":[0,10],"unit":"%"}');
+  const box = page.getByRole('alert');
+  await expect(box).toContainText('อ่านข้อมูลของ widget ไม่ได้');
+  await expect(box).toContainText('The row on line 3 has 3 values, but the header row names 2 columns.');
+  await expect(box).toContainText('notes/misc/data/data/broken.csv:3');
+
+  await expect(rows.locator('#calls')).toHaveText('ครั้งที่ 1');
+  await writeFile(path.join(root, 'notes/misc/data/data/rows.csv'), 'name,value\nสาม,3\n');
+  await expect(rows.locator('#out')).toHaveText('สาม=3');
+  // The same document got the new rows: one loaded again would count from one.
+  await expect(rows.locator('#calls')).toHaveText('ครั้งที่ 2');
+});
+
+test('a widget takes the page\'s theme and text size, and its text is the size of the note\'s', async ({ page }) => {
+  await openWidgets(page, 'themes');
+  const frame = page.frameLocator('iframe[title="widget theme"]');
+  const document = () => page.frames().find((f) => f.url().includes('/theme.html'))!;
+  const look = async () => ({
+    page: await page.locator('main.note').evaluate((note) => ({ color: getComputedStyle(note).color, fontSize: getComputedStyle(note).fontSize })),
+    widget: await document().evaluate(() => {
+      const root = window.document.documentElement;
+      return { color: getComputedStyle(window.document.body).color, fontSize: getComputedStyle(root).fontSize, scheme: getComputedStyle(root).colorScheme };
+    }),
+  });
+  const matches = async (scheme: string) => {
+    const { page: outside, widget } = await look();
+    expect(widget).toEqual({ ...outside, scheme });
+  };
+
+  await expect(frame.locator('#theme')).toHaveText('light 18');
+  await matches('light');
+  await page.getByRole('button', { name: 'เปลี่ยนเป็นโหมดมืด' }).click();
+  await expect(frame.locator('#theme')).toHaveText('dark 18');
+  // A frame in another colour scheme than the page's would be painted opaque.
+  await matches('dark');
+  await page.getByRole('button', { name: 'ตั้งค่าการแสดงผล' }).click();
+  await page.getByRole('button', { name: 'เพิ่มขนาดตัวอักษร' }).click();
+  await expect(frame.locator('#theme')).toHaveText('dark 19.8');
+  await matches('dark');
+  await page.setViewportSize({ width: 390, height: 2400 });
+  await expect(frame.locator('#theme')).toHaveText('dark 18.7');
+  await matches('dark');
+});
+
+test('a widget takes messages only from its own document in the helper\'s shape, and its document only from the page', async ({ page }) => {
+  await openWidgets(page, 'themes');
+  await page.evaluate(() => postMessage({ kb: 1, type: 'error', message: 'จากหน้าเว็บ' }, '*'));
+  await page.frameLocator('iframe[title="widget noisy"]').getByRole('button').click();
+
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await expect(page.getByRole('alert')).toContainText('จาก noisy');
+  await expect(page.getByRole('alert')).toContainText('notes/misc/themes/widgets/noisy.html');
+  const theme = page.frameLocator('iframe[title="widget theme"]');
+  await expect(theme.locator('#heard')).toHaveText('ได้ข้อความปลอม');
+  await expect(theme.locator('#theme')).toHaveText('light 18');
+});
+
+test('asked for its picture, a widget draws itself in the light theme for paper, and the reader keeps seeing the page\'s', async ({ page }) => {
+  await openWidgets(page, 'themes');
+  await page.getByRole('button', { name: 'เปลี่ยนเป็นโหมดมืด' }).click();
+  const fill = () => page.frameLocator('iframe[title="widget paper"]').locator('#bar').getAttribute('fill');
+  await expect.poll(fill).toBe('#77747E');
+  const picture = (title: string) => page.evaluate((title) => new Promise<unknown>((resolve) => {
+    const frame = document.querySelector<HTMLIFrameElement>(`iframe[title="${title}"]`)!;
+    addEventListener('message', (event) => event.source === frame.contentWindow && event.data?.type === 'export' && resolve(event.data.image));
+    frame.contentWindow!.postMessage({ kb: 1, type: 'export' }, '*');
+  }), title);
+
+  expect(await picture('widget paper')).toBe('<svg id="chart" viewBox="0 0 100 20"><rect id="bar" width="100" height="20" fill="#948D80"></rect></svg>');
+  expect(await fill()).toBe('#77747E');
+  expect(await picture('widget no-picture')).toBeNull();
+  await expect(page.getByRole('alert')).toContainText('kb.onExport needs a function that returns an <svg> element as text or a PNG data URL.');
 });

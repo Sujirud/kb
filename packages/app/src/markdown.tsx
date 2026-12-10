@@ -1,8 +1,8 @@
 import { componentOf, type KbNode, type Note, type SomeComponent } from '@kb/core';
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import { ComponentTag, NoteFile, registry } from './components.tsx';
-import { fileUrl, useRevision, widgetUrl } from './vault.ts';
-import { widgetFiles, widgetLibraries } from './widgets.ts';
+import { fileUrl, useRevision, useRevisions, widgetUrl } from './vault.ts';
+import { widgetLibraries } from './widgets.ts';
 
 /** The body of a note as React elements. A component's tag or fence is shown by its view; any other tag shows its content. */
 export function NoteBody({ note }: { note: Note }) {
@@ -86,16 +86,28 @@ const optional = (value: unknown) => (typeof value === 'string' && value !== '' 
 const align = (value: unknown): CSSProperties | undefined =>
   value === 'left' || value === 'center' || value === 'right' ? { textAlign: value } : undefined;
 
-/** A component's tag or fence, with the documents of the widgets it names, which load again when their files change. */
+/**
+ * A component's tag or fence, with the URLs of the files in the note's folder that its attributes name. Each URL
+ * changes only when its own file does, so a widget's document loads again for its HTML file and not for its data.
+ */
 function VaultComponent({ component, node }: { component: SomeComponent; node: KbNode }) {
-  const files = widgetFiles(component, node);
-  const revision = useRevision(...Object.values(files));
-  const documentUrl = (attribute: string) => {
-    const file = files[attribute];
-    if (file === undefined) throw new Error(`The ${attribute} attribute names no HTML file in the note's folder.`);
-    return widgetUrl(file, widgetLibraries(component, node), revision);
+  const files = Object.entries(node.files ?? {});
+  const revisions = useRevisions(files.map(([, path]) => path));
+  const file = (attribute: string) => {
+    const at = files.findIndex(([name]) => name === attribute);
+    if (at === -1) throw new Error(`The ${attribute} attribute names no file in the note's folder.`);
+    return { path: files[at][1], revision: revisions[at] };
   };
-  return <ComponentTag component={component} node={node} markdown={nodes} documentUrl={documentUrl} />;
+  const documentUrl = (attribute: string) => {
+    const { path, revision } = file(attribute);
+    if (!path.endsWith('.html')) throw new Error(`The ${attribute} attribute names no HTML file.`);
+    return widgetUrl(path, widgetLibraries(component, node), revision);
+  };
+  const noteFileUrl = (attribute: string) => {
+    const { path, revision } = file(attribute);
+    return fileUrl(path, revision);
+  };
+  return <ComponentTag component={component} node={node} markdown={nodes} documentUrl={documentUrl} fileUrl={noteFileUrl} />;
 }
 
 /** A picture from the vault, fetched again only when its own file changes. */
