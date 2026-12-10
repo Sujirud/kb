@@ -22,7 +22,7 @@ export interface NoteSummary {
 export interface Note extends NoteSummary {
   body: KbNode;
   headings: Heading[];
-  /** The files in the note's folder that its pictures use. */
+  /** The files the note uses: those in its folder that its pictures and tags name, and libraries in vendor/. */
   files: FileReference[];
   issues: Issue[];
 }
@@ -33,7 +33,7 @@ export function parse(path: string, stored: string, registry: Registry): Note {
   const { frontmatter, issues: frontmatterIssues } = readFrontmatter(path, text);
   const { body, issues: bodyIssues } = parseBody(path, text);
   const headings = resolveHeadings(body);
-  const { files, issues: fileIssues } = resolveFiles(path, body, text);
+  const { files, issues: fileIssues } = resolveFiles(path, body, text, registry);
   const issues = [...frontmatterIssues, ...bodyIssues, ...tagIssues(path, text, body, registry), ...indentIssues(path, text, body), ...fileIssues];
   return { ...placeOf(path), frontmatter, body, headings, files, issues };
 }

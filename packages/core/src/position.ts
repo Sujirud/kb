@@ -1,3 +1,5 @@
+import type { KbNode } from './markdoc.ts';
+
 /** A 1-based line and column in a note's text; columns count JavaScript code units, so a Thai letter is one. */
 export interface Position {
   line: number;
@@ -25,4 +27,24 @@ export function locate(lines: string[], start: number, end: number, pattern: Reg
 /** Text that a RegExp matches as written. */
 export function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Where the tag opens, on the first line of its node. */
+export function tagAt(lines: string[], node: KbNode): Position {
+  const line = lines[node.loc.start - 1] ?? '';
+  const at = line.search(new RegExp(`\\{%\\s*${escapeRegExp(node.name ?? '')}(?![\\w-])`));
+  return { line: node.loc.start, col: (at >= 0 ? at : Math.max(0, line.indexOf('{%'))) + 1 };
+}
+
+/** Where `key=` is written in the opening tag, which may run over several lines; the tag itself when it is not found. */
+export function attributeAt(lines: string[], node: KbNode, key: string): Position {
+  // Markdoc reads #id, .class and an unnamed value as attributes too, so those have no "key=" to find.
+  const pattern = new RegExp(`(?<![\\w$-])${escapeRegExp(key)}\\s*=`);
+  for (let line = node.loc.start; line <= node.loc.end; line++) {
+    const text = lines[line - 1] ?? '';
+    const at = text.search(pattern);
+    if (at >= 0) return { line, col: at + 1 };
+    if (text.includes('%}')) break;
+  }
+  return tagAt(lines, node);
 }

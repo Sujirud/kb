@@ -65,17 +65,17 @@ describe('parse', () => {
       '![ขึ้นไป](../up.svg)\n\n![จากราก](/root.svg)\n\n![เว็บอื่น](https://example.org/web.png)\n',
     );
     expect(files).toEqual([
-      { path: 'notes/net/tcp/one.svg', line: 5, col: 14 },
-      { path: 'notes/net/tcp/assets/two.svg', line: 5, col: 34 },
-      { path: 'notes/net/tcp/three.svg', line: 6, col: 16 },
+      { path: 'notes/net/tcp/one.svg', kind: 'image', line: 5, col: 14 },
+      { path: 'notes/net/tcp/assets/two.svg', kind: 'image', line: 5, col: 34 },
+      { path: 'notes/net/tcp/three.svg', kind: 'image', line: 6, col: 16 },
     ]);
-    expect(find(body, 'image')?.attributes.file).toBe('notes/net/tcp/one.svg');
+    expect(find(body, 'image')?.files?.src).toBe('notes/net/tcp/one.svg');
     expect(issues.map((i) => [i.rule, i.line, i.col])).toEqual([
       ['file/outside-note', 8, 11],
       ['file/outside-note', 10, 11],
       ['file/outside-note', 12, 13],
     ]);
-    expect(find(parse('notes/net/tcp/index.md', '![ขึ้นไป](../up.svg)\n', none).body, 'image')?.attributes.file).toBeUndefined();
+    expect(find(parse('notes/net/tcp/index.md', '![ขึ้นไป](../up.svg)\n', none).body, 'image')?.files).toBeUndefined();
   });
 
   test('reads a file stored with a byte order mark and CRLF or CR line ends as the same file with LF', () => {

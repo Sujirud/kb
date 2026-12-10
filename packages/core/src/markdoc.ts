@@ -18,6 +18,11 @@ export interface KbNode {
   loc: Range;
   /** The lines of the opening tag, for a tag on lines of its own; a tag inside a paragraph has none. */
   open?: Range;
+  /**
+   * The vault path of each attribute that names a file in the note's folder, such as an image's src, once core has
+   * found that the path stays inside the folder; kb check reports any other.
+   */
+  files?: Record<string, string>;
 }
 
 /** Parses the whole note text, frontmatter included, so line numbers match the file. */

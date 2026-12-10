@@ -45,7 +45,7 @@ function render(node: KbNode, key: number): ReactNode {
     case 'image': {
       const label = { alt: String(a.alt ?? ''), title: optional(a.title) };
       // Core gives a file only to a picture in the note's folder; kb check reports any other, which shows its alt text.
-      return typeof a.file === 'string' ? <VaultImage key={key} path={a.file} {...label} /> : <img key={key} {...label} />;
+      return node.files?.src !== undefined ? <VaultImage key={key} path={node.files.src} {...label} /> : <img key={key} {...label} />;
     }
     case 'list':
       return a.ordered ? <ol key={key}>{inner()}</ol> : <ul key={key}>{inner()}</ul>;

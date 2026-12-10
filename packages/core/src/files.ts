@@ -1,49 +1,78 @@
+import type { Registry } from './component.ts';
 import { error, type Issue } from './issue.ts';
 import type { KbNode } from './markdoc.ts';
-import { escapeRegExp, locate, type Position } from './position.ts';
+import { attributeAt, escapeRegExp, locate, type Position } from './position.ts';
 
-/** A file in the note's folder that the note uses, such as a picture, and where the note names it. */
+/** A file the note uses, and where the note names it. */
 export interface FileReference {
-  /** The vault path of the file. */
+  /** The vault path of the file: one in the note's folder, or vendor/<name>.js for a library. */
   path: string;
+  /** What names it: a picture, an attribute of a tag, or a name in a tag's list of libraries. */
+  kind: 'image' | 'file' | 'library';
   line: number;
   col: number;
 }
 
 const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
-const TO_ASSETS = 'for example into assets/, and use a path from there.';
 
 /**
- * Lists the files a note's pictures point to and stores each one's vault path on its node as `file`.
- * The website publishes only the files in the note's own folder, so a picture from another website, from the
- * root, or from outside the folder gets no file and an issue instead.
+ * Lists the files a note uses: those its pictures show and its tags' attributes name, as their components declare,
+ * and the libraries in vendor/ that its tags ask for. The vault path of each file in the note's folder goes on its
+ * node, in `files` by attribute. The website publishes only the files in the note's own folder, so a path to another
+ * website, from the root, or out of the folder gets no file and an issue instead.
  */
-export function resolveFiles(notePath: string, body: KbNode, text: string): { files: FileReference[]; issues: Issue[] } {
+export function resolveFiles(notePath: string, body: KbNode, text: string, registry: Registry): { files: FileReference[]; issues: Issue[] } {
   const folder = notePath.slice(0, notePath.lastIndexOf('/'));
   const lines = text.split('\n');
   const files: FileReference[] = [];
   const issues: Issue[] = [];
-  const visit = (node: KbNode): void => {
-    node.children.forEach(visit);
-    if (node.type !== 'image') return;
-    const src = String(node.attributes.src ?? '');
-    const { line, col } = position(lines, node, src);
-    const inside = URL_SCHEME.test(src) ? undefined : insideFolder(src);
+
+  const inFolder = (node: KbNode, attribute: string, written: string, at: Position, kind: 'image' | 'file') => {
+    const noun = kind === 'image' ? 'Image' : 'File';
+    const into = kind === 'image' ? "into this note's folder, for example into assets/, and use a path from there." : "into this note's folder and use a path from there.";
+    if (URL_SCHEME.test(written)) {
+      issues.push(error(notePath, at.line, at.col, 'file/outside-note', `${noun} "${written}" is on another website, which the app blocks.`,
+        `Save the ${kind === 'image' ? 'image' : 'file'} ${into}`));
+      return;
+    }
+    const inside = insideFolder(written);
     if (inside === undefined) {
-      issues.push(URL_SCHEME.test(src)
-        ? error(notePath, line, col, 'file/outside-note', `Image "${src}" is on another website, which the app blocks.`, `Save the image into this note's folder, ${TO_ASSETS}`)
-        : error(notePath, line, col, 'file/outside-note', `Image "${src}" is outside this note's folder, so the website does not publish it.`, `Copy the file into this note's folder, ${TO_ASSETS}`));
+      issues.push(error(notePath, at.line, at.col, 'file/outside-note', `${noun} "${written}" is outside this note's folder, so the website does not publish it.`,
+        `Copy the file ${into}`));
       return;
     }
     const path = `${folder}/${inside}`;
-    node.attributes.file = path;
-    files.push({ path, line, col });
+    node.files = { ...node.files, [attribute]: path };
+    files.push({ path, kind, ...at });
+  };
+
+  const visit = (node: KbNode): void => {
+    node.children.forEach(visit);
+    if (node.type === 'image') {
+      const src = String(node.attributes.src ?? '');
+      inFolder(node, 'src', src, imageAt(lines, node, src), 'image');
+      return;
+    }
+    const component = node.type === 'tag' && node.name !== undefined ? registry.tags.get(node.name) : undefined;
+    for (const [attribute, kind] of Object.entries(component?.files ?? {})) {
+      const value = node.attributes[attribute];
+      // A value its schema rejects is reported as that, once, and names no file.
+      if (value === undefined || !component!.attributes.shape[attribute].safeParse(value).success) continue;
+      if (kind === 'note' && typeof value === 'string') {
+        inFolder(node, attribute, value, attributeAt(lines, node, attribute), 'file');
+      } else if (kind === 'libraries' && Array.isArray(value)) {
+        for (const name of value.filter((item) => typeof item === 'string')) {
+          const at = locate(lines, node.loc.start, node.open?.end ?? node.loc.start, new RegExp(`"${escapeRegExp(name)}"`)) ?? attributeAt(lines, node, attribute);
+          files.push({ path: `vendor/${name}.js`, kind: 'library', ...at });
+        }
+      }
+    }
   };
   visit(body);
   return { files, issues };
 }
 
-/** The path inside the note's folder, or undefined when the src starts from the root or climbs out with "..". */
+/** The path inside the note's folder, or undefined when it starts from the root or climbs out with "..". */
 function insideFolder(src: string): string | undefined {
   if (src.startsWith('/')) return undefined;
   const segments: string[] = [];
@@ -58,8 +87,8 @@ function insideFolder(src: string): string | undefined {
   return segments.length === 0 ? undefined : segments.join('/');
 }
 
-/** Where the src is written: an inline node only knows the lines of its paragraph, so look for it there. */
-function position(lines: string[], node: KbNode, src: string): Position {
+/** Where a picture's src is written: an inline node only knows the lines of its paragraph, so look for it there. */
+function imageAt(lines: string[], node: KbNode, src: string): Position {
   const at = locate(lines, node.loc.start, node.loc.end, new RegExp(escapeRegExp(`](${src}`)));
   return at ? { line: at.line, col: at.col + 2 } : { line: node.loc.start, col: 1 };
 }

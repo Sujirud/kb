@@ -13,5 +13,6 @@ describe('createRegistry', () => {
     expect(() => createRegistry({ box: { ...box, childTags: { quiz: z.object({}) } }, quiz: { ...box, name: 'quiz' } })).toThrow(
       'components/box/component.ts: child tag "quiz" has the name of a component.',
     );
+    expect(() => createRegistry({ box: { ...box, files: { src: 'note' } } })).toThrow('components/box/component.ts: files names "src", which is not one of its attributes.');
   });
 });

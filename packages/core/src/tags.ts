@@ -3,7 +3,7 @@ import { attributeInfo } from './attributes.ts';
 import { componentData, type Registry, type SomeComponent } from './component.ts';
 import { error, seeCatalog, seeGuide, type Issue } from './issue.ts';
 import type { KbNode } from './markdoc.ts';
-import { escapeRegExp, locate, type Position } from './position.ts';
+import { attributeAt, escapeRegExp, locate, tagAt, type Position } from './position.ts';
 import { closest } from './suggest.ts';
 
 /**
@@ -162,26 +162,6 @@ function describe(dynamic: Dynamic): string {
 
 function spelled(dynamic: Dynamic): string {
   return dynamic.kind === 'variable' ? `$${dynamic.name}` : `${dynamic.name}()`;
-}
-
-/** Where the tag opens, on the first line of its node. */
-function tagAt(lines: string[], node: KbNode): Position {
-  const line = lines[node.loc.start - 1] ?? '';
-  const at = line.search(new RegExp(`\\{%\\s*${escapeRegExp(node.name ?? '')}(?![\\w-])`));
-  return { line: node.loc.start, col: (at >= 0 ? at : Math.max(0, line.indexOf('{%'))) + 1 };
-}
-
-/** Where `key=` is written in the opening tag, which may run over several lines; the tag itself when it is not found. */
-function attributeAt(lines: string[], node: KbNode, key: string): Position {
-  // Markdoc reads #id, .class and an unnamed value as attributes too, so those have no "key=" to find.
-  const pattern = new RegExp(`(?<![\\w$-])${escapeRegExp(key)}\\s*=`);
-  for (let line = node.loc.start; line <= node.loc.end; line++) {
-    const text = lines[line - 1] ?? '';
-    const at = text.search(pattern);
-    if (at >= 0) return { line, col: at + 1 };
-    if (text.includes('%}')) break;
-  }
-  return tagAt(lines, node);
 }
 
 /** Zod's message as the end of a sentence. */

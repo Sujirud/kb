@@ -1,6 +1,9 @@
-import type { Registry } from './component.ts';
-import { error, type Issue } from './issue.ts';
+import { componentData, componentUses, type Registry } from './component.ts';
+import { error, seeCatalog, type Issue } from './issue.ts';
 import { parse, summarize, type Note, type NoteSummary } from './note.ts';
+import { tagAt } from './position.ts';
+import { closest } from './suggest.ts';
+import { normalizeText } from './text.ts';
 
 /** Reads files by vault-relative path with "/"; text comes back as stored, and parse and summarize normalize it. */
 export interface Vault {
@@ -12,6 +15,8 @@ export interface Vault {
 export interface VaultModel {
   /** Every file under notes/ except hidden ones. */
   files: string[];
+  /** The names of the libraries in vendor/, each the file vendor/<name>.js. */
+  libraries: string[];
   notes: Note[];
   /** The components the notes were checked against, which kb fmt also orders attributes by. */
   registry: Registry;
@@ -29,10 +34,46 @@ export function isHidden(path: string): boolean {
   return path.split('/').some((s) => s.startsWith('.'));
 }
 
+const LIBRARY = /^vendor\/([^/]+)\.js$/;
+
 export async function loadVault(vault: Vault, registry: Registry): Promise<VaultModel> {
   const files = (await vault.list('notes')).filter((path) => !isHidden(path)).sort();
-  const notes = await Promise.all(files.filter((path) => NOTE.test(path)).map(async (path) => parse(path, await vault.read(path), registry)));
-  return { files, notes, registry };
+  const existing = new Set(files);
+  const notes = await Promise.all(files.filter((path) => NOTE.test(path)).map(async (path) => {
+    const text = await vault.read(path);
+    const note = parse(path, text, registry);
+    note.issues.push(...(await fileTextIssues(note, normalizeText(text), registry, existing, vault)));
+    return note;
+  }));
+  const libraries = (await vault.list('vendor')).flatMap((path) => LIBRARY.exec(path)?.[1] ?? []).sort();
+  return { files, libraries, notes, registry };
+}
+
+/**
+ * What each component that checks the text of its files, such as a widget's script, finds in them, for each use
+ * whose attributes and content its schemas accept and whose files all exist; anything else is reported already.
+ */
+async function fileTextIssues(note: Note, text: string, registry: Registry, existing: Set<string>, vault: Vault): Promise<Issue[]> {
+  const issues: Issue[] = [];
+  const lines = text.split('\n');
+  for (const { node, component } of componentUses(note.body, registry)) {
+    if (component.checkFiles === undefined) continue;
+    let data;
+    try {
+      data = componentData(component, node);
+    } catch {
+      continue;
+    }
+    const written = Object.entries(component.files ?? {}).filter(([attribute, kind]) => kind === 'note' && node.attributes[attribute] !== undefined);
+    const paths = written.map(([attribute]) => node.files?.[attribute]);
+    if (!paths.every((path) => path !== undefined && existing.has(path))) continue;
+    const texts = Object.fromEntries(await Promise.all(written.map(async ([attribute], i) => [attribute, await vault.read(paths[i]!)] as const)));
+    const at = tagAt(lines, node);
+    for (const problem of component.checkFiles(data, texts)) {
+      issues.push(error(note.path, at.line, at.col, `${component.name}/${problem.rule}`, problem.message, seeCatalog(component.name)));
+    }
+  }
+  return issues;
 }
 
 /** Every note's path, slug and frontmatter, sorted by path; bodies are not parsed. */
@@ -43,7 +84,12 @@ export async function listNotes(vault: Vault): Promise<NoteSummary[]> {
 
 /** All issues in the vault, or only those inside the given vault-relative files and folders. */
 export function validate(model: VaultModel, paths?: string[]): Issue[] {
-  const issues = [...model.notes.flatMap((note) => note.issues), ...nameIssues(model.files), ...structureIssues(model), ...missingFileIssues(model)];
+  const issues = [
+    ...model.notes.flatMap((note) => note.issues),
+    ...nameIssues(model.files),
+    ...structureIssues(model),
+    ...missingFileIssues(model),
+  ];
   return issues
     .filter((issue) => inScope(issue.path, paths))
     .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.line - b.line || a.col - b.col));
@@ -98,14 +144,24 @@ function missingFileIssues(model: VaultModel): Issue[] {
     const folder = note.path.slice(0, note.path.lastIndexOf('/') + 1);
     const inFolder = model.files.filter((file) => file.startsWith(folder)).map((file) => file.slice(folder.length));
     for (const reference of note.files) {
+      const report = (message: string, hint?: string) => issues.push(error(note.path, reference.line, reference.col, 'file/missing', message, hint));
+      if (reference.kind === 'library') {
+        const name = reference.path.slice('vendor/'.length, -'.js'.length);
+        if (model.libraries.includes(name)) continue;
+        const message = `Library "${name}" is not in vendor/: there is no ${reference.path}.`;
+        const suggestion = closest(name, model.libraries);
+        const known = model.libraries.length === 0 ? 'There are no libraries in vendor/' : `The libraries in vendor/ are ${model.libraries.join(', ')}`;
+        if (suggestion) report(`${message} Did you mean "${suggestion}"?`);
+        else report(message, `${known}; adding one needs the owner's approval.`);
+        continue;
+      }
       if (files.has(reference.path)) continue;
       const written = reference.path.slice(folder.length);
       const name = written.slice(written.lastIndexOf('/') + 1);
       const sameName = inFolder.filter((file) => file.slice(file.lastIndexOf('/') + 1) === name);
-      const message = `Image file "${written}" does not exist in this note's folder.`;
-      issues.push(sameName.length === 1
-        ? error(note.path, reference.line, reference.col, 'file/missing', `${message} Did you mean "${sameName[0]}"?`)
-        : error(note.path, reference.line, reference.col, 'file/missing', message, 'Paths start from the note\'s folder, as in assets/diagram.svg.'));
+      const message = `${reference.kind === 'image' ? 'Image file' : 'File'} "${written}" does not exist in this note's folder.`;
+      if (sameName.length === 1) report(`${message} Did you mean "${sameName[0]}"?`);
+      else report(message, 'Paths start from the note\'s folder, as in assets/diagram.svg.');
     }
   }
   return issues;

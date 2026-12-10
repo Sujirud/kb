@@ -140,7 +140,7 @@ export function toDocBlocks(nodes: KbNode[], registry: Registry): DocBlock[] {
       flush();
       const alt = String(node.attributes.alt ?? '');
       // A picture without a file is outside the note's folder, which kb check reports; readers get its alt text, as in the app.
-      if (typeof node.attributes.file === 'string') out.push({ type: 'image', file: node.attributes.file, alt });
+      if (node.files?.src !== undefined) out.push({ type: 'image', file: node.files.src, alt });
       else if (alt !== '') out.push({ type: 'paragraph', text: [{ type: 'text', text: alt }] });
     }
     flush();

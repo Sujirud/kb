@@ -1,3 +1,29 @@
+notes/net/charts/index.md:18:1 error widget/no-print-form
+  This widget has nothing to show on paper: the tag has no text inside, and widgets/chart.html never calls kb.onExport.
+  See: npx --no kb catalog widget
+
+notes/net/charts/index.md:22:11 error file/missing
+  File "widgets/none.html" does not exist in this note's folder.
+  Paths start from the note's folder, as in assets/diagram.svg.
+
+notes/net/charts/index.md:26:11 error file/missing
+  File "widget/chart.html" does not exist in this note's folder. Did you mean "widgets/chart.html"?
+
+notes/net/charts/index.md:32:11 error file/outside-note
+  File "../other/chart.html" is outside this note's folder, so the website does not publish it.
+  Copy the file into this note's folder and use a path from there.
+
+notes/net/charts/index.md:38:50 error file/missing
+  Library "plt" is not in vendor/: there is no vendor/plt.js. Did you mean "plot"?
+
+notes/net/charts/index.md:44:36 error file/missing
+  File "data/none.csv" does not exist in this note's folder.
+  Paths start from the note's folder, as in assets/diagram.svg.
+
+notes/net/charts/index.md:50:11 error component/invalid-attribute
+  "src" of widget must be string matching \.html$.
+  See: npx --no kb catalog widget
+
 notes/net/pictures/index.md:12:13 error file/missing
   Image file "asets/ok.svg" does not exist in this note's folder. Did you mean "assets/ok.svg"?
 
@@ -13,4 +39,4 @@ notes/net/pictures/index.md:24:13 error file/outside-note
   Image "https://example.org/x.png" is on another website, which the app blocks.
   Save the image into this note's folder, for example into assets/, and use a path from there.
 
-4 errors, 2 notes checked.
+11 errors, 3 notes checked.

@@ -36,6 +36,9 @@ export interface ViewProps<A = Record<string, unknown>, C = KbNode[], R = unknow
   errorBox(problem: { title: string; message: string; line?: number }): R;
 }
 
+/** What the files an attribute names are: see ComponentDefinition.files. */
+export type FileKind = 'note' | 'libraries';
+
 export interface ComponentDefinition<A extends z.ZodObject = z.ZodObject, C = KbNode[]> {
   /** The tag name, which is also the name of the component's folder. */
   name: string;
@@ -51,6 +54,18 @@ export interface ComponentDefinition<A extends z.ZodObject = z.ZodObject, C = Kb
   childTags?: Record<string, z.ZodObject>;
   /** Reads structured content, such as questions, from the tag; without it, the content is the tag's child nodes. */
   children?: { extract(node: KbNode): unknown; schema: z.ZodType<C> };
+  /**
+   * The attributes that name files, which kb check finds: "note" for a path to a file in the note's folder, which
+   * the website publishes with the note, and "libraries" for a list of names of libraries in vendor/, each the file
+   * vendor/<name>.js.
+   */
+  files?: Record<string, FileKind>;
+  /**
+   * Checks a use of the component against the text of the files in the note's folder that its attributes name, such
+   * as a widget's script, for what its schemas cannot see. kb check reports each problem under the rule
+   * "<component>/<rule>"; the message says what is wrong and how to fix it.
+   */
+  checkFiles?(data: ComponentData<z.output<A>, C>, texts: Record<string, string>): { rule: string; message: string }[];
   /** The component in an exported document, such as a PDF, as blocks that no file format is tied to. */
   toDocument(data: ComponentData<z.output<A>, C>, context: DocumentContext): DocBlock[];
   /** Loads the view the app shows. Only the app calls it: Node cannot load the .tsx file it imports. */
@@ -62,7 +77,7 @@ export function defineComponent<A extends z.ZodObject, C = KbNode[]>(definition:
   return definition;
 }
 
-type FenceDefinition = Omit<ComponentDefinition<z.ZodObject<{}>, string>, 'fence' | 'attributes' | 'childTags' | 'children'>;
+type FenceDefinition = Omit<ComponentDefinition<z.ZodObject<{}>, string>, 'fence' | 'attributes' | 'childTags' | 'children' | 'files' | 'checkFiles'>;
 
 /**
  * Defines a component written as a code fence in the language of its name, such as ```mermaid: a fence has no
@@ -110,6 +125,11 @@ export function createRegistry(byFolder: Record<string, unknown>): Registry {
     for (const key of ['toDocument', 'render'] as const) {
       if (typeof d[key] !== 'function') throw new Error(`${file}: ${key} must be a function.`);
     }
+    for (const [attribute, kind] of Object.entries(d.files ?? {})) {
+      if (!(attribute in d.attributes.shape)) throw new Error(`${file}: files names "${attribute}", which is not one of its attributes.`);
+      if (kind !== 'note' && kind !== 'libraries') throw new Error(`${file}: files.${attribute} must be "note" or "libraries".`);
+    }
+    if (d.checkFiles !== undefined && typeof d.checkFiles !== 'function') throw new Error(`${file}: checkFiles must be a function.`);
     for (const [tag, schema] of Object.entries(d.childTags ?? {})) {
       if (!NAME.test(tag)) throw new Error(`${file}: child tag "${tag}" may only use a-z, 0-9 and "-".`);
       if (!(schema instanceof z.ZodObject)) throw new Error(`${file}: child tag "${tag}" must have a z.object({ ... }) for its attributes.`);
@@ -134,6 +154,18 @@ export function componentOf(registry: Registry, node: KbNode): SomeComponent | u
   if (node.type === 'tag' && node.name !== undefined) return registry.tags.get(node.name);
   if (node.type === 'fence' && typeof node.attributes.language === 'string') return registry.fences.get(node.attributes.language);
   return undefined;
+}
+
+/** Every node of a note body that a component shows, with that component, from the top of the note down. */
+export function componentUses(body: KbNode, registry: Registry): { node: KbNode; component: SomeComponent }[] {
+  const uses: { node: KbNode; component: SomeComponent }[] = [];
+  const visit = (node: KbNode) => {
+    const component = componentOf(registry, node);
+    if (component !== undefined) uses.push({ node, component });
+    node.children.forEach(visit);
+  };
+  visit(body);
+  return uses;
 }
 
 /** Reads a component's tag or fence with its schemas; throws when the attributes or the extracted content do not fit them. */

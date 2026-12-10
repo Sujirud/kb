@@ -20,7 +20,7 @@ const steps = defineComponent({
   render: view,
 });
 const registry = createRegistry({ callout, steps });
-const model: VaultModel = { files: [], notes: [], registry };
+const model: VaultModel = { files: [], libraries: [], notes: [], registry };
 const lines = (...all: string[]) => `${all.join('\n')}\n`;
 const front = ['---', 'title: T', 'summary: S', '---'];
 const issuesOf = (text: string) => parse('notes/t/index.md', text, registry).issues;
