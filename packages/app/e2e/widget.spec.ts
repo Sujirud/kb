@@ -43,6 +43,12 @@ const files: Record<string, string> = {
   });
 </script>
 `,
+  // Leaves for another site in its own frame when its button is pressed.
+  'leave.html': `<button id="b" type="button">ออกไป</button>
+<script>
+  document.getElementById('b').addEventListener('click', () => (location.href = 'https://example.com/elsewhere'));
+</script>
+`,
   // Grows in its own ResizeObserver callback, after which the browser puts the notifications left over off a frame.
   'grows.html': `<p id="box">โตเอง</p>
 <script>
@@ -139,7 +145,7 @@ test.beforeAll(async () => {
       widget('missing.html', 60),
       widget('grows.html', 60),
     ],
-    offline: [widget('network.html', 60)],
+    offline: [widget('network.html', 60), widget('leave.html', 60)],
     editing: [widget('edited.html', 60)],
     data: [
       widget('rows.html', 60, ' data="data/rows.csv"'),
@@ -222,16 +228,20 @@ test('an error in a widget, or a widget file that is missing, gives an error box
   await expect(page.getByText('หลัง widget')).toBeVisible();
 });
 
-test('a widget can reach no other site', async ({ page }) => {
+test('a widget can reach no other site, not even by taking its frame there', async ({ page }) => {
   const reached: string[] = [];
   await page.route('https://example.com/**', (route) => {
     reached.push(route.request().url());
     return route.abort();
   });
+  await recordViolations(page);
   await openWidgets(page, 'offline');
   const out = page.frameLocator('iframe[title="widget network"]').locator('#out');
   await expect(out).toContainText('page blocked');
   await expect(out).toContainText('picture blocked');
+  // The page's own policy keeps its frames on its site, so a message the app posts to any origin stays there too.
+  await page.frameLocator('iframe[title="widget leave"]').getByRole('button').click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { cspViolations: string[] }).cspViolations)).toContain('frame-src https://example.com');
   expect(reached).toEqual([]);
 });
 
