@@ -43,6 +43,14 @@ const files: Record<string, string> = {
   });
 </script>
 `,
+  // Grows in its own ResizeObserver callback, after which the browser puts the notifications left over off a frame.
+  'grows.html': `<p id="box">โตเอง</p>
+<script>
+  const box = document.getElementById('box');
+  let grown = 0;
+  new ResizeObserver(() => grown++ < 3 && (box.style.height = \`\${40 + grown * 20}px\`)).observe(box);
+</script>
+`,
   'edited.html': '<p id="out">แบบแรก</p>\n',
   // Asks another site for a page and a picture, and says what came of each.
   'network.html': `<p id="out"></p>
@@ -72,6 +80,7 @@ test.beforeAll(async () => {
       widget('button.html', 60),
       widget('timer.html', 60),
       widget('missing.html', 60),
+      widget('grows.html', 60),
     ],
     offline: [widget('network.html', 60)],
     editing: [widget('edited.html', 60)],
@@ -142,6 +151,8 @@ test('an error in a widget, or a widget file that is missing, gives an error box
   await expect(box('button.html')).toContainText('button.html:4');
   await expect(box('timer.html')).toContainText('timer.html:4');
   await expect(box('missing.html')).toContainText('There is no file notes/misc/playground/widgets/missing.html.');
+  await expect(page.frameLocator('iframe[title="widget grows"]').locator('#box')).toHaveText('โตเอง');
+  await expect(box('grows.html')).toHaveCount(0);
   await expect(page.getByText('ก่อน widget')).toBeVisible();
   await expect(page.getByText('หลัง widget')).toBeVisible();
 });

@@ -38,8 +38,8 @@
       return;
     }
     if (event.error === null) {
-      // A guard below reported it already.
-      if (reporting) return;
+      // A guard below reported it already, or observers below have just run.
+      if (reporting || observing) return;
       // WebKit hides every error that reaches the window of a document with an opaque origin, and nothing guards
       // the script's first run.
       report(`${event.message} This browser hides the error's details from a sandboxed widget; Chrome shows them.`);
@@ -72,6 +72,21 @@
     const original = window[name];
     window[name] = (callback, ...rest) => original.call(window, typeof callback === 'function' ? guard(callback) : callback, ...rest);
   }
+  // A widget that changes a size in its ResizeObserver callback, as one that redraws to fit does, makes the browser
+  // put the notifications left over off to the next frame, and say so with an error event that is no error of the
+  // widget's, in the same task. WebKit hides that message too, so the helper notes that observers have just run.
+  let observing = false;
+  const Observer = window.ResizeObserver;
+  window.ResizeObserver = class extends Observer {
+    constructor(callback) {
+      const guarded = typeof callback === 'function' ? guard(callback) : callback;
+      super(function (...args) {
+        observing = true;
+        setTimeout(() => (observing = false));
+        return guarded.apply(this, args);
+      });
+    }
+  };
 
   // The height goes to the app once the fonts have loaded, so the frame shows the widget as it will stay, and then
   // after every change, at most every 50 ms. A timer, not an animation frame: browsers pause those in a frame that
