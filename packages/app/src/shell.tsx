@@ -1,5 +1,5 @@
 import { titleOf, type NoteSummary } from '@kb/core';
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronIcon, CloseIcon, MenuIcon, MoonIcon, SidebarIcon, SunIcon } from './icons.tsx';
 import { useMedia, usePref, useRootPref } from './prefs.ts';
@@ -35,6 +35,7 @@ export function Shell({ tree, current, home, children }: ShellProps) {
   const [hidden, setHidden] = usePref('kb-sidebar-hidden');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
+  const bar = useRef<HTMLElement>(null);
   const barButton = useRef<HTMLButtonElement>(null);
   const sidebarButton = useRef<HTMLButtonElement>(null);
   const sidebar = useRef<HTMLElement>(null);
@@ -95,7 +96,7 @@ export function Shell({ tree, current, home, children }: ShellProps) {
       </aside>
       {narrow && drawerOpen && <div className="scrim" onClick={closeDrawer} />}
       <div className="main">
-        <header className="bar">
+        <header className="bar" ref={bar}>
           {!sidebarShown || narrow ? (
             <button className="icon-btn" type="button" ref={barButton} onClick={showSidebar} aria-label={barLabel} data-tip={barLabel} data-tip-start="" aria-expanded={sidebarShown}>
               {narrow ? <MenuIcon /> : <SidebarIcon />}
@@ -104,7 +105,7 @@ export function Shell({ tree, current, home, children }: ShellProps) {
           {!home && (!sidebarShown || narrow) && <a className="logo" href={homeHref()} onClick={followLink} aria-label="kb หน้าแรก">kb<b>.</b></a>}
           <span className="spacer" />
           <span className="bar-tools" ref={setToolsSlot} />
-          <ThemeButton />
+          <ThemeButton bar={bar} />
         </header>
         <ToolsSlot.Provider value={toolsSlot}>{children}</ToolsSlot.Provider>
       </div>
@@ -163,13 +164,31 @@ function NoteItem({ note, current }: { note: NoteSummary; current?: NoteSummary 
   );
 }
 
-function ThemeButton() {
+function ThemeButton({ bar }: { bar: RefObject<HTMLElement | null> }) {
   const [theme, setTheme] = useRootPref<'light' | 'dark'>('theme', 'light');
   const dark = theme === 'dark';
-  const toggle = () => setTheme(dark ? 'light' : 'dark');
+  const toggle = (event: MouseEvent<HTMLButtonElement>) => {
+    setTheme(dark ? 'light' : 'dark');
+    if (bar.current) retintStatusBar(bar.current, event.currentTarget);
+  };
   return (
     <button className="icon-btn" type="button" onClick={toggle} aria-label={dark ? 'เปลี่ยนเป็นโหมดสว่าง' : 'เปลี่ยนเป็นโหมดมืด'} data-tip={dark ? 'โหมดสว่าง' : 'โหมดมืด'} data-tip-end="">
       {dark ? <SunIcon /> : <MoonIcon />}
     </button>
   );
+}
+
+/**
+ * Safari on iOS colours the status bar from a fixed bar at the top of the screen as that bar appears, and keeps
+ * the colour while the bar stays, so after a theme change the bar leaves the page for one frame and Safari takes
+ * its new colour as it comes back. Leaving takes focus from the button in the bar, which gets it back.
+ */
+function retintStatusBar(bar: HTMLElement, button: HTMLButtonElement): void {
+  const focused = document.activeElement === button;
+  bar.style.display = 'none';
+  // The first frame draws the page without the bar, the second with it.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    bar.style.display = '';
+    if (focused) button.focus({ preventScroll: true });
+  }));
 }

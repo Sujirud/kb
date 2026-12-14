@@ -470,6 +470,23 @@ for (const [width, hideSidebar, left] of [[1280, false, 272], [1280, true, 0], [
   });
 }
 
+test('switching the theme keeps focus on the button from the keyboard, and shows no focus ring after a click', async ({ page }) => {
+  // Safari on iOS colours its status bar from the top bar only as the bar appears, so a theme change takes the bar
+  // off the page for a frame, which takes focus from the button in it.
+  const settled = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+  await page.goto(`${server.url}sequence-number/`);
+  await page.getByRole('button', { name: 'เปลี่ยนเป็นโหมดมืด' }).focus();
+  await page.keyboard.press('Enter');
+  await settled();
+  await expect(page.getByRole('button', { name: 'เปลี่ยนเป็นโหมดสว่าง' })).toBeFocused();
+  await expect(page.locator('.bar')).toBeVisible();
+  await page.mouse.click(0, 400);
+  await page.getByRole('button', { name: 'เปลี่ยนเป็นโหมดสว่าง' }).click();
+  await settled();
+  const button = page.getByRole('button', { name: 'เปลี่ยนเป็นโหมดมืด' });
+  expect(await button.evaluate((element) => element.matches(':focus-visible'))).toBe(false);
+});
+
 test('the hidden skip link casts no shadow into the page', async ({ page }) => {
   // On iOS the top bar's blur smears a shadow above the screen's edge into a dark patch the tests cannot see.
   await page.goto(`${server.url}sequence-number/`);
