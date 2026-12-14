@@ -36,6 +36,8 @@ interface ViewModule {
 }
 
 const views = new Map<SomeComponent, ViewModule>();
+/** Why the view of a component could not be loaded or prepared for the note showing. */
+const unloaded = new Map<SomeComponent, unknown>();
 
 /**
  * Loads the views of the components a note uses, and what each prepares. The note waits for them, so it appears
@@ -61,12 +63,19 @@ export async function loadViews(body: KbNode): Promise<void> {
   const theme = rootPref<Theme>('theme', 'light');
   await Promise.all(
     [...used].map(async ([component, uses]) => {
-      let view = views.get(component);
-      if (view === undefined) {
-        view = (await component.render()) as ViewModule;
-        views.set(component, view);
+      unloaded.delete(component);
+      try {
+        let view = views.get(component);
+        if (view === undefined) {
+          view = (await component.render()) as ViewModule;
+          views.set(component, view);
+        }
+        await view.prepare?.(uses, theme);
+      } catch (error) {
+        // Each use shows the error in its place, and the rest of the note still shows; a part of the app that an
+        // open page asks for may be gone once the site is published again.
+        unloaded.set(component, error);
       }
-      await view.prepare?.(uses, theme);
     }),
   );
 }
@@ -93,13 +102,15 @@ export function ComponentTag(props: TagProps) {
 }
 
 const failed = (component: SomeComponent) => `องค์ประกอบ ${component.name} แสดงไม่ได้`;
+const STOPS = /^(component|tag|file)\//;
 
 function ComponentView({ component, node, markdown, documentUrl, fileUrl }: TagProps) {
   const { path, issues } = useContext(NoteFile);
   const [theme] = useRootPref<Theme>('theme', 'light');
-  // kb check reports why a use cannot be shown at the tag or inside it, in the words an author fixes it by.
+  // kb check reports why a use cannot be shown at the tag or inside it, in the words an author fixes it by. Only an
+  // error about the tag, its attributes or its files stops it; one about a link or a footnote inside it does not.
   const reported = (error: unknown) => {
-    const issue = issues.find((i) => i.severity === 'error' && i.line >= node.loc.start && i.line <= node.loc.end);
+    const issue = issues.find((i) => i.severity === 'error' && STOPS.test(i.rule) && i.line >= node.loc.start && i.line <= node.loc.end);
     if (issue === undefined) throw error;
     const message = issue.hint === undefined ? issue.message : `${issue.message}\n${issue.hint}`;
     return <ErrorBox title={failed(component)} message={message} where={`${path}:${issue.line}:${issue.col}`} />;
@@ -113,6 +124,7 @@ function ComponentView({ component, node, markdown, documentUrl, fileUrl }: TagP
   // Core gives a file only when it is in the note's folder, which is all the app can serve.
   const outside = Object.entries(component.files ?? {}).find(([attribute, kind]) => kind === 'note' && node.attributes[attribute] !== undefined && node.files?.[attribute] === undefined);
   if (outside) return reported(new Error(`The ${outside[0]} attribute names a file outside the note's folder.`));
+  if (unloaded.has(component)) throw unloaded.get(component);
   const View = views.get(component)?.default;
   if (View === undefined) throw new Error(`The view of ${component.name} was not loaded before its note was shown.`);
   // The content starts below the opening tag, or below the opening line of a fence.

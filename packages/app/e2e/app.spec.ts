@@ -38,9 +38,10 @@ test.beforeAll(async () => {
   await writeFile(path.join(pictures, 'index.md'), '---\ntitle: รูป\nsummary: s\n---\n\n![หนึ่ง](one.svg)\n\n![สอง](assets/two.svg)\n');
   await writeFile(path.join(pictures, 'one.svg'), picture(10));
   await writeFile(path.join(pictures, 'assets/two.svg'), picture(20));
-  // A note with a component the page cannot show, between text that must still show.
+  // A note with a component the page cannot show, between text that must still show. Its content has a footnote
+  // with no definition, an error kb check also reports inside the component, which does not stop it.
   await mkdir(path.join(root, 'notes/misc/broken'), { recursive: true });
-  await writeFile(path.join(root, 'notes/misc/broken/index.md'), '---\ntitle: พัง\nsummary: s\n---\n\nก่อนกล่อง\n\n{% callout type="danger" %}\nข้อความ\n{% /callout %}\n\nหลังกล่อง\n');
+  await writeFile(path.join(root, 'notes/misc/broken/index.md'), '---\ntitle: พัง\nsummary: s\n---\n\nก่อนกล่อง\n\n{% callout type="danger" %}\nข้อความ[^x]\n{% /callout %}\n\nหลังกล่อง\n');
   // A note two folders below its topic, in a folder that holds no note directly, for where the topic path leads.
   await mkdir(path.join(root, 'notes/misc/layers/inner/leaf'), { recursive: true });
   await writeFile(path.join(root, 'notes/misc/layers/inner/leaf/index.md'), '---\ntitle: ใบไม้\nsummary: s\n---\n\nเนื้อหา\n');
@@ -96,6 +97,15 @@ test('a component the page cannot show gives an error box in its place, and the 
   await expect(box).toContainText('notes/misc/broken/index.md:8:12');
   await expect(page.getByText('ก่อนกล่อง')).toBeVisible();
   await expect(page.getByText('หลังกล่อง')).toBeVisible();
+});
+
+test('a component whose view cannot load gives an error box in its place, and the rest of the note shows', async ({ page }) => {
+  // As when the site is published again and a part of the app that an open page asks for is gone.
+  await page.route(/\/assets\/Mermaid-[^/]*\.js$/, (route) => route.abort());
+  await page.goto(`${server.url}diagrams/`);
+  await expect(page.getByRole('alert').first()).toContainText('องค์ประกอบ mermaid แสดงไม่ได้');
+  await expect(page.getByText('ก่อนแผนภาพ')).toBeVisible();
+  await expect(page.getByText('หลังแผนภาพ')).toBeVisible();
 });
 
 test('a diagram is drawn in the page\'s font and colours and follows the theme, and one Mermaid cannot read gives an error box at its line', async ({ page }) => {
