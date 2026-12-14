@@ -5,8 +5,8 @@ import { escapeRegExp, locate } from './position.ts';
 
 /**
  * Reports each tag that shares its line with other text, from Markdoc's own AST, the only place that says a tag was
- * read inside a paragraph. Also gives the names of those tags: Markdoc then cannot pair them, and its pairing errors
- * would only repeat this one in a confusing way.
+ * read inside a paragraph. Also gives the names of all tags read there: Markdoc then cannot pair them, and its pairing
+ * errors would only repeat this one in a confusing way.
  */
 export function sharedLineIssues(path: string, lines: string[], ast: Node): { issues: Issue[]; shared: Set<string> } {
   const issues: Issue[] = [];
@@ -22,11 +22,16 @@ export function sharedLineIssues(path: string, lines: string[], ast: Node): { is
     // Markdoc lines are 0-based with the end excluded, which are the 1-based lines from start + 1 to end.
     const [start, end] = [node.lines[0] + 1, Math.max(node.lines[0] + 1, node.lines.at(-1) ?? 0)];
     const at = locate(lines, start, end, pattern, found) ?? { line: start, col: 1 };
+    // A tag alone on its line got into the paragraph by its indentation, which indentIssues reports and fmt fixes.
+    if (LONE_TAG.test(unquoted(lines[at.line - 1] ?? '').trim())) continue;
     const message = `${written} shares its line with other text, but every tag goes on a line of its own.`;
     issues.push(error(path, at.line, at.col, 'tag/shared-line', message, seeGuide('components')));
   }
   return { issues, shared };
 }
+
+/** A line that holds one tag and nothing else, with the tag's name and whether it closes. */
+const LONE_TAG = /^\{%\s*(\/?)\s*([A-Za-z][\w-]*)(?:(?!%\}).)*%\}$/;
 
 /** At most one error for a block tag's own lines and one for its content, at the first line that is indented. */
 export function indentIssues(path: string, text: string, body: KbNode): Issue[] {
@@ -92,6 +97,19 @@ function measure(body: KbNode, lines: string[]): { lead: Map<number, number>; qu
         else visit(child, itemBase, outer, inQuote);
       }
       return;
+    }
+    // Markdown reads any line indented 4 spaces past the text as part of the paragraph above it, a tag alone on its
+    // line too. Such a tag moves to where tags start, as one in the tree does.
+    if (node.type === 'paragraph') {
+      for (let line = node.loc.start + 1; line <= node.loc.end; line++) {
+        const tag = LONE_TAG.exec(unquoted(text(line)).trim());
+        if (tag === null) continue;
+        const by = indent(line, inQuote) - base;
+        shift(line, line, by, inQuote);
+        if (by === outer) continue;
+        const written = `{% ${tag[1]}${tag[2]} %}`;
+        wrong.push({ line, col: col(line, inQuote), written, content: false, indent: indent(line, inQuote), expected: base + outer });
+      }
     }
     // Inside a quote, text starts right after the ">" markers, which the block around the quote does not move.
     if (node.type === 'blockquote') for (const child of node.children) visit(child, 0, 0, true);

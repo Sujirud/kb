@@ -12,7 +12,17 @@ import type { VaultModel } from './vault.ts';
  * formats to itself.
  */
 export function format(text: string, model: VaultModel): string {
-  const normalized = normalizeText(text);
+  // A tag moved into place can let Markdoc pair it and find more to fix, so the steps run until nothing changes.
+  let current = normalizeText(text);
+  for (let pass = 0; pass < 8; pass++) {
+    const next = formatOnce(current, model);
+    if (next === current) break;
+    current = next;
+  }
+  return current;
+}
+
+function formatOnce(normalized: string, model: VaultModel): string {
   // A tag Markdoc cannot pair, or that shares a line with text, has no `open` in the tree, so nothing here moves it.
   const { body } = parseBody('', normalized);
   // Links change only inside their lines, after any indentation, so the tree still fits the lines for what follows.

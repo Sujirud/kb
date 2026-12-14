@@ -167,6 +167,20 @@ describe('format', () => {
     expect(format(shared, model)).toBe(shared);
   });
 
+  test('a tag on its own line indented 4 spaces after text, which Markdown reads into that paragraph, is reported as indented and fixed in one run', () => {
+    const top = lines(...front, '', 'ย่อหน้า', '', '    {% callout type="tip" %}', '    ข้อความ', '    {% /callout %}');
+    expect(issuesOf(top).map(({ rule, line, col }) => [rule, line, col])).toEqual([['tag/indented', 10, 5]]);
+    const fixed = lines(...front, '', 'ย่อหน้า', '', '{% callout type="tip" %}', 'ข้อความ', '{% /callout %}');
+    expect(format(top, model)).toBe(fixed);
+    expect(issuesOf(fixed)).toEqual([]);
+
+    const nested = lines(...front, '', '{% callout type="tip" %}', 'นอก', '', '    {% callout %}', '    ใน', '    {% /callout %}', '{% /callout %}');
+    expect(issuesOf(nested).map(({ rule, line }) => [rule, line])).toEqual([['tag/indented', 9], ['tag/indented', 10]]);
+    const once = format(nested, model);
+    expect(once).toBe(lines(...front, '', '{% callout type="tip" %}', 'นอก', '', '{% callout %}', 'ใน', '{% /callout %}', '{% /callout %}'));
+    expect(format(once, model)).toBe(once);
+  });
+
   test('rewrites no opening tag whose attributes are in order or cannot be written back', () => {
     const unknown = lines(...front, '', '{% callout title="x" tpye="tip" %}', 'ข้อความ', '{% /callout %}');
     expect(format(unknown, model)).toBe(unknown);
