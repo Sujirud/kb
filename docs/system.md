@@ -35,6 +35,20 @@ A component is a folder in `components/` whose name is its tag. `component.ts` e
 - **Formatting.** `format(text, model)` is kb fmt for one note: LF without a byte order mark, links by title or alias written with the slug (see Links), then the indentation `layout.ts` measures for the tags Markdoc could pair, a blank line around each top-level tag, and attributes in schema order through `editTagAttributes`, which rewrites the lines of one opening tag and keeps how it is laid out. A tag with an unknown attribute or a variable keeps its order, since kb check reports those. Every other line stays as it is, and a formatted note formats to itself.
 - **In exported documents.** `toDocument(data, context)` returns `DocBlock`s, the blocks every exporter reads; `context.blocks` and `context.inline` turn Markdown content into blocks the way `toDocBlocks` turns the rest of the note, and `toDocBlocks` checks what a component returns against the `DocBlock` schema. A link to a note becomes a `note-link` with its slug and heading id, which an exporter turns into a URL on the public website, and a reference to a footnote becomes a `footnote` with the footnote's text, which the exporter numbers.
 
+## Adding or changing a component
+
+With the owner's approval, as for any code:
+
+1. Make `components/<name>/` and its `component.ts` (see Components). `toDocument` decides how the component reads in an exported document, where nothing runs or responds to a click, as a callout becomes a `box` with its title and text. It returns only the blocks `DocBlock` has (`packages/core/src/document.ts`); content that none of them can hold needs a new block type there, with its schema.
+2. Write the view, with a stylesheet of its own if it needs one: colours from the app's tokens and every font size times `--text-scale` (see Code rules), and a large library imported dynamically.
+3. Write `guide.md` in English, in about 150 lines at most: when to use the component, when not to, and common mistakes.
+4. Put two examples or more in `examples/`, each a piece of a note body named for what it shows, such as `tip.md`. AI agents copy them, and `npm test` checks that each passes `kb check` and gives valid `DocBlock`s.
+5. Give each rule that `checkFiles` reports a case in `fixtures/check/` with its exact output. Errors from the schemas need none, since `fixtures/check/components/` already tests how kb check words them.
+6. Add the component to the `tcp-handshake` and `reading` notes that `packages/app/e2e/app.spec.ts` sets up: their tests check that everything in a note scales with the reader's text size, and that a new size keeps the reader's place.
+7. Read `npx --no kb catalog <name>` as an author would, then open the examples with `npx --no kb serve` in both themes, at text sizes of 80% and 120%, and at 1280px and 390px wide.
+
+To change a component, keep its guide, examples and `describe` texts true to it, since agents write notes from them, and run `npx --no kb check` over the whole knowledge base: every note that uses it must still pass. kb fmt writes attributes in the order `attributes` lists them, so reordering that schema rewrites the tag in every note that uses the component the next time the note is formatted.
+
 ## Widgets
 
 A widget is an HTML file in a note's folder that runs in a document of its own, inside a frame with `sandbox="allow-scripts"` only, so its script has an opaque origin and cannot reach the app, its storage or the network. The file holds only the body's content; `widgetDocument` (`packages/app/node/widget.ts`) makes the page around it:

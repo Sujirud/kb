@@ -34,7 +34,7 @@ npx --no kb catalog <name>
 - The note's folder name is its slug, and its URL on the public website is `/<slug>/`, without the topic folders. A slug is unique across the whole knowledge base, and a few names are reserved for the app's own paths: `npx --no kb check` reports a slug that uses one, and names them all.
 - Names of every file and folder under `notes/` use only lowercase `a-z`, digits and `-`, plus the file extension. Thai belongs in `title`, never in a name.
 - A note never sits inside another note, and the only Markdown file in a note's folder is `index.md`; any other `.md` file is an error.
-- Files the note uses, such as images and widgets, go in its own folder (for example `assets/diagram.svg` or `widgets/packet-loss.html`). Every file in the folder is published with the note. Large data files and images stay out of the repository.
+- Files the note uses, such as images, widgets and their data, go in its own folder (for example `assets/diagram.svg`, `widgets/packet-loss.html` or `data/loss.csv`). Every file in the folder is published with the note. Large data files and images stay out of the repository.
 
 ## Frontmatter
 
@@ -57,11 +57,14 @@ draft: true
 
 - Write one paragraph per line.
 - The title is the page's only first-level heading, so sections start at `##`. A `#` in the body is shown as a second-level heading anyway.
-- Every image has alt text, and the sentence before it says what to notice in it. Images use a path from the note's folder, such as `assets/diagram.svg`; `npx --no kb check` reports an image from another website, from the root (`/`), from outside the folder (`..`) or with no file, since the website publishes only the note's own folder.
+- A sentence before every image, diagram and widget says what to notice in it, or, before a widget, what to try.
+- Every image has alt text and a path from the note's folder, such as `assets/diagram.svg`; `npx --no kb check` reports an image from another website, from the root (`/`), from outside the folder (`..`) or with no file, since the website publishes only the note's own folder.
 - Code blocks are fenced and name their language, such as ` ```bash `.
 - Write no personal information: the repository and its history are public.
 
 Supported Markdown: headings, paragraphs, bold, italic, strikethrough (`~~text~~`), inline code, fenced code, links, images, nested ordered and unordered lists, tables, blockquotes, horizontal rules and footnotes (see Footnotes).
+
+HTML, task lists (`- [ ]`), math (`$…$`), headings underlined with `===` and code indented by four spaces are not supported, and show as plain text; `npx --no kb check` does not report them. A bare URL is plain text too: write `<https://…>` or `[text](https://…)` to make it a link.
 
 A heading's anchor is its text in lowercase, with spaces turned into `-` and punctuation dropped; Thai text stays as it is. To fix an anchor, end the heading with `{% #my-id %}`.
 
@@ -116,6 +119,8 @@ Text inside the inner tag, not indented.
 {% /inner %}
 {% /outer %}
 ```
+
+Paper cannot run a widget's script, so every widget also has a form for paper: text inside its tag that says what the widget shows, with its numbers, a picture of it that its script draws with `kb.onExport`, or both. `npx --no kb check` reports a widget with neither, and `npx --no kb catalog widget` shows how to write each.
 
 ## After you write
 
