@@ -137,4 +137,4 @@ Some browsers that agents drive block frames, which leaves the widget on "กำ
 - Numbers from a CSV file used as text: `'10' + 5` is `'105'`. Convert them with `Number()`.
 - Drawing new data on top of the old: `kb.onData` runs again when the file changes.
 - A picture from `kb.onExport` that uses `var(--…)` or the widget's classes, which mean nothing on paper.
-- A widget with no text inside the tag, which `kb check` reports: paper cannot run the script.
+- A widget with neither text inside the tag nor a picture from `kb.onExport`, which `kb check` reports: paper cannot run the script.

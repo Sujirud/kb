@@ -140,11 +140,12 @@ npx --no kb check
 npx --no kb check notes/programming/git-merge-conflict
 ```
 
-Each error names the place, the rule and how to fix it:
+Each error names the place and the rule and says what is wrong; most end with where to read more or the command that fixes it:
 
 ```text
 notes/programming/git-merge-conflict/index.md:1:1 error frontmatter/missing-field
   Frontmatter needs "summary", one sentence on what the note explains.
+  See: docs/writing.md#frontmatter
 ```
 
 The command exits with 0 when there are no errors, 1 when there are, and 2 when it was used wrongly (for example, run outside the knowledge base). Then tell the owner which files you changed. Do not commit.
