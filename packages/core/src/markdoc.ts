@@ -1,7 +1,7 @@
 import Markdoc from '@markdoc/markdoc';
 import type { Node, ValidationError } from '@markdoc/markdoc';
 import { footnoteIssues, footnoteTokenizer, takeLabels } from './footnotes.ts';
-import { error, type Issue } from './issue.ts';
+import { error, seeGuide, type Issue } from './issue.ts';
 import { sharedLineIssues } from './layout.ts';
 import { linkSyntaxIssues, splitWikiLinks } from './links.ts';
 
@@ -110,13 +110,9 @@ function plain(value: unknown): unknown {
 function syntaxIssue(path: string, lines: string[], node: Node, e: ValidationError): Issue {
   const line = (node.lines[0] ?? 0) + 1;
   const col = Math.max(0, lines[line - 1]?.indexOf('{%') ?? 0) + 1;
-  const rule = `syntax/${e.id}`;
-  if (node.type === 'tag' && e.id === 'missing-closing') {
-    return error(path, line, col, rule, `{% ${node.tag} %} has no closing {% /${node.tag} %}.`);
-  }
-  if (node.type === 'tag' && e.id === 'missing-opening') {
-    return error(path, line, col, rule, `{% /${node.tag} %} has no matching opening tag.`);
-  }
-  if (e.id === 'parse-error') return error(path, line, col, rule, `Invalid tag: ${e.message}`);
-  return error(path, line, col, rule, `Markdoc could not parse the tags on this line: ${e.message}.`);
+  const report = (message: string) => error(path, line, col, `syntax/${e.id}`, message, seeGuide('components'));
+  if (node.type === 'tag' && e.id === 'missing-closing') return report(`{% ${node.tag} %} has no closing {% /${node.tag} %}.`);
+  if (node.type === 'tag' && e.id === 'missing-opening') return report(`{% /${node.tag} %} has no matching opening tag.`);
+  if (e.id === 'parse-error') return report(`Invalid tag: ${e.message}`);
+  return report(`Markdoc could not parse the tags on this line: ${e.message}.`);
 }
