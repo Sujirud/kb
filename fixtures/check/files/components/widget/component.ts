@@ -10,7 +10,7 @@ export default defineComponent({
     data: z.string().optional().describe('Path of a data file'),
     height: z.int().describe('Height in pixels'),
   }),
-  files: { src: 'note', data: 'data', libs: 'libraries' },
+  files: { src: 'file', data: 'data', libs: 'libraries' },
   checkFiles: ({ attributes, children }, { src }) =>
     children.length > 0 || src.includes('kb.onExport(')
       ? []

@@ -21,7 +21,7 @@ export function widgetFiles(component: SomeComponent, node: KbNode): Record<stri
   return Object.fromEntries(
     Object.entries(component.files ?? {}).flatMap(([attribute, kind]) => {
       const path = node.files?.[attribute];
-      return kind === 'note' && path?.endsWith('.html') ? [[attribute, path]] : [];
+      return kind === 'file' && path?.endsWith('.html') ? [[attribute, path]] : [];
     }),
   );
 }
