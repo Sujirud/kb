@@ -47,3 +47,29 @@ test('a JSON file is what JSON.parse reads, and a byte order mark before either 
   expect(parseData('data/points.json', '\uFEFF[{"x": 1}]')).toEqual([{ x: 1 }]);
   expect(csv('\uFEFFa\n1\n')).toEqual([{ a: '1' }]);
 });
+
+test('a JSON file that JSON.parse rejects is an error where it stops being JSON, saying what JSON expects there', () => {
+  const json = (text: string) => () => parseData('data/points.json', text);
+  const error = (line: number, col: number, message: string) => expect.objectContaining({ name: 'DataError', line, col, message });
+  expect(json('[\n  1,\n  2,\n]\n')).toThrow(error(4, 1, 'Found "]" where JSON expects a value. JSON allows no comma after the last item.'));
+  expect(json('{\r\n  "a": 1,\r\n}')).toThrow(error(3, 1, 'Found "}" where JSON expects a property name in double quotes. JSON allows no comma after the last item.'));
+  expect(json("{'a': 1}")).toThrow(error(1, 2, 'Found "\'" where JSON expects a property name in double quotes.'));
+  expect(json('{"a": 1\n "b": 2}')).toThrow(error(2, 2, 'Found \'"\' where JSON expects "," or "}".'));
+  expect(json('{"a" 1}')).toThrow(error(1, 6, 'Found "1" where JSON expects ":".'));
+  expect(json('[1, NaN]')).toThrow(error(1, 5, 'Found "NaN" where JSON expects a value.'));
+  expect(json('[-x]')).toThrow(error(1, 3, 'Found "x" where JSON expects a digit.'));
+  expect(json('[1, 2')).toThrow(error(1, 6, 'Found the end of the file where JSON expects "," or "]".'));
+  expect(json('')).toThrow(error(1, 1, 'Found the end of the file where JSON expects a value.'));
+  expect(json('{}\n{}')).toThrow(error(2, 1, 'Found "{" where JSON expects the end of the file.'));
+});
+
+test('a JSON string with a line break, an unknown escape or no closing quote is an error where the problem is', () => {
+  const json = (text: string) => () => parseData('data/points.json', text);
+  const error = (line: number, col: number, message: string) => expect.objectContaining({ line, col, message });
+  expect(json('["สอง\nบรรทัด"]')).toThrow(error(1, 6, 'A JSON string cannot hold a line break; write it as \\n.'));
+  expect(json('["a\tb"]')).toThrow(error(1, 4, 'A JSON string cannot hold a tab or another control character; write a tab as \\t.'));
+  expect(json('["C:\\Users"]')).toThrow(error(1, 5, '"\\U" is not an escape in JSON; write a backslash as \\\\.'));
+  expect(json('["\\u0e0"]')).toThrow(error(1, 3, '"\\u" in a JSON string takes four hex digits, as in \\u0e01.'));
+  expect(json('{"a": "ไทย}')).toThrow(error(1, 7, 'This string never ends: JSON closes a string with a double quote.'));
+  expect(parseData('data/points.json', '["\\u0e01\\n\\"", -1.5e+3, true, null]')).toEqual(['ก\n"', -1500, true, null]);
+});

@@ -137,6 +137,7 @@ const data: Record<string, string> = {
   'rows.csv': 'name,value\n"ไทย, ลาว",1\nสอง,2\n',
   'value.json': '{"loss": [0, 10], "unit": "%"}\n',
   'broken.csv': 'name,value\nหนึ่ง,1\nสอง,2,000\n',
+  'broken.json': '{\n  "loss": [0, 10,]\n}\n',
   'state.json': '{"ok": false}\n',
 };
 
@@ -161,6 +162,7 @@ test.beforeAll(async () => {
       widget('rows.html', 60, ' data="data/rows.csv"'),
       widget('json.html', 60, ' data="data/value.json"'),
       widget('rows.html', 60, ' data="data/broken.csv"'),
+      widget('json.html', 60, ' data="data/broken.json"'),
     ],
     themes: [widget('theme.html', 60), widget('noisy.html', 60), widget('paper.html', 60), widget('no-picture.html', 60)],
     recover: [widget('checked.html', 60, ' data="data/state.json"')],
@@ -275,10 +277,13 @@ test('a widget gets the rows of its CSV file or what its JSON file holds, and ge
   const [rows, json] = [page.frameLocator('iframe[title="widget rows"]'), page.frameLocator('iframe[title="widget json"]')];
   await expect(rows.locator('#out')).toHaveText('ไทย, ลาว=1 สอง=2');
   await expect(json.locator('#out')).toHaveText('{"loss":[0,10],"unit":"%"}');
-  const box = page.getByRole('alert');
-  await expect(box).toContainText('อ่านข้อมูลของ widget ไม่ได้');
-  await expect(box).toContainText('The row on line 3 has 3 values, but the header row names 2 columns.');
-  await expect(box).toContainText('notes/misc/data/data/broken.csv:3');
+  const [brokenCsv, brokenJson] = ['broken.csv', 'broken.json'].map((file) => page.getByRole('alert').filter({ hasText: file }));
+  await expect(brokenCsv).toContainText('อ่านข้อมูลของ widget ไม่ได้');
+  await expect(brokenCsv).toContainText('The row on line 3 has 3 values, but the header row names 2 columns.');
+  await expect(brokenCsv).toContainText('notes/misc/data/data/broken.csv:3');
+  // Each browser words JSON.parse's error its own way, and none gives the place of this one.
+  await expect(brokenJson).toContainText('Found "]" where JSON expects a value. JSON allows no comma after the last item.');
+  await expect(brokenJson).toContainText('notes/misc/data/data/broken.json:2');
 
   await expect(rows.locator('#calls')).toHaveText('ครั้งที่ 1');
   await writeFile(path.join(root, 'notes/misc/data/data/rows.csv'), 'name,value\nสาม,3\n');
