@@ -36,6 +36,14 @@ npx --no kb catalog <name>
 - A note never sits inside another note, and the only Markdown file in a note's folder is `index.md`; any other `.md` file is an error.
 - Files the note uses, such as images, widgets and their data, go in its own folder (for example `assets/diagram.svg`, `widgets/packet-loss.html` or `data/loss.csv`). Every file in the folder is published with the note. Large data files and images stay out of the repository.
 
+Move a note to another topic, or rename its folder, with `npx --no kb mv` and paths from `notes/`:
+
+```bash
+npx --no kb mv networking/tcp-handshake protocols/tcp-3way
+```
+
+A new folder name is a new slug, so the note's URL changes too: kb mv writes the new slug into every link that names the note by the old one, and names each note it changed. Tell the owner about a new slug, since a link to the old URL that someone shared stops working. kb mv refuses, and changes nothing, when something is already at the new path, or when kb check would report it, as it does a Thai name or a slug that another note has. A topic folder moves as a plain folder, since no link or URL names it.
+
 ## Frontmatter
 
 ```yaml

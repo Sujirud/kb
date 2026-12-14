@@ -35,6 +35,7 @@ export {
   type WikiLink,
 } from './links.ts';
 export type { KbNode, Range } from './markdoc.ts';
+export { applyMove, MoveError, planMove, type MovePlan } from './move.ts';
 export { byTitle, parse, titleOf, type Note, type NoteSummary } from './note.ts';
 export { closest } from './suggest.ts';
 export { inScope, isHidden, listLinkedNotes, listNotes, loadVault, validate, type LinkCache, type Vault, type VaultModel } from './vault.ts';

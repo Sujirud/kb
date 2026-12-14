@@ -2,6 +2,7 @@ import { backlinks } from './backlinks.ts';
 import { catalog } from './catalog.ts';
 import { check } from './check.ts';
 import { fmt } from './fmt.ts';
+import { mv } from './mv.ts';
 import type { Output } from './output.ts';
 import { serve } from './serve.ts';
 import { site } from './site.ts';
@@ -22,6 +23,11 @@ const commands: Record<string, Command> = {
     usage: 'fmt [paths]',
     summary: 'Write links with slugs, and fix line endings and the layout of tags, in every note or the given files and folders',
     run: fmt,
+  },
+  mv: {
+    usage: 'mv <path> <new-path>',
+    summary: 'Move or rename a note, by paths from notes/, and write a new slug into every link to it',
+    run: mv,
   },
   backlinks: {
     usage: 'backlinks <slug>',

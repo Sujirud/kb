@@ -1,4 +1,4 @@
-import { readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import nodePath from 'node:path';
 import type { Vault } from '@kb/core';
 
@@ -54,5 +54,22 @@ export class NodeVault implements Vault {
     const temporary = this.#path.join(this.#path.dirname(target), `.${this.#path.basename(target)}.kb-write`);
     await writeFile(temporary, text, 'utf8');
     await rename(temporary, target);
+  }
+
+  /** Moves a file or folder, making the folders above its new path; rename alone would replace a file or an empty folder there. */
+  async move(from: string, to: string): Promise<void> {
+    const source = this.toOsPath(from);
+    const target = this.toOsPath(to);
+    const there = await lstat(target).catch((e: NodeJS.ErrnoException) => {
+      if (e.code === 'ENOENT') return undefined;
+      throw e;
+    });
+    // Where the file system ignores case, the new name in another case is the source itself, and rename changes its case.
+    if (there !== undefined) {
+      const self = await lstat(source);
+      if (there.ino !== self.ino || there.dev !== self.dev) throw new Error(`${to} already exists.`);
+    }
+    await mkdir(this.#path.dirname(target), { recursive: true });
+    await rename(source, target);
   }
 }

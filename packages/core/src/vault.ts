@@ -8,11 +8,18 @@ import { escapeRegExp, locate, tagAt } from './position.ts';
 import { closest } from './suggest.ts';
 import { normalizeText } from './text.ts';
 
-/** Reads files by vault-relative path with "/"; text comes back as stored, and parse and summarize normalize it. */
+/**
+ * Reads files by vault-relative path with "/"; text comes back as stored, and parse and summarize normalize it.
+ * A vault that only reads, such as one in memory for a test, leaves out write and move.
+ */
 export interface Vault {
   /** Every file under the prefix, recursively, as vault-relative paths. */
   list(prefix: string): Promise<string[]>;
   read(path: string): Promise<string>;
+  /** Replaces a file's text, as UTF-8. */
+  write?(path: string, text: string): Promise<void>;
+  /** Moves a file or folder to a path where nothing is, making the folders above it, and throws when something is there. */
+  move?(from: string, to: string): Promise<void>;
 }
 
 export interface VaultModel {
@@ -26,10 +33,12 @@ export interface VaultModel {
 }
 
 /** Slugs that would collide with other paths of the app, on the website or on the local server. */
-const RESERVED_SLUGS = ['404', 'api', 'assets', 'search', 'vendor', 'widgets'];
+export const RESERVED_SLUGS = ['404', 'api', 'assets', 'search', 'vendor', 'widgets'];
+/** The reserved slugs as a sentence names them. */
+export const RESERVED_LIST = `${RESERVED_SLUGS.slice(0, -1).join(', ')} and ${RESERVED_SLUGS.at(-1)}`;
 
 const NOTE = /^notes\/(?:.+\/)?[^/]+\/index\.md$/;
-const FOLDER_NAME = /^[a-z0-9-]+$/;
+export const FOLDER_NAME = /^[a-z0-9-]+$/;
 const FILE_NAME = /^[a-z0-9-]+(\.[a-z0-9]+)*$/;
 
 /** Names starting with a dot belong to tools such as Finder (.DS_Store) and editors, not to the knowledge base. */
@@ -199,7 +208,7 @@ function nameIssues(files: string[]): Issue[] {
   return issues;
 }
 
-function suggestName(name: string, isFile: boolean): string | undefined {
+export function suggestName(name: string, isFile: boolean): string | undefined {
   const dot = isFile ? name.lastIndexOf('.') : -1;
   const base = (dot > 0 ? name.slice(0, dot) : name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   const extension = dot > 0 ? name.slice(dot).toLowerCase().replace(/[^.a-z0-9]/g, '') : '';
@@ -316,7 +325,7 @@ function structureIssues(model: VaultModel): Issue[] {
     }
     if (RESERVED_SLUGS.includes(note.slug)) {
       issues.push(error(note.path, 1, 1, 'note/reserved-slug', `Slug "${note.slug}" is reserved for a path of the app.`,
-        `Rename the folder; reserved slugs are ${RESERVED_SLUGS.slice(0, -1).join(', ')} and ${RESERVED_SLUGS[RESERVED_SLUGS.length - 1]}.`));
+        `Rename the folder; reserved slugs are ${RESERVED_LIST}.`));
     }
     bySlug.set(note.slug, [...(bySlug.get(note.slug) ?? []), note]);
   }

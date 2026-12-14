@@ -225,6 +225,15 @@ export function writeWithSlug(written: string, slug: string, inTable: boolean): 
   return `[[${slug}${heading !== '' ? `#${heading}` : ''}${inTable ? '\\|' : '|'}${shown}]]`;
 }
 
+/** Writes a link that names a note by its slug with another slug, keeping the rest as written: spaces, heading, text and escapes. */
+export function writeWithNewSlug(written: string, slug: string): string {
+  const inner = written.slice(2, -2);
+  const end = /\\?[#|]/.exec(inner)?.index ?? inner.length;
+  const name = inner.slice(0, end);
+  const start = name.length - name.trimStart().length;
+  return `[[${name.slice(0, start)}${slug}${name.slice(name.trimEnd().length)}${inner.slice(end)}]]`;
+}
+
 /** Finds the note a link names: by slug first, then by title or alias in any case and spacing. */
 export interface LinkIndex {
   bySlug: Map<string, NoteSummary>;
