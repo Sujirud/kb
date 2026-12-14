@@ -15,7 +15,7 @@ export interface Failure {
 }
 
 /** The size labels are drawn at; the view scales a whole drawing with the reader's text size. */
-export const LABEL = 16;
+const LABEL = 16;
 
 /** Drawings that are done, by theme and source, so a note that shows again needs no drawing. */
 const drawn = new Map<string, Drawing | Failure>();

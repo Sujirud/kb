@@ -2,7 +2,7 @@ import { useEffect, useState, type MouseEvent } from 'react';
 
 const base = import.meta.env.BASE_URL;
 
-export type Route = { page: 'home' } | { page: 'note'; slug: string } | { page: 'missing' };
+type Route = { page: 'home' } | { page: 'note'; slug: string } | { page: 'missing' };
 
 /** Home is the base path, a note is <base><slug>/, and anything else is a missing page. */
 function routeOf(pathname: string): Route {

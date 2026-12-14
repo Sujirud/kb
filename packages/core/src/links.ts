@@ -18,7 +18,7 @@ export interface WikiLink {
 export interface LinkReference extends WikiLink, Position {}
 
 /** A link with what kb fmt needs to write it again: the text as written, which a table writes with "\|". */
-export interface WrittenLink extends LinkReference {
+interface WrittenLink extends LinkReference {
   written?: string;
   inTable: boolean;
 }
@@ -250,7 +250,7 @@ export function linkIndex(notes: NoteSummary[]): LinkIndex {
   return { bySlug, byName };
 }
 
-export type Resolved = { note: NoteSummary; by: 'slug' | 'title' | 'alias' } | { ambiguous: NoteSummary[] } | undefined;
+type Resolved = { note: NoteSummary; by: 'slug' | 'title' | 'alias' } | { ambiguous: NoteSummary[] } | undefined;
 
 export function resolveLink(target: string, index: LinkIndex): Resolved {
   const bySlug = index.bySlug.get(target);
