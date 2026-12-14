@@ -14,20 +14,24 @@ A widget is an HTML file in the note's folder, usually in `widgets/`. It holds o
 
 ```html
 <div class="controls">
-  <label for="loss">อัตราการสูญหาย</label>
-  <input id="loss" type="range" min="0" max="20" value="10">
-  <output id="loss-out" for="loss"></output>
+  <div class="control">
+    <label for="loss">อัตราการสูญหาย</label>
+    <input id="loss" type="range" min="0" max="20" value="10">
+    <output id="loss-out" for="loss"></output>
+  </div>
 </div>
 <svg id="chart" viewBox="0 0 520 140" aria-hidden="true"></svg>
 
 <style>
   body { display: grid; gap: 16px; }
   .controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px 14px; font-size: .8333rem; }
+  /* each control is a row of the same columns, so labels, sliders and values line up however many there are */
+  .control { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; row-gap: 8px; }
   .controls output { font-family: var(--font-mono); font-weight: 600; min-width: 3.5ch; text-align: right; }
   /* on a phone the label and value share a row, and the slider takes the next */
   @media (max-width: 520px) {
     .controls { grid-template-columns: 1fr auto; }
-    .controls input { grid-column: 1 / -1; grid-row: 2; }
+    .control input { grid-column: 1 / -1; grid-row: 2; }
   }
   .bar { fill: var(--bar); }
   .bar.chosen { fill: var(--pen); }
@@ -55,7 +59,7 @@ A widget is an HTML file in the note's folder, usually in `widgets/`. It holds o
 - Colours come from the app's tokens: `var(--ink)` for text, `var(--ink-2)` for secondary text, `var(--pen)` for what stands out, `var(--bar)` for chart bars, `var(--rule)` for lines. The widget sits on the frame's colour, so set no background.
 - Text sizes are in `rem`; `1rem` is the size of the note's text.
 - `<input type="range">`, `<input type="checkbox">`, `<button>` and `<select>` already look like the app's controls; leave them unstyled apart from their layout.
-- The frame is about 770px wide on a computer and about 310px on a phone, so lay the widget out for both.
+- The frame is about 770px wide on a computer and about 310px on a phone, so lay the widget out for both. Give each slider, with its label and value, a `.control` of its own, as above, for any number of them.
 - `libs=["name"]` loads `vendor/name.js` before the file. Only libraries already in `vendor/` can be used; adding one needs the owner's approval.
 - The sandbox blocks requests of any kind, including pictures and fonts from other sites, and storage such as `localStorage`. Keep state in variables, and draw pictures as SVG or on a canvas.
 
