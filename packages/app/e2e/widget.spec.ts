@@ -75,6 +75,15 @@ const files: Record<string, string> = {
   kb.onData((value) => (document.getElementById('out').textContent = JSON.stringify(value)));
 </script>
 `,
+  // Throws on data that is not ready, as a widget may on data it cannot draw.
+  'checked.html': `<p id="out"></p>
+<script>
+  kb.onData((state) => {
+    if (!state.ok) throw new Error('ข้อมูลยังไม่พร้อม');
+    document.getElementById('out').textContent = 'พร้อม';
+  });
+</script>
+`,
   // Shows the theme it gets, and says when a message that is not the app's reaches it too.
   'theme.html': `<p id="theme"></p>
 <p id="heard"></p>
@@ -128,6 +137,7 @@ const data: Record<string, string> = {
   'rows.csv': 'name,value\n"ไทย, ลาว",1\nสอง,2\n',
   'value.json': '{"loss": [0, 10], "unit": "%"}\n',
   'broken.csv': 'name,value\nหนึ่ง,1\nสอง,2,000\n',
+  'state.json': '{"ok": false}\n',
 };
 
 test.beforeAll(async () => {
@@ -153,6 +163,7 @@ test.beforeAll(async () => {
       widget('rows.html', 60, ' data="data/broken.csv"'),
     ],
     themes: [widget('theme.html', 60), widget('noisy.html', 60), widget('paper.html', 60), widget('no-picture.html', 60)],
+    recover: [widget('checked.html', 60, ' data="data/state.json"')],
   };
   for (const [slug, uses] of Object.entries(notes)) {
     const note = path.join(root, 'notes/misc', slug);
@@ -274,6 +285,16 @@ test('a widget gets the rows of its CSV file or what its JSON file holds, and ge
   await expect(rows.locator('#out')).toHaveText('สาม=3');
   // The same document got the new rows: one loaded again would count from one.
   await expect(rows.locator('#calls')).toHaveText('ครั้งที่ 2');
+});
+
+test('a widget that failed on its data starts over when the data file changes', async ({ page }) => {
+  await openWidgets(page, 'recover');
+  const box = page.getByRole('alert');
+  await expect(box).toContainText('widget ทำงานผิดพลาด');
+  await expect(box).toContainText('ข้อมูลยังไม่พร้อม');
+  await writeFile(path.join(root, 'notes/misc/recover/data/state.json'), '{"ok": true}\n');
+  await expect(box).toHaveCount(0);
+  await expect(page.frameLocator('iframe[title="widget checked"]').locator('#out')).toHaveText('พร้อม');
 });
 
 test('a widget takes the page\'s theme and text size, and its text is the size of the note\'s', async ({ page }) => {

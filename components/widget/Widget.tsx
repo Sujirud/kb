@@ -79,6 +79,12 @@ function WidgetDocument({ url, name, declaredHeight, theme, read, waiting, capti
   const frame = useRef<HTMLIFrameElement>(null);
   const [reported, setReported] = useState<Reported>({});
   const [fontSize, setFontSize] = useState<number>();
+  // A widget that failed shows an error box in place of its frame, so new data loads a new document to draw it.
+  const [readShown, setReadShown] = useState(read);
+  if (read !== readShown) {
+    setReadShown(read);
+    if (reported.problem) setReported({});
+  }
 
   // Before the frame starts loading, so the document's first message is not missed.
   useLayoutEffect(() => {
