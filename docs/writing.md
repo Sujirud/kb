@@ -81,6 +81,7 @@ Link to another note by its slug in double brackets. `npx --no kb check` reports
 - Leave a space between `]]` and a `(` or `[` after it, and never define a Markdown link named like a link, as in `[tcp-handshake]: https://…`, since Markdown reads either as a link of its own. `npx --no kb check` reports each `[[` that did not become a link, and why.
 - `[[...]]` in inline code and code fences is plain text.
 - An alias must not be another note's slug, title or alias.
+- A link from a published note to one with `draft: true` shows as plain text on the website until that note is published, and `npx --no kb check` warns about it. Keep the link, which starts working by itself then, and tell the owner which links lead to drafts.
 
 Each note's page lists the notes that link to it. To see the same list:
 
@@ -130,7 +131,7 @@ Format the notes you touched. `npx --no kb fmt` makes line endings LF, writes th
 npx --no kb fmt notes/programming/git-merge-conflict
 ```
 
-Then run the check over the whole knowledge base, or only the notes you touched, and fix every error until it passes. An error whose last line starts with `Fix:` is fixed by that command.
+Then run the check over the whole knowledge base, or only the notes you touched, and fix every error until it reports none. An error whose last line starts with `Fix:` is fixed by that command. A warning is something you may have meant, which the owner should know about: leave it, and tell the owner about each one.
 
 ```bash
 npx --no kb check

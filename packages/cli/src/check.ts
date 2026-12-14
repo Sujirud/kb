@@ -15,14 +15,20 @@ export async function check(args: string[], out: Output, err: Output): Promise<n
   const filter = scopes.length > 0 ? scopes : undefined;
   const issues = validate(model, filter);
   const notes = model.notes.filter((note) => inScope(note.path, filter)).length;
-  const checked = `${notes} ${notes === 1 ? 'note' : 'notes'}`;
+  const checked = count(notes, 'note');
   if (issues.length === 0) {
     out.write(`No errors in ${checked}.\n`);
     return 0;
   }
-  out.write(`${issues.map(format).join('\n\n')}\n\n${issues.length} ${issues.length === 1 ? 'error' : 'errors'}, ${checked} checked.\n`);
-  return 1;
+  // Warnings are for the owner to know about, so they never fail the check, nor the workflow that publishes the website.
+  const errors = issues.filter((issue) => issue.severity === 'error').length;
+  const warnings = issues.length - errors;
+  const found = [errors === 0 ? 'No errors' : count(errors, 'error'), ...(warnings === 0 ? [] : [count(warnings, 'warning')])].join(' and ');
+  out.write(`${issues.map(format).join('\n\n')}\n\n${found}, ${checked} checked.\n`);
+  return errors === 0 ? 0 : 1;
 }
+
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 function format(issue: Issue): string {
   const lines = [`${issue.path}:${issue.line}:${issue.col} ${issue.severity} ${issue.rule}`, `  ${issue.message}`];

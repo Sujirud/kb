@@ -1,0 +1,13 @@
+notes/drafts/window-size/index.md:7:4 error link/missing-note
+  No note has the slug, title or alias "flow-control".
+  See: docs/writing.md#links
+
+notes/net/handshake/index.md:6:34 warning link/to-draft
+  Note "sequence-number" is a draft, so the website shows this link as plain text until that note is published.
+  See: docs/writing.md#links
+
+notes/net/handshake/index.md:10:12 warning link/to-draft
+  Note "sequence-number" is a draft, so the website shows this link as plain text until that note is published.
+  See: docs/writing.md#links
+
+1 error and 2 warnings, 4 notes checked.

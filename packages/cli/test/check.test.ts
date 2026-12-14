@@ -21,7 +21,7 @@ describe.each(readdirSync(fixtures))('kb check on fixtures/check/%s', (name) => 
     const result = await kb(`${fixtures}${name}`, 'check');
     expect(result.stdout).toBe(expected);
     expect(result.stderr).toBe('');
-    expect(result.code).toBe(expected.startsWith('No errors') ? 0 : 1);
+    expect(result.code).toBe(expected.trimEnd().split('\n').at(-1)!.startsWith('No errors') ? 0 : 1);
   });
 });
 
@@ -52,6 +52,13 @@ describe('kb check with paths', () => {
     const result = await kb(`${fixtures}names`, 'check', 'NOTES/networking/TCP');
     expect(result.code).toBe(1);
     expect(result.stdout).toMatch(/\n1 error, 1 note checked\.\n$/);
+  });
+
+  test('passes when it finds only warnings, which it counts apart from errors', async () => {
+    const result = await kb(`${fixtures}drafts`, 'check', 'notes/net');
+    expect(result.code).toBe(0);
+    expect(result.stdout).toMatch(/^notes\/net\/handshake\/index\.md:6:34 warning link\/to-draft\n/);
+    expect(result.stdout).toMatch(/\nNo errors and 2 warnings, 2 notes checked\.\n$/);
   });
 
   test('rejects a path that does not exist', async () => {

@@ -1,7 +1,7 @@
 import { componentData, componentUses, inNoteFolder, type Registry } from './component.ts';
 import { DataError, parseData } from './data.ts';
 import { headingId } from './headings.ts';
-import { error, fixWithFmt, seeCatalog, seeGuide, type Issue } from './issue.ts';
+import { error, fixWithFmt, seeCatalog, seeGuide, warning, type Issue } from './issue.ts';
 import { linkAnchor, linkIndex, nameKey, resolveLink } from './links.ts';
 import { parse, readLinks, summarize, type LinkedNote, type Note, type NoteSummary } from './note.ts';
 import { escapeRegExp, locate, tagAt } from './position.ts';
@@ -206,7 +206,10 @@ function suggestName(name: string, isFile: boolean): string | undefined {
   return base === '' ? undefined : base + extension;
 }
 
-/** Each link to no note, to one of several, by title or alias where a slug belongs, or to a heading the note lacks. */
+/**
+ * Each link to no note, to one of several, by title or alias where a slug belongs, or to a heading the note lacks,
+ * and as a warning each link from a published note to a draft, which the website shows as plain text.
+ */
 function linkIssues(model: VaultModel): Issue[] {
   const index = linkIndex(model.notes);
   const names = new Map<string, string>();
@@ -236,6 +239,10 @@ function linkIssues(model: VaultModel): Issue[] {
       if (resolved.by !== 'slug') {
         report('not-slug', `[[${link.target}]] names a note by its ${resolved.by}; a link names its slug, "${resolved.note.slug}", so it keeps working when the title changes.`,
           fixWithFmt(note.path));
+      }
+      if (resolved.note.frontmatter.draft && !note.frontmatter.draft) {
+        issues.push(warning(note.path, link.line, link.col, 'link/to-draft',
+          `Note "${resolved.note.slug}" is a draft, so the website shows this link as plain text until that note is published.`, seeGuide('links')));
       }
       const anchor = linkAnchor(link);
       const headings = model.notes.find((n) => n.path === resolved.note.path)!.headings;
