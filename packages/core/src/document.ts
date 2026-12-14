@@ -1,5 +1,6 @@
 import { z } from './zod.ts';
 import { componentData, componentOf, type DocumentContext, type Registry, type SomeComponent } from './component.ts';
+import type { Footnote } from './footnotes.ts';
 import { linkAnchor, linkText, resolveLink, type LinkIndex, type WikiLink } from './links.ts';
 import type { KbNode } from './markdoc.ts';
 
@@ -11,6 +12,8 @@ export type Inline =
   | { type: 'link'; href: string; children: Inline[] }
   /** A link to a note, and to one of its headings by id, which an exporter turns into a URL on the public website. */
   | { type: 'note-link'; slug: string; id?: string; children: Inline[] }
+  /** A footnote at a reference to it, with its text; the references to one label share it, and an exporter numbers them. */
+  | { type: 'footnote'; label: string; children: Inline[] }
   | { type: 'break' };
 
 type Align = 'left' | 'center' | 'right' | null;
@@ -49,6 +52,7 @@ const inline: z.ZodType<Inline> = z.lazy(() =>
     z.strictObject({ type: z.literal('code'), text: z.string() }),
     z.strictObject({ type: z.literal('link'), href: z.string(), children: z.array(inline) }),
     z.strictObject({ type: z.literal('note-link'), slug: z.string(), id: z.string().optional(), children: z.array(inline) }),
+    z.strictObject({ type: z.literal('footnote'), label: z.string(), children: z.array(inline) }),
     z.strictObject({ type: z.literal('break') }),
   ]),
 );
@@ -74,15 +78,16 @@ const docBlock: z.ZodType<DocBlock> = z.lazy(() =>
   ]),
 );
 
-const INLINE = new Set(['text', 'softbreak', 'hardbreak', 'strong', 'em', 's', 'code', 'link', 'wikilink', 'image', 'variable']);
+const INLINE = new Set(['text', 'softbreak', 'hardbreak', 'strong', 'em', 's', 'code', 'link', 'wikilink', 'footnote-ref', 'image', 'variable']);
 
 /**
  * Turns nodes of a note body into document blocks. A component's tag or fence becomes what its toDocument returns,
  * checked against DocBlock so a mistake shows up at its component; any other tag becomes its content. A link to a
- * note that is not in `notes`, such as a draft left off the website, becomes its text.
+ * note that is not in `notes`, such as a draft left off the website, becomes its text. Each reference to one of the
+ * note's `footnotes` holds the footnote's text, wherever its definition is, and the definitions themselves add nothing.
  */
-export function toDocBlocks(nodes: KbNode[], registry: Registry, notes: LinkIndex): DocBlock[] {
-  const inlines = (nodes: KbNode[]) => inlineText(nodes, notes);
+export function toDocBlocks(nodes: KbNode[], registry: Registry, notes: LinkIndex, footnotes: Footnote[]): DocBlock[] {
+  const inlines = (nodes: KbNode[]) => inlineText(nodes, notes, footnotes, []);
   const context: DocumentContext = { blocks, inline: inlines };
 
   function blocks(nodes: KbNode[]): DocBlock[] {
@@ -122,6 +127,7 @@ export function toDocBlocks(nodes: KbNode[], registry: Registry, notes: LinkInde
       case 'table':
         return [table(node)];
       case 'variable':
+      case 'footnote':
         return [];
       default:
         return blocks(node.children);
@@ -174,8 +180,9 @@ export function toDocBlocks(nodes: KbNode[], registry: Registry, notes: LinkInde
   return blocks(nodes);
 }
 
-function inlineText(nodes: KbNode[], notes: LinkIndex): Inline[] {
-  const inlines = (children: KbNode[]) => inlineText(children, notes);
+/** `within` holds the labels of the footnotes the text is in, so footnotes that refer to each other end. */
+function inlineText(nodes: KbNode[], notes: LinkIndex, footnotes: Footnote[], within: string[]): Inline[] {
+  const inlines = (children: KbNode[]) => inlineText(children, notes, footnotes, within);
   return nodes.flatMap((node): Inline[] => {
     const a = node.attributes;
     switch (node.type) {
@@ -202,6 +209,13 @@ function inlineText(nodes: KbNode[], notes: LinkIndex): Inline[] {
         const id = linkAnchor(link);
         const children: Inline[] = [{ type: 'text', text: linkText(link, resolved.note) }];
         return [id === undefined ? { type: 'note-link', slug: resolved.note.slug, children } : { type: 'note-link', slug: resolved.note.slug, id, children }];
+      }
+      case 'footnote-ref': {
+        const label = String(a.label);
+        const footnote = footnotes.find((f) => f.label === label);
+        // A reference without a definition, which kb check reports, shows as written, as in the app.
+        if (footnote === undefined || within.includes(label)) return [{ type: 'text', text: `[^${label}]` }];
+        return [{ type: 'footnote', label, children: inlineText(footnote.content, notes, footnotes, [...within, label]) }];
       }
       case 'image':
         return a.alt ? [{ type: 'text', text: String(a.alt) }] : [];

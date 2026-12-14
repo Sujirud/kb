@@ -2,7 +2,7 @@ import { headingId } from './headings.ts';
 import { error, seeGuide, type Issue } from './issue.ts';
 import type { KbNode } from './markdoc.ts';
 import { byTitle, titleOf, type LinkedNote, type NoteSummary } from './note.ts';
-import { escapeRegExp, locate, type Position } from './position.ts';
+import { codeSpans, escapeRegExp, locate, type Position } from './position.ts';
 
 /** A [[...]] link: Markdoc has no syntax for one, so core turns it into a `wikilink` node of its own. */
 export interface WikiLink {
@@ -68,7 +68,7 @@ function textNode(content: string, like: KbNode): KbNode {
   return { type: 'text', attributes: { content }, children: [], loc: like.loc };
 }
 
-const INLINE = new Set(['text', 'code', 'strong', 'em', 's', 'link', 'wikilink', 'image', 'softbreak', 'hardbreak', 'variable']);
+const INLINE = new Set(['text', 'code', 'strong', 'em', 's', 'link', 'wikilink', 'footnote-ref', 'image', 'softbreak', 'hardbreak', 'variable']);
 
 /**
  * Reports each [[ outside code that did not become a link, with the reason, since a link Markdown took for its own
@@ -201,19 +201,6 @@ function writtenLinks(line: string): { col: number; written: string }[] {
   return [...line.matchAll(LINK)]
     .filter((match) => !spans.some(([start, end]) => match.index >= start && match.index < end))
     .map((match) => ({ col: match.index + 1, written: match[0] }));
-}
-
-/** The code spans of a line, as [start, end) offsets: a run of backticks up to the next run of the same length. */
-function codeSpans(line: string): [number, number][] {
-  const spans: [number, number][] = [];
-  const runs = [...line.matchAll(/(?<!\\)`+/g)];
-  for (let i = 0; i < runs.length; i++) {
-    const close = runs.findIndex((run, j) => j > i && run[0].length === runs[i][0].length);
-    if (close === -1) continue;
-    spans.push([runs[i].index, runs[close].index + runs[close][0].length]);
-    i = close;
-  }
-  return spans;
 }
 
 /** Text with Markdown's backslash escapes of ASCII punctuation taken out, as a text node holds it. */

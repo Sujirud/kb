@@ -19,6 +19,7 @@ export {
 export { CsvError, parseCsv } from './csv.ts';
 export { toDocBlocks, type DocBlock, type Inline } from './document.ts';
 export type { FileReference } from './files.ts';
+export type { Footnote } from './footnotes.ts';
 export { editTagAttributes, format } from './format.ts';
 export type { Frontmatter } from './frontmatter.ts';
 export type { Heading } from './headings.ts';

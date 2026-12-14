@@ -17,7 +17,7 @@ a:hover { text-decoration-color: currentColor; }
 /* the skip link moves focus to main only so the next Tab starts there; a ring around the whole page would not help */
 main:focus { outline: none; }
 /* inline links sit between words, so the ring hugs the word instead of covering its neighbours */
-.prose a:focus-visible { outline-offset: 1px; border-radius: 3px; }
+:is(.prose, .footnotes) a:focus-visible { outline-offset: 1px; border-radius: 3px; }
 svg { display: block; max-width: 100%; height: auto; }
 .hl { background: linear-gradient(transparent 55%, var(--marker) 55%, var(--marker) 92%, transparent 92%); box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 0 4px; margin: 0 -4px; }
 .kicker { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .06em; color: var(--ink-2); }
@@ -149,7 +149,7 @@ svg { display: block; max-width: 100%; height: auto; }
 .prose hr { border: 0; border-top: 2px dashed var(--rule-2); margin-block: 2.4em; }
 .prose img { display: block; max-width: 100%; height: auto; }
 /* ligatures would show != as ≠, which is not what a reader types */
-.prose code { font-variant-ligatures: none; font-family: var(--font-mono); font-size: .84em; background: var(--code-bg); color: var(--code-ink); padding: .12em .38em; border-radius: 5px; }
+:is(.prose, .footnotes) code { font-variant-ligatures: none; font-family: var(--font-mono); font-size: .84em; background: var(--code-bg); color: var(--code-ink); padding: .12em .38em; border-radius: 5px; }
 .prose pre { background: var(--pre-bg); color: var(--pre-ink); border-radius: var(--r); padding: 16px 20px; overflow-x: auto; position: relative; line-height: 1.6; }
 .prose pre::before { content: attr(data-lang); position: absolute; top: 6px; right: 12px; font-family: var(--font-mono); font-size: calc(12px * var(--text-scale)); color: var(--pre-ink-2); }
 .prose pre code { background: none; padding: 0; color: inherit; font-size: calc(14px * var(--text-scale)); }
@@ -207,6 +207,27 @@ svg { display: block; max-width: 100%; height: auto; }
 .nl-title { font-weight: 600; color: var(--ink); }
 .nl-title .badge { margin-left: 8px; vertical-align: 2px; }
 .nl-sum { color: var(--ink-2); font-size: 16px; line-height: 1.6; }
+/* Footnotes: a raised number in the text, and the list after it. */
+.fn-ref { font-size: .72em; line-height: 0; vertical-align: super; }  /* line-height 0 keeps the raised number from opening up its line */
+.fn-ref a { padding: 0 .12em; margin-left: .04em; font-weight: 600; text-decoration: none; border-radius: 3px; }
+.fn-ref a:hover { text-decoration: underline; text-decoration-color: currentColor; }
+.fn-ref:target a { background: var(--marker); color: var(--ink); }
+.footnotes { margin-top: 56px; }
+.footnotes::before { content: ""; display: block; width: 64px; border-top: 1px solid var(--rule-2); margin-bottom: 16px; }
+.footnotes h2 { font-size: calc(13px * var(--text-scale)); }
+.footnotes ol { list-style: none; margin: 8px 0 0; padding: 0; font-size: calc(var(--fs-small) * var(--text-scale)); line-height: 1.7; }
+.footnotes li { display: grid; grid-template-columns: 2em minmax(0, 1fr); }
+.footnotes li + li { margin-top: 8px; }
+.footnotes li p { margin: 0; }
+.fn-num { color: var(--ink-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.fn-num span { padding: 0 3px; margin-left: -3px; border-radius: 3px; }
+.footnotes li:target .fn-num span { background: var(--marker); color: var(--ink); font-weight: 700; }
+/* raised .1em so the arrow sits on the baseline and centres on the letters, like the text around it */
+.fn-back { display: inline-grid; place-items: center; width: 24px; height: 24px; margin: -4px 0 -4px 2px; vertical-align: middle; position: relative; top: -.1em; border-radius: var(--r-sm); color: var(--pen); }
+.fn-back:hover { background: var(--hover); }
+/* the general ring, hugging the arrow's box so it does not touch the word before it */
+.footnotes .fn-back:focus-visible { outline-offset: 0; border-radius: var(--r-sm); }
+.fn-back svg { width: 15px; height: 15px; }
 .backlinks { margin-top: 80px; padding-top: 24px; border-top: 2px dashed var(--rule-2); }
 .backlinks h2 { margin: 0 0 8px; font-size: calc(20px * var(--text-scale)); line-height: 1.35; font-weight: 700; }
 .backlinks .nl-sum { font-size: calc(16px * var(--text-scale)); }

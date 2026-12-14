@@ -32,7 +32,10 @@ const mermaid = defineFence({
 });
 const registry = createRegistry({ box, broken, mermaid });
 
-const blocks = (body: string) => toDocBlocks(parse('notes/net/tcp/index.md', `---\ntitle: T\nsummary: S\n---\n${body}`, registry).body.children, registry, linkIndex([]));
+const blocks = (body: string) => {
+  const note = parse('notes/net/tcp/index.md', `---\ntitle: T\nsummary: S\n---\n${body}`, registry);
+  return toDocBlocks(note.body.children, registry, linkIndex([]), note.footnotes);
+};
 
 describe('toDocBlocks', () => {
   test('turns Markdown into blocks, with each picture as a block of its own', () => {
@@ -82,7 +85,7 @@ describe('toDocBlocks', () => {
   test('links to a note by slug and heading id with the text readers see, and leaves a link to a note not given as text', () => {
     const udp = parse('notes/net/udp/index.md', '---\ntitle: UDP\nsummary: S\n---\n', registry);
     const note = parse('notes/net/tcp/index.md', '---\ntitle: T\nsummary: S\n---\n[[UDP#หัวข้อ ไทย]] [[udp|ดู]] [[draft]]\n', registry);
-    expect(toDocBlocks(note.body.children, registry, linkIndex([udp]))).toEqual([{
+    expect(toDocBlocks(note.body.children, registry, linkIndex([udp]), note.footnotes)).toEqual([{
       type: 'paragraph',
       text: [
         { type: 'note-link', slug: 'udp', id: 'หัวข้อ-ไทย', children: [text('UDP › หัวข้อ ไทย')] },
@@ -91,6 +94,15 @@ describe('toDocBlocks', () => {
         text(' '),
         text('draft'),
       ],
+    }]);
+  });
+
+  test('puts the text of a footnote at each reference to it, and the definitions nowhere else', () => {
+    const b = { type: 'footnote', label: 'b', children: [text('บี'), text('[^a]')] } as const;
+    const a = { type: 'footnote', label: 'a', children: [{ type: 'strong', children: [text('เอ')] }, text(' ดู'), b] } as const;
+    expect(blocks('ก[^a] ข[^a] ค[^x]\n\n[^a]: **เอ** ดู[^b]\n[^b]: บี[^a]\n')).toEqual([{
+      type: 'paragraph',
+      text: [text('ก'), a, text(' ข'), a, text(' ค'), text('[^x]')],
     }]);
   });
 

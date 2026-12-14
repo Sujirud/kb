@@ -26,7 +26,7 @@ describe.each([
         const note = parse(`notes/${name}/index.md`, `---\ntitle: Example\nsummary: An example.\n---\n\n${example.text}`, registry);
         const where = `components/${name}/examples/${example.name}.md`;
         expect(note.issues, where).toEqual([]);
-        expect(() => toDocBlocks(note.body.children, registry, linkIndex([note])), where).not.toThrow();
+        expect(() => toDocBlocks(note.body.children, registry, linkIndex([note]), note.footnotes), where).not.toThrow();
       }
     }
   });

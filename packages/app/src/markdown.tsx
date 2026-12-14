@@ -1,20 +1,39 @@
-import { componentOf, linkAnchor, linkText, resolveLink, type KbNode, type LinkIndex, type Note, type SomeComponent, type WikiLink } from '@kb/core';
-import { createContext, Fragment, useContext, type CSSProperties, type ReactNode } from 'react';
+import { componentOf, linkAnchor, linkText, resolveLink, type Footnote, type KbNode, type LinkIndex, type Note, type SomeComponent, type WikiLink } from '@kb/core';
+import { createContext, Fragment, useContext, useId, useMemo, type CSSProperties, type ReactNode } from 'react';
 import { ComponentTag, NoteFile, registry } from './components.tsx';
+import { BackIcon } from './icons.tsx';
 import { followLink, noteHref } from './router.ts';
 import { fileUrl, useRevision, useRevisions, widgetUrl } from './vault.ts';
 import { widgetLibraries } from './widgets.ts';
 
 const Notes = createContext<LinkIndex | undefined>(undefined);
 
+/** A footnote's number, and which of the references to it this one is, both from 1. */
+interface RefPlace {
+  number: number;
+  nth: number;
+}
+/** The place of each reference to a footnote readers see, and the id of the heading of the footnotes. */
+const Footnotes = createContext<{ refs: Map<KbNode, RefPlace>; heading: string } | undefined>(undefined);
+
 /**
- * The body of a note as React elements. A component's tag or fence is shown by its view; any other tag shows its
- * content. Links to other notes find them in `notes`, the notes of the list.
+ * The body of a note as React elements, and its footnotes after it. A component's tag or fence is shown by its view;
+ * any other tag shows its content. Links to other notes find them in `notes`, the notes of the list.
  */
 export function NoteBody({ note, notes }: { note: Note; notes: LinkIndex }) {
+  const heading = useId();
+  const refs = useMemo(
+    () => new Map(note.footnotes.flatMap((footnote, i) => footnote.refs.map((ref, k): [KbNode, RefPlace] => [ref, { number: i + 1, nth: k + 1 }]))),
+    [note],
+  );
   return (
     <Notes.Provider value={notes}>
-      <NoteFile value={{ path: note.path, issues: note.issues }}>{nodes(note.body.children)}</NoteFile>
+      <Footnotes.Provider value={{ refs, heading }}>
+        <NoteFile value={{ path: note.path, issues: note.issues }}>
+          <div className="prose">{nodes(note.body.children)}</div>
+          {note.footnotes.length > 0 && <FootnoteList footnotes={note.footnotes} heading={heading} />}
+        </NoteFile>
+      </Footnotes.Provider>
     </Notes.Provider>
   );
 }
@@ -55,6 +74,11 @@ function render(node: KbNode, key: number): ReactNode {
       return <a key={key} href={String(a.href ?? '')} title={optional(a.title)}>{inner()}</a>;
     case 'wikilink':
       return <NoteLink key={key} link={a as unknown as WikiLink} />;
+    case 'footnote-ref':
+      return <FootnoteRef key={key} node={node} />;
+    case 'footnote':
+      // A definition shows in the footnotes after the note's text.
+      return null;
     case 'image': {
       const label = { alt: String(a.alt ?? ''), title: optional(a.title) };
       // Core gives a file only to a picture in the note's folder; kb check reports any other, which shows its alt text.
@@ -132,6 +156,48 @@ function NoteLink({ link }: { link: WikiLink }) {
   const anchor = linkAnchor(link);
   const href = `${noteHref(resolved.note.slug)}${anchor === undefined ? '' : `#${encodeURIComponent(anchor)}`}`;
   return <a href={href} onClick={followLink}>{linkText(link, resolved.note)}</a>;
+}
+
+const refId = ({ number, nth }: RefPlace) => (nth === 1 ? `fnref-${number}` : `fnref-${number}-${nth}`);
+
+/** A reference to a footnote as its number, which leads to the footnote; one without a definition, which kb check reports, shows as written. */
+function FootnoteRef({ node }: { node: KbNode }) {
+  const footnotes = useContext(Footnotes)!;
+  const place = footnotes.refs.get(node);
+  if (place === undefined) return `[^${String(node.attributes.label)}]`;
+  return (
+    <sup className="fn-ref" id={refId(place)}>
+      <a href={`#fn-${place.number}`} aria-describedby={footnotes.heading}>{place.number}</a>
+    </sup>
+  );
+}
+
+/** The footnotes in the order of their numbers, each with a link back to every reference to it. */
+function FootnoteList({ footnotes, heading }: { footnotes: Footnote[]; heading: string }) {
+  return (
+    <section className="footnotes" aria-labelledby={heading}>
+      <h2 className="kicker" id={heading}>เชิงอรรถ</h2>
+      {/* Safari does not tell screen readers that a list without list-style is a list. */}
+      <ol role="list">
+        {footnotes.map((footnote, i) => (
+          <li key={footnote.label} id={`fn-${i + 1}`}>
+            <span className="fn-num"><span>{i + 1}</span></span>
+            <p>
+              {nodes(footnote.content)}
+              {footnote.refs.map((_, k) => (
+                <Fragment key={k}>
+                  {' '}
+                  <a className="fn-back" href={`#${refId({ number: i + 1, nth: k + 1 })}`} aria-label={`กลับไปที่จุดอ้างอิง ${i + 1}${footnote.refs.length > 1 ? ` ที่ ${k + 1}` : ''}`}>
+                    <BackIcon />
+                  </a>
+                </Fragment>
+              ))}
+            </p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
 }
 
 /** A picture from the vault, fetched again only when its own file changes. */

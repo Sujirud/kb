@@ -61,7 +61,7 @@ draft: true
 - Code blocks are fenced and name their language, such as ` ```bash `.
 - Write no personal information: the repository and its history are public.
 
-Supported Markdown: headings, paragraphs, bold, italic, strikethrough (`~~text~~`), inline code, fenced code, links, images, nested ordered and unordered lists, tables, blockquotes and horizontal rules.
+Supported Markdown: headings, paragraphs, bold, italic, strikethrough (`~~text~~`), inline code, fenced code, links, images, nested ordered and unordered lists, tables, blockquotes, horizontal rules and footnotes (see Footnotes).
 
 A heading's anchor is its text in lowercase, with spaces turned into `-` and punctuation dropped; Thai text stays as it is. To fix an anchor, end the heading with `{% #my-id %}`.
 
@@ -84,6 +84,17 @@ Each note's page lists the notes that link to it. To see the same list:
 ```bash
 npx --no kb backlinks tcp-handshake
 ```
+
+## Footnotes
+
+A footnote holds what most readers can skip, such as a source or a detail. Readers see a raised number that leads to the footnote at the end of the note, and a link back from there.
+
+- Write `[^label]` where the footnote belongs, and its definition `[^label]: text` at the end of the note, one footnote per line.
+- A label is any text without spaces, used once in the note, such as `[^isn]` or `[^1]`. Readers never see it: footnotes are numbered in the order of their first reference.
+- Several references may share one footnote.
+- A footnote's text may have emphasis, code and `[[...]]` links, which `npx --no kb check` checks like any other link.
+- Put a reference after a Markdown link, as in `[RFC 9293](https://www.rfc-editor.org/rfc/rfc9293)[^isn]`, never inside its brackets, where it stops the link from being one.
+- `npx --no kb check` reports a reference without a definition, a definition that nothing refers to, and a label defined twice.
 
 ## Components
 

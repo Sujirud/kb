@@ -1,0 +1,25 @@
+notes/net/tcp-handshake/index.md:14:71 error footnote/missing-definition
+  [^window] has no definition, so readers see it as written. Add a line "[^window]: text" at the end of the note.
+  See: docs/writing.md#footnotes
+
+notes/net/tcp-handshake/index.md:19:41 error link/not-slug
+  [[UDP]] names a note by its title; a link names its slug, "udp", so it keeps working when the title changes.
+  Fix: npx --no kb fmt notes/net/tcp-handshake/index.md
+
+notes/net/tcp-handshake/index.md:19:53 error link/missing-note
+  No note has the slug, title or alias "udpx". Did you mean [[udp]]?
+  See: docs/writing.md#links
+
+notes/net/tcp-handshake/index.md:20:18 error link/missing-heading
+  Note "udp" has no heading "ไม่มีหัวข้อนี้". Its headings are "ส่วนหัว".
+  See: docs/writing.md#links
+
+notes/net/tcp-handshake/index.md:21:1 error footnote/duplicate-label
+  [^isn] is defined on line 16 too, and readers see only that one. Give one of them another label, and use it in its references.
+  See: docs/writing.md#footnotes
+
+notes/net/tcp-handshake/index.md:22:1 error footnote/unused
+  Nothing refers to the footnote [^mss], so readers never see it. Write [^mss] where it belongs in the text, or remove the line.
+  See: docs/writing.md#footnotes
+
+6 errors, 2 notes checked.

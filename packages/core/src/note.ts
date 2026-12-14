@@ -1,5 +1,6 @@
 import type { Registry } from './component.ts';
 import { resolveFiles, type FileReference } from './files.ts';
+import { footnotesOf, type Footnote } from './footnotes.ts';
 import { readFrontmatter, type Frontmatter } from './frontmatter.ts';
 import { resolveHeadings, type Heading } from './headings.ts';
 import type { Issue } from './issue.ts';
@@ -27,6 +28,8 @@ export interface Note extends NoteSummary {
   files: FileReference[];
   /** Its [[...]] links, in the order they are written. */
   links: LinkReference[];
+  /** The footnotes readers see, in the order of their numbers. */
+  footnotes: Footnote[];
   issues: Issue[];
 }
 
@@ -44,7 +47,7 @@ export function parse(path: string, stored: string, registry: Registry): Note {
   const { files, issues: fileIssues } = resolveFiles(path, body, text, registry);
   const links = findLinks(body, text.split('\n')).map(({ written, inTable, ...link }) => link);
   const issues = [...frontmatterIssues, ...bodyIssues, ...tagIssues(path, text, body, registry), ...indentIssues(path, text, body), ...fileIssues];
-  return { ...placeOf(path), frontmatter, body, headings, files, links, issues };
+  return { ...placeOf(path), frontmatter, body, headings, files, links, footnotes: footnotesOf(body), issues };
 }
 
 /** The summary and links of a note, without checking its tags, which needs no registry. */

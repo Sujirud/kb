@@ -250,6 +250,30 @@ test('a note lists the notes that link to it, which follow changes, and its link
   await expect(page.getByRole('heading', { name: 'การเชื่อมต่อแบบ TCP' })).toBeInViewport();
 });
 
+test('a footnote number leads to its footnote, and each link back to the reference it came from', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto(`${server.url}tcp-handshake/`);
+  const footnotes = page.getByRole('region', { name: 'เชิงอรรถ' });
+  // Numbered by the first reference, and a one-word definition is a footnote, not a link to its word.
+  await expect(footnotes.getByRole('listitem')).toHaveText([/^1แต่ละฝั่งสุ่มเลขเริ่มต้น/, '2synchronize']);
+  const refs = page.locator('main').getByRole('link', { name: /^\d$/ });
+  await expect(refs).toHaveText(['1', '1', '2']);
+  await expect(refs.first()).toHaveAccessibleDescription('เชิงอรรถ');
+
+  await refs.nth(1).click();
+  await expect(page).toHaveURL(/#fn-1$/);
+  await expect(footnotes.getByRole('listitem').first()).toBeInViewport();
+  await footnotes.getByRole('link', { name: 'กลับไปที่จุดอ้างอิง 1 ที่ 2' }).click();
+  await expect(page).toHaveURL(/#fnref-1-2$/);
+  await expect(refs.nth(1)).toBeInViewport();
+  await page.goBack();
+  await expect(page).toHaveURL(/#fn-1$/);
+
+  await refs.nth(2).click();
+  await footnotes.getByRole('link', { name: 'กลับไปที่จุดอ้างอิง 2' }).click();
+  await expect(page.getByRole('cell', { name: 'SYN' })).toBeInViewport();
+});
+
 const narrowBar = ['เปิดรายการโน้ต', 'สารบัญ', 'ตั้งค่าการแสดงผล'];
 for (const [width, labels] of [[1280, ['แสดงแถบข้าง', 'ตั้งค่าการแสดงผล']], [800, narrowBar], [360, narrowBar]] as const) {
   test(`every button in the top bar and its tip stay on the screen at ${width}px`, async ({ page }) => {

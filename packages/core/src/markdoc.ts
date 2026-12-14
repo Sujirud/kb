@@ -1,5 +1,6 @@
 import Markdoc from '@markdoc/markdoc';
 import type { Node, ValidationError } from '@markdoc/markdoc';
+import { footnoteIssues, footnoteTokenizer, takeLabels } from './footnotes.ts';
 import { error, type Issue } from './issue.ts';
 import { sharedLineIssues } from './layout.ts';
 import { linkSyntaxIssues, splitWikiLinks } from './links.ts';
@@ -26,9 +27,11 @@ export interface KbNode {
   files?: Record<string, string>;
 }
 
+const tokenizer = footnoteTokenizer();
+
 /** Parses the whole note text, frontmatter included, so line numbers match the file. */
 export function parseBody(path: string, text: string): { body: KbNode; issues: Issue[] } {
-  const tokens = new Markdoc.Tokenizer().tokenize(text);
+  const tokens = tokenizer.tokenize(text);
   // Markdoc reads {% %} inside code fences as tags by default, which would break code samples
   // such as Liquid or Jinja templates; without children a fence keeps only its raw content.
   for (const token of tokens) if (token.type === 'fence') delete token.children;
@@ -45,8 +48,9 @@ export function parseBody(path: string, text: string): { body: KbNode; issues: I
     }
   }
   const [body] = convert(ast, { start: 1, end: lines.length });
+  takeLabels(body);
   splitWikiLinks(body);
-  issues.push(...linkSyntaxIssues(path, lines, body));
+  issues.push(...linkSyntaxIssues(path, lines, body), ...footnoteIssues(path, lines, body));
   return { body, issues };
 }
 

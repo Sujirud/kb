@@ -24,6 +24,19 @@ export function locate(lines: string[], start: number, end: number, pattern: Reg
   return undefined;
 }
 
+/** The code spans of a line, as [start, end) offsets: a run of backticks up to the next run of the same length. */
+export function codeSpans(line: string): [number, number][] {
+  const spans: [number, number][] = [];
+  const runs = [...line.matchAll(/(?<!\\)`+/g)];
+  for (let i = 0; i < runs.length; i++) {
+    const close = runs.findIndex((run, j) => j > i && run[0].length === runs[i][0].length);
+    if (close === -1) continue;
+    spans.push([runs[i].index, runs[close].index + runs[close][0].length]);
+    i = close;
+  }
+  return spans;
+}
+
 /** Text that a RegExp matches as written. */
 export function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

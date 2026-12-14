@@ -86,10 +86,8 @@ export function NotePage({ tree, notes, summary: listed }: { tree: Folder; notes
             <div className="meta">{tags.map((tag) => <span className="tag" key={tag}>{tag}</span>)}</div>
           )}
         </header>
-        <div className="prose">
-          {note && <NoteBody note={note} notes={links} />}
-          {loaded && 'error' in loaded && <p>โหลดเนื้อหาไม่สำเร็จ: {loaded.error}</p>}
-        </div>
+        {note && <NoteBody note={note} notes={links} />}
+        {loaded && 'error' in loaded && <div className="prose"><p>โหลดเนื้อหาไม่สำเร็จ: {loaded.error}</p></div>}
         {note && <Backlinks slug={listed.slug} notes={notes} />}
       </main>
       {hasContents && (
