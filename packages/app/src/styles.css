@@ -12,7 +12,8 @@ a, button, summary { -webkit-tap-highlight-color: transparent; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--rule-2); border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
 a { color: var(--pen); text-underline-offset: .22em; text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, var(--pen) 45%, transparent); }
-a:hover { text-decoration-color: currentColor; }
+/* every hover style waits for a pointer that can hover: a touch screen keeps :hover on whatever was tapped last, and the press styles answer a tap */
+@media (hover: hover) { a:hover { text-decoration-color: currentColor; } }
 :focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; border-radius: var(--r-sm); }
 /* the skip link moves focus to main only so the next Tab starts there; a ring around the whole page would not help */
 main:focus { outline: none; }
@@ -27,10 +28,10 @@ svg { display: block; max-width: 100%; height: auto; }
 
 /* ---------- Buttons ---------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: var(--r); border: 1px solid var(--rule-2); background: var(--card); font-size: var(--fs-small); font-weight: 500; line-height: 1; text-decoration: none; color: var(--ink); white-space: nowrap; }
-.btn:hover { background-image: linear-gradient(var(--hover), var(--hover)); border-color: var(--ink-2); }
+@media (hover: hover) { .btn:hover { background-image: linear-gradient(var(--hover), var(--hover)); border-color: var(--ink-2); } }
 .btn:active { background-image: linear-gradient(var(--press), var(--press)); transform: translateY(1px); }
 .icon-btn { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--r); background: transparent; color: var(--ink-2); }
-.icon-btn:hover, .text-btn:hover { background: var(--hover); color: var(--ink); }
+@media (hover: hover) { .icon-btn:hover, .text-btn:hover { background: var(--hover); color: var(--ink); } }
 .icon-btn:active, .text-btn:active, .icon-btn[aria-expanded="true"] { background: var(--press); color: var(--ink); }
 .icon-btn svg { width: 20px; height: 20px; }
 .text-btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font-size: var(--fs-caption); }
@@ -40,14 +41,14 @@ svg { display: block; max-width: 100%; height: auto; }
 /* switch: a setting that applies at once */
 .switch { position: relative; flex: none; width: 40px; height: 24px; padding: 0; border: 1.5px solid var(--control-line); border-radius: 999px; background: var(--card); }
 .switch > span { position: absolute; top: 3px; left: 3px; width: 15px; height: 15px; border-radius: 50%; background: var(--control-line); transition: transform .15s; }
-.switch:hover { border-color: var(--ink-2); }
+@media (hover: hover) { .switch:hover { border-color: var(--ink-2); } }
 .switch[aria-checked="true"] { background: var(--pen); border-color: var(--pen); }
 .switch[aria-checked="true"] > span { transform: translateX(16px); background: var(--on-pen); }
 
 /* tooltip for icon-only buttons; touch screens never show it */
 [data-tip] { position: relative; }
 [data-tip]::after { content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 70; padding: 4px 8px; border-radius: var(--r-sm); background: var(--ink); color: var(--paper); font-size: 13px; font-weight: 500; line-height: 1.4; white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .12s, visibility .12s; }
-[data-tip]:hover::after { opacity: 1; visibility: visible; transition-delay: .6s; }
+@media (hover: hover) { [data-tip]:hover::after { opacity: 1; visibility: visible; transition-delay: .6s; } }
 [data-tip]:focus-visible::after { opacity: 1; visibility: visible; }
 [data-tip][aria-expanded="true"]::after { display: none; }
 /* a button at either end of the bar lines its tip up with its own outer edge, so the tip stays on the screen */
@@ -63,14 +64,14 @@ svg { display: block; max-width: 100%; height: auto; }
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 8px 10px; border-radius: var(--r-sm); }
 /* a row with a switch toggles wherever it is clicked */
 .set-switch { cursor: pointer; }
-.set-switch:hover { background: var(--hover); }
+@media (hover: hover) { .set-switch:hover { background: var(--hover); } }
 .set-title { display: block; font-size: var(--fs-small); font-weight: 600; line-height: 1.4; }
 .set-hint { display: block; font-size: 13px; color: var(--ink-2); line-height: 1.5; }
 
 /* stepper: a number in a fixed range */
 .stepper { display: inline-flex; flex: none; align-items: center; height: 40px; border: 1px solid var(--control-line); border-radius: var(--r); background: var(--card); }
 .stepper button { width: 40px; height: 38px; padding: 0; border: 0; border-radius: var(--r); background: transparent; color: var(--ink-2); font-size: 20px; line-height: 1; }
-.stepper button:hover { background: var(--hover); color: var(--ink); }
+@media (hover: hover) { .stepper button:hover { background: var(--hover); color: var(--ink); } }
 .stepper button:active { background: var(--press); }
 .stepper button[aria-disabled="true"] { opacity: .45; cursor: not-allowed; background: transparent; color: var(--ink-2); }
 .stepper output { min-width: 64px; text-align: center; font-size: var(--fs-small); font-weight: 600; color: var(--ink); }
@@ -91,18 +92,19 @@ svg { display: block; max-width: 100%; height: auto; }
 .tree .kicker { padding: 8px 8px 4px; }
 .tree summary { list-style: none; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 8px; border-radius: var(--r-sm); cursor: pointer; font-weight: 600; font-size: var(--fs-small); }
 .tree summary::-webkit-details-marker { display: none; }
-.tree summary:hover { background: var(--hover); }
+@media (hover: hover) { .tree summary:hover { background: var(--hover); } }
 .tree summary .chev { width: 16px; height: 16px; flex: none; color: var(--ink-2); transition: transform .15s; }
 .tree details[open] > summary .chev { transform: rotate(90deg); }
 .tree details details > summary { font-weight: 500; color: var(--ink-2); min-height: 32px; }
-.tree details details > summary:hover, .tree details details[open] > summary { color: var(--ink); }
+.tree details details[open] > summary { color: var(--ink); }
+@media (hover: hover) { .tree details details > summary:hover { color: var(--ink); } }
 .tree .tree-name { overflow-wrap: anywhere; }
 .count { margin-left: auto; color: var(--ink-2); font-size: 13px; font-weight: 500; white-space: nowrap; }
 .tree ul { list-style: none; margin: 2px 0 8px 15px; padding: 0 0 0 10px; border-left: 1px solid var(--rule-2); }
 /* notes outside every topic folder sit at the root of the tree, after the folders */
 .tree ul.tree-root { margin: 4px 0 0; padding: 0; border-left: 0; }
 .tree li a { display: block; padding: 5px 10px; border-radius: var(--r-sm); color: var(--ink-2); text-decoration: none; font-size: var(--fs-small); line-height: 1.5; }
-.tree li a:hover { background: var(--hover); color: var(--ink); }
+@media (hover: hover) { .tree li a:hover { background: var(--hover); color: var(--ink); } }
 .tree li a[aria-current="page"] { color: var(--ink); font-weight: 600; background: linear-gradient(transparent 52%, var(--marker) 52%, var(--marker) 92%, transparent 92%); }
 .tree li a .badge { margin-left: 6px; height: 20px; font-size: 12px; vertical-align: 1px; }
 /* a container, so a figure can tell whether the main area has room for it to grow past the column */
@@ -123,7 +125,7 @@ svg { display: block; max-width: 100%; height: auto; }
 .note { font-size: calc(var(--fs-body) * var(--text-scale)); }
 .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: calc(var(--fs-caption) * var(--text-scale)); color: var(--ink-2); }
 .crumbs a { color: inherit; text-decoration: none; }
-.crumbs a:hover { color: var(--ink); text-decoration: underline; }
+@media (hover: hover) { .crumbs a:hover { color: var(--ink); text-decoration: underline; } }
 .path-sep { color: var(--ink-2); }
 .note-title { margin: 8px 0 0; font-size: calc(var(--fs-h1) * var(--text-scale)); line-height: 1.25; font-weight: 700; }
 .note-title .badge { vertical-align: 10px; margin-left: 8px; font-size: calc(13px * var(--text-scale)); }
@@ -180,7 +182,7 @@ svg { display: block; max-width: 100%; height: auto; }
 .toc-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .toc ul { list-style: none; margin: 0; padding: 0; }
 .toc a { display: block; width: fit-content; text-decoration: none; color: var(--ink-2); padding: 4px 0; font-size: var(--fs-small); line-height: 1.5; }
-.toc a:hover { color: var(--ink); }
+@media (hover: hover) { .toc a:hover { color: var(--ink); } }
 .toc .toc-h3 a { padding-left: 14px; font-size: var(--fs-caption); }
 .toc a[aria-current="location"] { color: var(--ink); font-weight: 600; background: linear-gradient(transparent 55%, var(--marker) 55%, var(--marker) 92%, transparent 92%); }
 .toc-sheet-head { display: none; }
@@ -191,7 +193,7 @@ svg { display: block; max-width: 100%; height: auto; }
 .home-sub { margin: 8px 0 0; color: var(--ink-2); }
 .topic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 12px; margin: 32px 0 0; padding: 0; list-style: none; }
 .topic-card { display: grid; align-content: start; gap: 4px; height: 100%; padding: 14px 16px; border: 1px solid var(--rule-2); border-radius: var(--r); background: var(--card); color: var(--ink); text-decoration: none; }
-.topic-card:hover { border-color: var(--ink-2); background: linear-gradient(var(--hover), var(--hover)), var(--card); }
+@media (hover: hover) { .topic-card:hover { border-color: var(--ink-2); background: linear-gradient(var(--hover), var(--hover)), var(--card); } }
 .tc-name { font-size: 18px; font-weight: 700; line-height: 1.4; }
 .tc-subs { font-size: 13px; line-height: 1.5; color: var(--ink-2); }
 .topic { margin-top: 56px; }
@@ -210,7 +212,7 @@ svg { display: block; max-width: 100%; height: auto; }
 /* Footnotes: a raised number in the text, and the list after it. */
 .fn-ref { font-size: .72em; line-height: 0; vertical-align: super; }  /* line-height 0 keeps the raised number from opening up its line */
 .fn-ref a { padding: 0 .12em; margin-left: .04em; font-weight: 600; text-decoration: none; border-radius: 3px; }
-.fn-ref a:hover { text-decoration: underline; text-decoration-color: currentColor; }
+@media (hover: hover) { .fn-ref a:hover { text-decoration: underline; text-decoration-color: currentColor; } }
 .fn-ref:target a { background: var(--marker); color: var(--ink); }
 .footnotes { margin-top: 56px; }
 .footnotes::before { content: ""; display: block; width: 64px; border-top: 1px solid var(--rule-2); margin-bottom: 16px; }
@@ -224,14 +226,14 @@ svg { display: block; max-width: 100%; height: auto; }
 .footnotes li:target .fn-num span { background: var(--marker); color: var(--ink); font-weight: 700; }
 /* raised .1em so the arrow sits on the baseline and centres on the letters, like the text around it */
 .fn-back { display: inline-grid; place-items: center; width: 24px; height: 24px; margin: -4px 0 -4px 2px; vertical-align: middle; position: relative; top: -.1em; border-radius: var(--r-sm); color: var(--pen); }
-.fn-back:hover { background: var(--hover); }
+@media (hover: hover) { .fn-back:hover { background: var(--hover); } }
 /* the general ring, hugging the arrow's box so it does not touch the word before it */
 .footnotes .fn-back:focus-visible { outline-offset: 0; border-radius: var(--r-sm); }
 .fn-back svg { width: 15px; height: 15px; }
 .backlinks { margin-top: 80px; padding-top: 24px; border-top: 2px dashed var(--rule-2); }
 .backlinks h2 { margin: 0 0 8px; font-size: calc(20px * var(--text-scale)); line-height: 1.35; font-weight: 700; }
 .backlinks .nl-sum { font-size: calc(16px * var(--text-scale)); }
-.note-list a:hover .nl-title { color: var(--pen); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--pen) 45%, transparent); text-underline-offset: .22em; }
+@media (hover: hover) { .note-list a:hover .nl-title { color: var(--pen); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--pen) 45%, transparent); text-underline-offset: .22em; } }
 .empty { margin-top: 32px; padding: 32px 24px; text-align: center; border: 2px dashed var(--rule-2); border-radius: var(--r-lg); color: var(--ink-2); }
 .empty-title { margin: 0; font-weight: 700; color: var(--ink); font-size: 20px; }
 .empty p { margin: 8px 0 0; }

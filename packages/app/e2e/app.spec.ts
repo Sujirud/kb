@@ -481,6 +481,36 @@ test('the hidden skip link casts no shadow into the page', async ({ page }) => {
   await expect(link).not.toHaveCSS('box-shadow', 'none');
 });
 
+test('hover styles wait for a device that can point, so a tap on a touch screen leaves none behind', async ({ page }) => {
+  // A phone keeps :hover on whatever was tapped last, which the tests cannot do, so every :hover rule, in the app's
+  // styles, its components' and a widget document's, must sit under @media (hover: hover).
+  const expectAllGuarded = async () => {
+    const rules = await page.evaluate(() => {
+      const found = { guarded: 0, unguarded: [] as string[] };
+      const visit = (list: CSSRuleList, guarded: boolean): void => {
+        for (const rule of list) {
+          if (rule instanceof CSSMediaRule) visit(rule.cssRules, guarded || rule.media.mediaText.includes('(hover: hover)'));
+          else if (rule instanceof CSSStyleRule && rule.selectorText.includes(':hover')) {
+            if (guarded) found.guarded++;
+            else found.unguarded.push(rule.selectorText);
+          }
+        }
+      };
+      for (const sheet of document.styleSheets) visit(sheet.cssRules, false);
+      return found;
+    });
+    expect(rules.unguarded).toEqual([]);
+    // Some hover rules must be there, or a page whose styles did not load would pass.
+    expect(rules.guarded).toBeGreaterThan(0);
+  };
+  // This note uses every component, so the page has all of their styles.
+  await page.goto(`${server.url}tcp-handshake/`);
+  await expect(page.locator('.callout')).toBeVisible();
+  await expectAllGuarded();
+  await page.goto(`${server.url}widgets/notes/networking/tcp-handshake/widgets/sized.html`);
+  await expectAllGuarded();
+});
+
 test('every topic card and every folder in a note\'s topic path leads to a heading in the home page list', async ({ page }) => {
   await page.goto(`${server.url}leaf/`);
   const crumbs = page.getByRole('navigation', { name: 'หัวข้อ' }).getByRole('link');

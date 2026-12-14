@@ -59,6 +59,7 @@ A widget is an HTML file in the note's folder, usually in `widgets/`. It holds o
 - Colours come from the app's tokens: `var(--ink)` for text, `var(--ink-2)` for secondary text, `var(--pen)` for what stands out, `var(--bar)` for chart bars, `var(--rule)` for lines. The widget sits on the frame's colour, so set no background.
 - Text sizes are in `rem`; `1rem` is the size of the note's text.
 - `<input type="range">`, `<input type="checkbox">`, `<button>` and `<select>` already look like the app's controls; leave them unstyled apart from their layout.
+- Put any `:hover` style of your own inside `@media (hover: hover) { … }`: a phone keeps it on whatever was tapped last.
 - The frame is about 770px wide on a computer and about 310px on a phone, so lay the widget out for both. Give each slider, with its label and value, a `.control` of its own, as above, for any number of them.
 - An SVG with only a `viewBox`, like the chart above, shrinks to the frame's width, and its text with it: on a phone, to about 5px. Put labels in HTML around such an SVG, or measure the frame and draw at its width, as the D3 chart below does.
 - `libs=["name"]` loads `vendor/name.js` before the file. Only libraries already in `vendor/` can be used; adding one needs the owner's approval.

@@ -17,7 +17,8 @@ button {
   border: 1px solid var(--rule-2); border-radius: var(--r); background: var(--card); font-size: .8333rem; font-weight: 500; line-height: 1;
   cursor: pointer;
 }
-button:hover { background-image: linear-gradient(var(--hover), var(--hover)); border-color: var(--ink-2); }
+/* every hover style waits for a pointer that can hover: a touch screen keeps :hover on whatever was tapped last */
+@media (hover: hover) { button:hover { background-image: linear-gradient(var(--hover), var(--hover)); border-color: var(--ink-2); } }
 button:active { background-image: linear-gradient(var(--press), var(--press)); }
 button:disabled { opacity: .45; cursor: not-allowed; }
 
@@ -31,7 +32,7 @@ input[type="checkbox"]::before {
 }
 input[type="checkbox"]:checked { background: var(--pen); border-color: var(--pen); }
 input[type="checkbox"]:checked::before { transform: scale(1); }
-input[type="checkbox"]:enabled:not(:checked):hover { border-color: var(--ink-2); }
+@media (hover: hover) { input[type="checkbox"]:enabled:not(:checked):hover { border-color: var(--ink-2); } }
 input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
 
 /* the helper keeps --p, the filled part, at the slider's value */
@@ -56,5 +57,5 @@ select {
   background-image: linear-gradient(45deg, transparent 50%, var(--ink-2) 50%), linear-gradient(135deg, var(--ink-2) 50%, transparent 50%);
   background-position: right 19px center, right 14px center; background-size: 5px 5px; background-repeat: no-repeat;
 }
-select:hover { border-color: var(--ink-2); }
+@media (hover: hover) { select:hover { border-color: var(--ink-2); } }
 select:focus-visible { border-color: var(--pen); }
