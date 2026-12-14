@@ -242,7 +242,7 @@ test('a note lists the notes that link to it, which follow changes, and its link
 
   // A note that no other note links to has no such section.
   await page.goto(`${server.url}inbox-note/`);
-  await expect(page.getByText('เนื้อหา')).toBeVisible();
+  await expect(page.getByText('เนื้อหา', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'โน้ตที่ลิงก์มาที่นี่' })).toHaveCount(0);
   await page.goto(`${server.url}sequence-number/`);
   await page.getByRole('link', { name: 'TCP handshake › การเชื่อมต่อแบบ TCP' }).click();
