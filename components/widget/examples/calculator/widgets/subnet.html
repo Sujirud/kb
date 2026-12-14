@@ -1,0 +1,46 @@
+<div class="controls">
+  <div class="control">
+    <label for="prefix">ความยาว prefix</label>
+    <input id="prefix" type="range" min="16" max="30" value="24">
+    <output id="prefix-out" for="prefix"></output>
+  </div>
+</div>
+
+<dl class="result">
+  <div><dt>address ทั้งหมด</dt><dd id="total"></dd></div>
+  <div><dt>ใช้กับเครื่องได้</dt><dd id="hosts"></dd></div>
+  <div><dt>subnet mask</dt><dd id="mask"></dd></div>
+</dl>
+
+<style>
+  body { display: grid; gap: 16px; }
+  .controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px 14px; font-size: .8333rem; }
+  .control { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; row-gap: 8px; }
+  .controls output { font-family: var(--font-mono); font-weight: 600; min-width: 3.5ch; text-align: right; }
+  @media (max-width: 520px) {
+    .controls { grid-template-columns: 1fr auto; }
+    .control input { grid-column: 1 / -1; grid-row: 2; }
+  }
+  /* as many results to a row as fit, so a phone shows them one under another */
+  .result { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 12px 24px; margin: 0; }
+  .result div { display: grid; gap: 2px; }
+  .result dt { font-size: .75rem; color: var(--ink-2); }
+  .result dd { margin: 0; font-family: var(--font-mono); font-size: 1.1rem; font-weight: 600; color: var(--ink); }
+</style>
+
+<script>
+  const prefix = document.getElementById('prefix');
+  const show = () => {
+    const bits = Number(prefix.value);
+    const total = 2 ** (32 - bits);
+    // The mask's first bits are 1s, written as four bytes.
+    const mask = [24, 16, 8, 0].map((shift) => ((-1 << (32 - bits)) >>> shift) & 255).join('.');
+    document.getElementById('prefix-out').textContent = `/${bits}`;
+    document.getElementById('total').textContent = total.toLocaleString('en');
+    // The first address names the network, and the last is for broadcast.
+    document.getElementById('hosts').textContent = (total - 2).toLocaleString('en');
+    document.getElementById('mask').textContent = mask;
+  };
+  prefix.addEventListener('input', show);
+  show();
+</script>

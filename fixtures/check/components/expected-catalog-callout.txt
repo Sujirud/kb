@@ -31,6 +31,20 @@ commit ที่เล็กย้อนกลับได้ง่ายกว�
 {% /callout %}
 ```
 
+### picture
+
+```markdoc
+{% callout title="ลำดับของการจับมือ" %}
+![SYN, SYN-ACK แล้ว ACK](assets/handshake.svg)
+{% /callout %}
+```
+
+It uses the file assets/handshake.svg in the note's folder:
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40"><path d="M10 10h100M110 20H10M10 30h100" stroke="currentColor"/></svg>
+```
+
 ### warning
 
 ````markdoc

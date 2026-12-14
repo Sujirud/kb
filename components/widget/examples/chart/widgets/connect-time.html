@@ -1,0 +1,39 @@
+<div id="chart"></div>
+
+<script>
+  const chart = d3.select('#chart');
+  let rows = [];
+  // Colours and the font go into the SVG as values, so the picture for paper stands on its own.
+  const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const draw = () => {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const width = chart.node().clientWidth;
+    const height = 12 * rem;
+    const margin = { top: rem, right: rem, bottom: 2 * rem, left: 3.5 * rem };
+    const x = d3.scaleLinear([0, d3.max(rows, (d) => d.loss)], [margin.left, width - margin.right]);
+    const y = d3.scaleLinear([0, d3.max(rows, (d) => d.time)], [height - margin.bottom, margin.top]).nice();
+    chart.selectChildren().remove();
+    const svg = chart.append('svg')
+      .attr('width', width).attr('height', height).attr('viewBox', `0 0 ${width} ${height}`)
+      .attr('color', token('--ink-2')).attr('font-family', getComputedStyle(document.body).fontFamily).attr('font-size', 0.75 * rem);
+    // d3 gives each axis its own font, which would hide the page's.
+    svg.append('g').attr('transform', `translate(0,${height - margin.bottom})`)
+      .call(d3.axisBottom(x).ticks(5).tickFormat((d) => `${d}%`)).attr('font-family', null).attr('font-size', null);
+    svg.append('g').attr('transform', `translate(${margin.left},0)`)
+      .call(d3.axisLeft(y).ticks(4).tickFormat((d) => `${d} ms`)).attr('font-family', null).attr('font-size', null);
+    svg.append('path').datum(rows)
+      .attr('fill', 'none').attr('stroke', token('--pen')).attr('stroke-width', 2.5)
+      .attr('d', d3.line((d) => x(d.loss), (d) => y(d.time)));
+  };
+
+  kb.onData((data) => {
+    // Every value in a CSV file is text.
+    rows = data.map((row) => ({ loss: Number(row.loss), time: Number(row.time) }));
+    draw();
+  });
+  kb.onTheme(draw);
+  // The chart is drawn at the frame's width, so its text keeps the note's size on a phone.
+  addEventListener('resize', draw);
+  // XMLSerializer writes the SVG with its namespace, which a picture on its own needs.
+  kb.onExport(() => new XMLSerializer().serializeToString(chart.select('svg').node()));
+</script>

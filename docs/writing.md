@@ -22,7 +22,7 @@ Then see which components a note can use, one line each by category:
 npx --no kb catalog
 ```
 
-Before you use one, read its page: its attributes, the tags that go inside it, when to use it and when not to, and examples that pass the check.
+Before you use one, read its page: its attributes, the tags that go inside it, when to use it and when not to, and examples that pass the check, each with the files it uses in the note's folder.
 
 ```bash
 npx --no kb catalog <name>

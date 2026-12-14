@@ -66,7 +66,10 @@ function page(component: SomeComponent, guide: string | undefined, examples: Exa
   if (guide !== undefined && guide.trim() !== '') sections.push(guide.trim());
   if (examples.length > 0) {
     sections.push('## Examples');
-    for (const example of examples) sections.push(`### ${example.name}`, fenced(example.text));
+    for (const example of examples) {
+      sections.push(`### ${example.name}`, fenced(example.text, 'markdoc'));
+      for (const file of example.files) sections.push(`It uses the file ${file.path} in the note's folder:`, fenced(file.text, file.path.slice(file.path.lastIndexOf('.') + 1)));
+    }
   }
   return `${sections.join('\n\n')}\n`;
 }
@@ -86,9 +89,9 @@ function cell(text: string): string {
   return text.replaceAll('|', '\\|').replace(/\s*\n\s*/g, ' ');
 }
 
-/** The example in a fence longer than any run of backticks inside it, since examples hold code fences of their own. */
-function fenced(text: string): string {
+/** The text in a fence longer than any run of backticks inside it, since examples hold code fences of their own. */
+function fenced(text: string, language: string): string {
   const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
   const fence = '`'.repeat(Math.max(3, longest + 1));
-  return `${fence}markdoc\n${text.replace(/\n$/, '')}\n${fence}`;
+  return `${fence}${language}\n${text.replace(/\n$/, '')}\n${fence}`;
 }

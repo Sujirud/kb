@@ -5,7 +5,7 @@ notes/net/charts/data/broken.json:2:18 error file/unreadable-data
   Found "]" where JSON expects a value. JSON allows no comma after the last item.
 
 notes/net/charts/index.md:18:1 error widget/no-print-form
-  This widget has nothing to show on paper: the tag has no text inside, and widgets/chart.html never calls kb.onExport.
+  This widget has nothing to show on paper: the tag has no text inside, and widgets/chart.html never calls kb.onExport. Write what the widget shows between {% widget %} and {% /widget %}, or draw it with kb.onExport.
   See: npx --no kb catalog widget
 
 notes/net/charts/index.md:22:11 error file/missing
