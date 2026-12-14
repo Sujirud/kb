@@ -50,3 +50,17 @@ widget ของโน้ตอื่น
 {% widget src="widgets/chart.htm" height=200 %}
 ข้อความ
 {% /widget %}
+
+ข้อมูลที่อ่านไม่ได้ ไฟล์ JSON ใช้สองที่
+
+{% widget src="widgets/chart.html" data="data/broken.json" height=200 %}
+ข้อความ
+{% /widget %}
+
+{% widget src="widgets/chart.html" data="data/broken.json" height=200 %}
+ข้อความ
+{% /widget %}
+
+{% widget src="widgets/chart.html" data="data/broken.csv" height=200 %}
+ข้อความ
+{% /widget %}

@@ -30,6 +30,7 @@ export interface Note extends NoteSummary {
   links: LinkReference[];
   /** The footnotes readers see, in the order of their numbers. */
   footnotes: Footnote[];
+  /** The problems kb check reports in the note, and those loadVault finds in the files it uses, at their own paths. */
   issues: Issue[];
 }
 

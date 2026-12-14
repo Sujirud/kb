@@ -1,4 +1,5 @@
-import { componentData, componentUses, type Registry } from './component.ts';
+import { componentData, componentUses, inNoteFolder, type Registry } from './component.ts';
+import { DataError, parseData } from './data.ts';
 import { headingId } from './headings.ts';
 import { error, fixWithFmt, seeCatalog, seeGuide, type Issue } from './issue.ts';
 import { linkAnchor, linkIndex, nameKey, resolveLink } from './links.ts';
@@ -47,6 +48,7 @@ export async function loadVault(vault: Vault, registry: Registry): Promise<Vault
     const note = parse(path, text, registry);
     texts.set(path, normalizeText(text));
     note.issues.push(...(await fileTextIssues(note, normalizeText(text), registry, existing, vault)));
+    note.issues.push(...(await dataIssues(note, existing, vault)));
     return note;
   }));
   for (const note of notes) note.issues.push(...aliasIssues(note, notes, texts.get(note.path)!));
@@ -69,13 +71,31 @@ async function fileTextIssues(note: Note, text: string, registry: Registry, exis
     } catch {
       continue;
     }
-    const written = Object.entries(component.files ?? {}).filter(([attribute, kind]) => kind === 'note' && node.attributes[attribute] !== undefined);
+    const written = Object.entries(component.files ?? {}).filter(([attribute, kind]) => inNoteFolder(kind) && node.attributes[attribute] !== undefined);
     const paths = written.map(([attribute]) => node.files?.[attribute]);
     if (!paths.every((path) => path !== undefined && existing.has(path))) continue;
     const texts = Object.fromEntries(await Promise.all(written.map(async ([attribute], i) => [attribute, await vault.read(paths[i]!)] as const)));
     const at = tagAt(lines, node);
     for (const problem of component.checkFiles(data, texts)) {
       issues.push(error(note.path, at.line, at.col, `${component.name}/${problem.rule}`, problem.message, seeCatalog(component.name)));
+    }
+  }
+  return issues;
+}
+
+/**
+ * Each data file the note's tags name that parseData cannot read, at the place of the problem in the file, once
+ * however many tags name it; a file that does not exist is reported already.
+ */
+async function dataIssues(note: Note, existing: Set<string>, vault: Vault): Promise<Issue[]> {
+  const paths = new Set(note.files.filter((file) => file.kind === 'data' && existing.has(file.path)).map((file) => file.path));
+  const issues: Issue[] = [];
+  for (const path of paths) {
+    try {
+      parseData(path, await vault.read(path));
+    } catch (problem) {
+      if (!(problem instanceof DataError)) throw problem;
+      issues.push(error(path, problem.line, problem.col, 'file/unreadable-data', problem.message));
     }
   }
   return issues;

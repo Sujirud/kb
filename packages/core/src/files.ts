@@ -1,4 +1,4 @@
-import type { Registry } from './component.ts';
+import { inNoteFolder, type Registry } from './component.ts';
 import { error, type Issue } from './issue.ts';
 import type { KbNode } from './markdoc.ts';
 import { attributeAt, escapeRegExp, locate, type Position } from './position.ts';
@@ -7,8 +7,8 @@ import { attributeAt, escapeRegExp, locate, type Position } from './position.ts'
 export interface FileReference {
   /** The vault path of the file: one in the note's folder, or vendor/<name>.js for a library. */
   path: string;
-  /** What names it: a picture, an attribute of a tag, or a name in a tag's list of libraries. */
-  kind: 'image' | 'file' | 'library';
+  /** What names it: a picture, an attribute of a tag, one that names a data file, or a name in a tag's list of libraries. */
+  kind: 'image' | 'file' | 'data' | 'library';
   line: number;
   col: number;
 }
@@ -27,7 +27,7 @@ export function resolveFiles(notePath: string, body: KbNode, text: string, regis
   const files: FileReference[] = [];
   const issues: Issue[] = [];
 
-  const inFolder = (node: KbNode, attribute: string, written: string, at: Position, kind: 'image' | 'file') => {
+  const inFolder = (node: KbNode, attribute: string, written: string, at: Position, kind: 'image' | 'file' | 'data') => {
     const noun = kind === 'image' ? 'Image' : 'File';
     const into = kind === 'image' ? "into this note's folder, for example into assets/, and use a path from there." : "into this note's folder and use a path from there.";
     if (URL_SCHEME.test(written)) {
@@ -58,8 +58,8 @@ export function resolveFiles(notePath: string, body: KbNode, text: string, regis
       const value = node.attributes[attribute];
       // A value its schema rejects is reported as that, once, and names no file.
       if (value === undefined || !component!.attributes.shape[attribute].safeParse(value).success) continue;
-      if (kind === 'note' && typeof value === 'string') {
-        inFolder(node, attribute, value, attributeAt(lines, node, attribute), 'file');
+      if (inNoteFolder(kind) && typeof value === 'string') {
+        inFolder(node, attribute, value, attributeAt(lines, node, attribute), kind === 'data' ? 'data' : 'file');
       } else if (kind === 'libraries' && Array.isArray(value)) {
         for (const name of value.filter((item) => typeof item === 'string')) {
           const at = locate(lines, node.loc.start, node.open?.end ?? node.loc.start, new RegExp(`"${escapeRegExp(name)}"`)) ?? attributeAt(lines, node, attribute);

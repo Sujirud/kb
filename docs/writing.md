@@ -120,7 +120,7 @@ Text inside the inner tag, not indented.
 {% /outer %}
 ```
 
-Paper cannot run a widget's script, so every widget also has a form for paper: text inside its tag that says what the widget shows, with its numbers, a picture of it that its script draws with `kb.onExport`, or both. `npx --no kb check` reports a widget with neither, and `npx --no kb catalog widget` shows how to write each.
+Paper cannot run a widget's script, so every widget also has a form for paper: text inside its tag that says what the widget shows, with its numbers, a picture of it that its script draws with `kb.onExport`, or both. `npx --no kb check` reports a widget with neither, and `npx --no kb catalog widget` shows how to write each. It also reads each widget's data file as the widget gets it, and reports the line where a CSV or JSON file cannot be read.
 
 ## After you write
 

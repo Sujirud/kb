@@ -125,7 +125,7 @@ The data and the theme arrive after the script has run and before the widget sho
 
 ## Checking it
 
-`npx --no kb check` does not run the script, so open the note in the app at about 1280px and about 390px wide, try every control, and read the text in the widget at both widths.
+`npx --no kb check` reads the data file as the widget gets it and reports the line where it cannot, but it does not run the script, so open the note in the app at about 1280px and about 390px wide, try every control, and read the text in the widget at both widths.
 
 Some browsers that agents drive block frames, which leaves the widget on "กำลังโหลด widget". There, open the widget's own document at both of its widths, about 770px and about 310px: `/widgets/` and the file's path from the repository root, such as `http://127.0.0.1:4747/widgets/notes/networking/tcp-handshake/widgets/packet-loss.html`, with `+d3` before `.html` for `libs=["d3"]`. Only the note sends data and the theme, so a widget that draws only in `kb.onData` or `kb.onTheme` stays empty there. Tell the owner which way you checked it and what you could not see.
 

@@ -7,6 +7,7 @@ export {
   createRegistry,
   defineComponent,
   defineFence,
+  inNoteFolder,
   type ComponentData,
   type ComponentDefinition,
   type DocumentContext,

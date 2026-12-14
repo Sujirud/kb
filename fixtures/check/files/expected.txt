@@ -1,3 +1,9 @@
+notes/net/charts/data/broken.csv:3:1 error file/unreadable-data
+  The row on line 3 has 3 values, but the header row names 2 columns. Put a value that holds a comma in double quotes.
+
+notes/net/charts/data/broken.json:2:18 error file/unreadable-data
+  Found "]" where JSON expects a value. JSON allows no comma after the last item.
+
 notes/net/charts/index.md:18:1 error widget/no-print-form
   This widget has nothing to show on paper: the tag has no text inside, and widgets/chart.html never calls kb.onExport.
   See: npx --no kb catalog widget
@@ -39,4 +45,4 @@ notes/net/pictures/index.md:24:13 error file/outside-note
   Image "https://example.org/x.png" is on another website, which the app blocks.
   Save the image into this note's folder, for example into assets/, and use a path from there.
 
-11 errors, 3 notes checked.
+13 errors, 3 notes checked.
