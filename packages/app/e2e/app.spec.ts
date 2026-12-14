@@ -1,9 +1,17 @@
 import { appendFile, cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { expect, test, type Page, type Request } from '@playwright/test';
-import { NodeVault, startServer, type RunningServer } from '../node/index.ts';
+import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
+import { loadRegistry, NodeVault, readExamples, startServer, type Example, type RunningServer } from '../node/index.ts';
 import { recordViolations } from './violations.ts';
+
+const repo = path.join(import.meta.dirname, '../../..');
+// Every example of every component in this repository, the components the app is built with: the notes that test
+// reading at another text size hold them all, so a new component is tested there without a change here.
+const examples: (Example & { component: string })[] = [];
+for (const component of (await loadRegistry(repo)).components.keys()) {
+  for (const example of await readExamples(repo, component)) examples.push({ ...example, component });
+}
 
 let root: string;
 let server: RunningServer;
@@ -12,22 +20,24 @@ test.beforeAll(async () => {
   // A copy, because the tests that follow changes edit its files.
   root = await mkdtemp(path.join(tmpdir(), 'kb-e2e-'));
   await cp(path.join(import.meta.dirname, '../../../fixtures/check/valid'), root, { recursive: true });
-  // The note the text size test opens holds every component the app shows, since each must scale with the text:
-  // it has a diagram that fits already, and gets one that scrolls sideways, one that cannot be drawn, and a widget.
-  const callout = '{% callout type="tip" title="จำง่ายๆ" %}\nSYN ขอ, SYN-ACK รับและขอกลับ, ACK รับ\n{% /callout %}';
-  await mkdir(path.join(root, 'notes/networking/tcp-handshake/widgets'), { recursive: true });
-  await writeFile(path.join(root, 'notes/networking/tcp-handshake/widgets/sized.html'), sized);
-  await appendFile(path.join(root, 'notes/networking/tcp-handshake/index.md'), `\n${callout}\n\n${diagram(wide)}\n\n${diagram(broken)}\n\n${widget('sized')}\n`);
-  // A long note with contents, for the top bar's contents button and for reading at another text size.
+  // The libraries the examples' widgets load.
+  await cp(path.join(repo, 'vendor'), path.join(root, 'vendor'), { recursive: true });
+  // The note the text size test opens holds every example, since everything in a note must scale with the text. It
+  // also gets a diagram too wide for the column, which scrolls sideways, and one that cannot be drawn, for an error box.
+  const handshake = path.join(root, 'notes/networking/tcp-handshake');
+  await writeExampleFiles(handshake);
+  await appendFile(path.join(handshake, 'index.md'), `\n${examples.map((example) => example.text.trimEnd()).join('\n\n')}\n\n${diagram(wide)}\n\n${diagram(broken)}\n`);
+  // A long note with contents, for the top bar's contents button and for reading at another text size: after its
+  // second part, each example with paragraphs before and after it.
   const sentence = 'ประโยคที่ยาวพอให้ย่อหน้าตัดเป็นหลายบรรทัดในคอลัมน์ของโน้ต ';
-  const filler = (from: number) => Array.from({ length: 30 }, (_, i) => `ย่อหน้าที่ ${from + i} ${sentence.repeat(4)}`).join('\n\n');
-  await mkdir(path.join(root, 'notes/misc/reading'), { recursive: true });
-  const box = `{% callout type="warning" title="กล่องกลางทาง" %}\nย่อหน้าในกล่อง ${sentence.repeat(4)}\n{% /callout %}`;
-  await mkdir(path.join(root, 'notes/misc/reading/widgets'));
-  await writeFile(path.join(root, 'notes/misc/reading/widgets/sized.html'), sized);
+  const filler = (from: number, length: number) => Array.from({ length }, (_, i) => `ย่อหน้าที่ ${from + i} ${sentence.repeat(4)}`).join('\n\n');
+  const reading = path.join(root, 'notes/misc/reading');
+  await mkdir(reading, { recursive: true });
+  await writeExampleFiles(reading);
+  const parts = examples.map((example, i) => `${example.text.trimEnd()}\n\n${filler(fillerBefore(i) + 1, 10)}`);
   await writeFile(
-    path.join(root, 'notes/misc/reading/index.md'),
-    `---\ntitle: การอ่านยาว\nsummary: s\n---\n\n## ส่วนแรก\n\n${filler(1)}\n\n## ส่วนที่สอง\n\n${filler(31)}\n\n${box}\n\n${filler(61)}\n\n${diagram(short)}\n\n${filler(91)}\n\n${widget('sized')}\n\n${filler(121)}\n`,
+    path.join(reading, 'index.md'),
+    `---\ntitle: การอ่านยาว\nsummary: s\n---\n\n## ส่วนแรก\n\n${filler(1, 30)}\n\n## ส่วนที่สอง\n\n${filler(31, 30)}\n\n${parts.join('\n\n')}\n`,
   );
   // Diagrams with Thai labels: one that fits a phone, one too wide for it, and one Mermaid cannot read, on line 20.
   await mkdir(path.join(root, 'notes/misc/diagrams'), { recursive: true });
@@ -53,9 +63,30 @@ const wide = 'flowchart LR\nA[เริ่ม] --> B[อ่านไฟล์] -
 // The arrow has no ":" before its message.
 const broken = 'sequenceDiagram\nClient->>Server SYN';
 const diagram = (source: string) => `\`\`\`mermaid\n${source}\n\`\`\``;
-// A widget sized in rem, which the note's text size sets, so it grows with the text a moment after the page does.
-const sized = '<div style="height: 10rem">ขนาดตามโน้ต</div>\n';
-const widget = (name: string) => `{% widget src="widgets/${name}.html" height=180 %}\nwidget ที่โตตามตัวอักษร\n{% /widget %}`;
+
+/** The number of the paragraph of the reading note right before example i. */
+const fillerBefore = (i: number) => 60 + i * 10;
+
+/** Writes the files every example uses into a note's folder, which then holds them all. */
+async function writeExampleFiles(folder: string): Promise<void> {
+  for (const example of examples) {
+    for (const file of example.files) {
+      const target = path.join(folder, file.path);
+      const there = await readFile(target, 'utf8').catch(() => undefined);
+      if (there !== undefined && there !== file.text) throw new Error(`Two examples have a different ${file.path}, which one note cannot hold.`);
+      await mkdir(path.dirname(target), { recursive: true });
+      await writeFile(target, file.text);
+    }
+  }
+}
+
+/** Scrolls to every widget, since Chromium loads one only when it is near the screen, and waits until all have loaded. */
+async function loadWidgets(page: Page): Promise<void> {
+  // The note shows whole, its widgets with it.
+  await page.locator('.prose').waitFor();
+  for (const frame of await page.locator('iframe').all()) await frame.scrollIntoViewIfNeeded();
+  await expect(page.getByRole('status')).toHaveCount(0);
+}
 
 /** An SVG as wide as width, so a test can tell which version of a picture is on screen. */
 function picture(width: number): string {
@@ -312,76 +343,121 @@ test('the reader\'s text size scales everything in the note column and nothing e
   await page.goto(`${server.url}tcp-handshake/`);
   await expect(page.getByRole('cell', { name: 'SYN' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'โน้ตที่ลิงก์มาที่นี่' })).toBeVisible();
-  // A widget's text is in a document of its own, which takes the note's size.
-  await expect(page.getByRole('status')).toHaveCount(0);
-  const widgetText = () => page.frames().find((frame) => frame.url().includes('/sized.html'))!.evaluate(() => getComputedStyle(document.documentElement).fontSize);
-  expect(await widgetText()).toBe('18px');
+  await loadWidgets(page);
+  // A widget's text is in a document of its own, which takes the note's size as its root's; WebKit gives 19.8 as 19.799999.
+  const widgets = page.frames().filter((frame) => frame.url().includes('/widgets/'));
+  const widgetText = () => Promise.all(widgets.map((frame) => frame.evaluate(() => Math.round(parseFloat(getComputedStyle(document.documentElement).fontSize) * 10) / 10)));
   // The elements are kept on the page, since opening the settings adds elements of its own.
   await page.evaluate(() => {
-    // Text in a drawing, such as a diagram, shows at its font size times the drawing's scale.
-    const size = (element: Element, pseudo?: string) => {
+    // A drawing with labels, such as a diagram, scales as a whole: its labels keep the size they are drawn at, and it
+    // shows at its own size times the text scale, or smaller to fit its frame, down to 75% of that.
+    const drawingOf = (element: Element) => {
       const svg = element.closest('svg');
-      const drawing = svg?.viewBox.baseVal?.width ? svg.getBoundingClientRect().width / svg.viewBox.baseVal.width : 1;
-      return parseFloat(getComputedStyle(element, pseudo).fontSize) * drawing;
+      return svg?.viewBox.baseVal?.width && svg.querySelector('text, foreignObject') ? svg : undefined;
     };
+    const size = (element: Element, pseudo?: string) => parseFloat(getComputedStyle(element, pseudo).fontSize);
+    const measured = [...document.querySelectorAll('[data-app] *')].filter((element) => element.checkVisibility()).map((element) => ({
+      element, scales: element.closest('main.note') !== null && drawingOf(element) === undefined, size: size(element), before: size(element, '::before'),
+    }));
+    const drawings = new Set(measured.flatMap(({ element }) => drawingOf(element) ?? []));
     Object.assign(window, {
-      measured: [...document.querySelectorAll('[data-app] *')].filter((element) => element.checkVisibility()).map((element) => ({
-        element, inNote: element.closest('main.note') !== null, size: size(element), before: size(element, '::before'),
-      })),
+      wrongAt: (scale: number) => [
+        ...measured.filter(({ element, scales, size: was, before }) => {
+          const expected = scales ? scale : 1;
+          return Math.abs(size(element) - was * expected) > 0.01 || Math.abs(size(element, '::before') - before * expected) > 0.01;
+        }).map(({ element }) => element.outerHTML.slice(0, 80)),
+        ...[...drawings].flatMap((svg) => {
+          const shown = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width / scale;
+          return shown > 0.75 - 0.001 && shown < 1 + 0.001 ? [] : [`${svg.outerHTML.slice(0, 60)} at ${Math.round(shown * 100)}% of its size`];
+        }),
+      ],
     });
   });
+  const wrongAt = (scale: number) => page.evaluate((s) => (window as unknown as { wrongAt: (scale: number) => string[] }).wrongAt(s), scale);
+  expect(await widgetText()).toEqual(widgets.map(() => 18));
+  expect(await wrongAt(1)).toEqual([]);
   await page.getByRole('button', { name: 'ตั้งค่าการแสดงผล' }).click();
-  const larger = page.getByRole('button', { name: 'เพิ่มขนาดตัวอักษร' });
-  await larger.click();
-  await larger.click();
-  await expect(page.getByRole('group', { name: 'ขนาดตัวอักษร' }).locator('output')).toHaveText('120%');
-  await expect.poll(widgetText).toBe('21.6px');
-  const wrong = await page.evaluate(() => {
-    // Text in a drawing, such as a diagram, shows at its font size times the drawing's scale.
-    const size = (element: Element, pseudo?: string) => {
-      const svg = element.closest('svg');
-      const drawing = svg?.viewBox.baseVal?.width ? svg.getBoundingClientRect().width / svg.viewBox.baseVal.width : 1;
-      return parseFloat(getComputedStyle(element, pseudo).fontSize) * drawing;
-    };
-    const { measured } = window as unknown as { measured: { element: Element; inNote: boolean; size: number; before: number }[] };
-    return measured.filter(({ element, inNote, size: was, before }) => {
-      const scale = inNote ? 1.2 : 1;
-      return Math.abs(size(element) - was * scale) > 0.01 || Math.abs(size(element, '::before') - before * scale) > 0.01;
-    }).map(({ element }) => element.outerHTML.slice(0, 80));
-  });
-  expect(wrong).toEqual([]);
+  const output = page.getByRole('group', { name: 'ขนาดตัวอักษร' }).locator('output');
+  // Up and then down, since a drawing that ignores the text size can still be within 75% of its size at 120%.
+  for (const [button, clicks, scale] of [['เพิ่มขนาดตัวอักษร', 2, 1.2], ['ลดขนาดตัวอักษร', 4, 0.8]] as const) {
+    for (let i = 0; i < clicks; i++) await page.getByRole('button', { name: button }).click();
+    await expect(output).toHaveText(`${Math.round(scale * 100)}%`);
+    await expect.poll(widgetText).toEqual(widgets.map(() => Math.round(18 * scale * 10) / 10));
+    expect(await wrongAt(scale)).toEqual([]);
+  }
 });
 
-const readingPlaces = [
-  ['a paragraph', (page: Page) => page.getByText(/^ย่อหน้าที่ 40 /)],
-  ['a callout', (page: Page) => page.getByText(/^ย่อหน้าในกล่อง /)],
-  ['a diagram', (page: Page) => page.locator('figure svg[aria-roledescription]')],
-  ['a widget', (page: Page) => page.locator('iframe[title="widget sized"]')],
-] as const;
+/**
+ * Example i of the reading note, which is between the paragraphs around it, at its innermost box where the reader
+ * reads: down from its tallest block, which is its component, since an example's text is a sentence or two beside
+ * it, through the tallest box inside each, such as a paragraph in a box or a widget's frame. The test marks it.
+ */
+async function examplePlace(page: Page, i: number): Promise<Locator> {
+  await page.locator('.prose').evaluate((prose, before) => {
+    const all = [...prose.children];
+    const start = all.findIndex((block) => block.textContent!.startsWith(`ย่อหน้าที่ ${before} `)) + 1;
+    const own = all.slice(start, all.findIndex((block, k) => k >= start && block.textContent!.startsWith('ย่อหน้าที่ ')));
+    const tallest = (boxes: Element[]) => boxes.reduce((a, b) => (b.getBoundingClientRect().height > a.getBoundingClientRect().height ? b : a));
+    let place = tallest(own);
+    for (;;) {
+      // Text and the parts of a drawing flow inside the box that holds them.
+      const boxes = [...place.children].filter((child) => getComputedStyle(child).display !== 'inline' && child.getBoundingClientRect().height > 0);
+      if (boxes.length === 0) break;
+      place = tallest(boxes);
+    }
+    place.setAttribute('data-place', '');
+  }, fillerBefore(i));
+  return page.locator('[data-place]');
+}
+
+/**
+ * Whether every widget on the screen has drawn at the font size, and its frame has taken the height it reported.
+ * Chromium does not lay out a frame from another origin while it is off the screen, so one there reports its
+ * height only when the reader scrolls to it.
+ */
+async function widgetsSettled(page: Page, fontSize: number): Promise<boolean> {
+  const widgets = page.frames().filter((frame) => frame.url().includes('/widgets/'));
+  const settled = await Promise.all(widgets.map(async (frame) => {
+    const [shown, onScreen] = await (await frame.frameElement()).evaluate((element) => {
+      const box = (element as Element).getBoundingClientRect();
+      return [box.height, box.bottom > 0 && box.top < innerHeight] as const;
+    });
+    if (!onScreen) return true;
+    const [size, height] = await frame.evaluate(() => [parseFloat(getComputedStyle(document.documentElement).fontSize), Math.ceil(document.documentElement.getBoundingClientRect().height)]);
+    // WebKit gives 19.8 as 19.799999.
+    return Math.abs(size - fontSize) < 0.01 && Math.round(shown) === height;
+  }));
+  return settled.every(Boolean);
+}
+
+type Find = (page: Page) => Promise<Locator>;
+const readingPlaces: [string, Find][] = [
+  ['a paragraph', async (page) => page.getByText(/^ย่อหน้าที่ 40 /)],
+  ...examples.map((example, i): [string, Find] => [`the example ${example.name} of ${example.component}`, (page) => examplePlace(page, i)]),
+];
 for (const [where, find] of readingPlaces) {
   test(`changing the text size keeps the text at the top of the screen in place, in ${where}`, async ({ page }) => {
     await page.goto(`${server.url}reading/`);
-    const paragraph = find(page);
-    // A widget loads once it is near the screen, and takes its height then.
-    await paragraph.scrollIntoViewIfNeeded();
-    await expect(paragraph.locator('xpath=..')).not.toHaveClass(/is-loading/);
-    // A third of the paragraph is above the top bar's edge, where the reader's eyes are.
-    await paragraph.evaluate((element) => {
+    // Every widget has its height, so only the new text size moves anything.
+    await loadWidgets(page);
+    const place = await find(page);
+    // A third of the place is above the top bar's edge, where the reader's eyes are.
+    await place.evaluate((element) => {
       const box = element.getBoundingClientRect();
       window.scrollBy({ top: box.top - document.querySelector('.bar')!.getBoundingClientRect().bottom + box.height / 3, behavior: 'instant' });
     });
-    const place = () => paragraph.evaluate((element) => {
+    const measure = () => place.evaluate((element) => {
       const box = element.getBoundingClientRect();
       return { into: document.querySelector('.bar')!.getBoundingClientRect().bottom - box.top, height: box.height };
     });
-    const before = await place();
+    const before = await measure();
     await page.getByRole('button', { name: 'ตั้งค่าการแสดงผล' }).click();
     await page.getByRole('button', { name: 'เพิ่มขนาดตัวอักษร' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-text-size', '110');
     // A widget takes its new height a moment after the page.
-    await expect.poll(async () => (await place()).height).toBeGreaterThan(before.height);
-    const after = await place();
-    // The same point of the paragraph is at the edge, to within 4px.
+    await expect.poll(() => widgetsSettled(page, 19.8)).toBe(true);
+    const after = await measure();
+    // The same point of the place is at the edge, to within 4px.
     expect(Math.abs(after.into - (before.into / before.height) * after.height)).toBeLessThan(4);
   });
 }
@@ -520,11 +596,11 @@ test('hover styles wait for a device that can point, so a tap on a touch screen 
     // Some hover rules must be there, or a page whose styles did not load would pass.
     expect(rules.guarded).toBeGreaterThan(0);
   };
-  // This note uses every component, so the page has all of their styles.
+  // This note holds every example, so the page has the styles of every component.
   await page.goto(`${server.url}tcp-handshake/`);
-  await expect(page.locator('.callout')).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'SYN' })).toBeVisible();
   await expectAllGuarded();
-  await page.goto(`${server.url}widgets/notes/networking/tcp-handshake/widgets/sized.html`);
+  await page.goto(new URL((await page.locator('iframe').first().getAttribute('src'))!, page.url()).href);
   await expectAllGuarded();
 });
 

@@ -1,5 +1,6 @@
+import { readExamples, readGuide, type Example } from '@kb/app/node';
 import { attributeInfo, closest, type Registry, type SomeComponent, type z } from '@kb/core';
-import { openRegistry, readExamples, readGuide, type Example } from './components.ts';
+import { openRegistry } from './components.ts';
 import type { Output } from './output.ts';
 import { openVault } from './vault.ts';
 
