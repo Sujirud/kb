@@ -20,6 +20,11 @@ describe('parse', () => {
     expect(parsed.issues).toEqual([]);
   });
 
+  test('puts a link that is not one at its own place, past a link with the same text before it', () => {
+    const parsed = parse('notes/a/index.md', body('See [[x|the note]] and later [[x|the note]](y).', '', '[[x|g]] then [[x|*g*]]'), registry);
+    expect(parsed.issues.map(({ rule, line, col }) => [rule, line, col])).toEqual([['link/not-a-link', 5, 30], ['link/not-a-link', 7, 14]]);
+  });
+
   test('finds where a link is written past code spans that hold the same text', () => {
     const parsed = parse('notes/a/index.md', body('`[[x]]` แล้ว [[x]]'), registry);
     expect(parsed.links).toEqual([{ target: 'x', line: 5, col: 14 }]);

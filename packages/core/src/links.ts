@@ -80,7 +80,8 @@ const INLINE = new Set(['text', 'code', 'strong', 'em', 's', 'link', 'wikilink',
  */
 export function linkSyntaxIssues(path: string, lines: string[], body: KbNode): Issue[] {
   const issues: Issue[] = [];
-  const found = new Set<string>();
+  // A link that works can read the same as one that does not, and is never the one reported.
+  const found = new Set(findLinks(body, lines).map(({ line, col }) => `${line}:${col - 1}`));
   const report = (node: KbNode, written: string, cause: string, fix: string) => {
     const at = locateWritten(lines, node, written, found) ?? { line: node.loc.start, col: 1 };
     issues.push(error(path, at.line, at.col, 'link/not-a-link', `${cause} ${fix}`, seeGuide('links')));
