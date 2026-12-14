@@ -60,6 +60,7 @@ A widget is an HTML file in the note's folder, usually in `widgets/`. It holds o
 - Text sizes are in `rem`; `1rem` is the size of the note's text.
 - `<input type="range">`, `<input type="checkbox">`, `<button>` and `<select>` already look like the app's controls; leave them unstyled apart from their layout.
 - The frame is about 770px wide on a computer and about 310px on a phone, so lay the widget out for both. Give each slider, with its label and value, a `.control` of its own, as above, for any number of them.
+- An SVG with only a `viewBox`, like the chart above, shrinks to the frame's width, and its text with it: on a phone, to about 5px. Put labels in HTML around such an SVG, or measure the frame and draw at its width, as the D3 chart below does.
 - `libs=["name"]` loads `vendor/name.js` before the file. Only libraries already in `vendor/` can be used; adding one needs the owner's approval.
 - The sandbox blocks requests of any kind, including pictures and fonts from other sites, and storage such as `localStorage`. Keep state in variables, and draw pictures as SVG or on a canvas.
 
@@ -113,7 +114,7 @@ The data and the theme arrive after the script has run and before the widget sho
 </script>
 ```
 
-- The chart measures the frame and draws again when it changes width, so its text keeps the note's size on a phone. A `viewBox` alone would shrink the text with the chart.
+- The chart measures the frame and draws again when it changes width, so its text keeps the note's size on a phone.
 - `XMLSerializer` writes the SVG with its namespace, which a picture on its own needs.
 
 ## The rest of the tag
@@ -122,9 +123,15 @@ The data and the theme arrive after the script has run and before the widget sho
 - `height` is about how tall the widget is on a computer, in pixels. The page keeps that much room while the widget loads, then the frame takes the widget's own height, up to 1600px.
 - The text between `{% widget %}` and `{% /widget %}` is the caption under the widget, and what paper shows under the picture from `kb.onExport`, or in place of the widget without one. Say what the widget shows, in a sentence or two with its numbers.
 
+## Checking it
+
+`npx --no kb check` does not run the script, so open the note in the app at about 1280px and about 390px wide, try every control, and read the text in the widget at both widths.
+
+Some browsers that agents drive block frames, which leaves the widget on "กำลังโหลด widget". There, open the widget's own document at both of its widths, about 770px and about 310px: `/widgets/` and the file's path from the repository root, such as `http://127.0.0.1:4747/widgets/notes/networking/tcp-handshake/widgets/packet-loss.html`, with `+d3` before `.html` for `libs=["d3"]`. Only the note sends data and the theme, so a widget that draws only in `kb.onData` or `kb.onTheme` stays empty there. Tell the owner which way you checked it and what you could not see.
+
 ## Common mistakes
 
-- A script that fails. `npx --no kb check` does not run it; open the note in the app, which shows the error and its line in the file in place of the widget. Safari hides the details of an error thrown as the script first runs, so look in Chrome.
+- A script that fails. Open the note in the app, which shows the error and its line in the file in place of the widget. Safari hides the details of an error thrown as the script first runs, so look in Chrome.
 - A whole page with `<html>`, `<head>` or `<body>`, or a `<script src>` to a website. The file is only the body's content, and libraries come from `vendor/`.
 - Font sizes in `px`, which do not follow the note's text size.
 - Numbers from a CSV file used as text: `'10' + 5` is `'105'`. Convert them with `Number()`.
