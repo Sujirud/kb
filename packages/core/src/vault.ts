@@ -1,4 +1,5 @@
 import { componentData, componentUses, type Registry } from './component.ts';
+import { headingId } from './headings.ts';
 import { error, fixWithFmt, seeCatalog, seeGuide, type Issue } from './issue.ts';
 import { linkAnchor, linkIndex, nameKey, resolveLink } from './links.ts';
 import { parse, readLinks, summarize, type LinkedNote, type Note, type NoteSummary } from './note.ts';
@@ -219,6 +220,11 @@ function linkIssues(model: VaultModel): Issue[] {
       const anchor = linkAnchor(link);
       const headings = model.notes.find((n) => n.path === resolved.note.path)!.headings;
       if (anchor === undefined || headings.some((h) => h.id === anchor)) continue;
+      const own = headings.find((h) => headingId(h.text) === anchor);
+      if (own !== undefined) {
+        report('missing-heading', `The heading "${own.text}" of note "${resolved.note.slug}" has the id "${own.id}", so a link names it as [[${resolved.note.slug}#${own.id}]].`, seeGuide('links'));
+        continue;
+      }
       const suggestion = closest(anchor, headings.map((h) => h.id));
       const mean = suggestion === undefined ? '' : ` Did you mean "${headings.find((h) => h.id === suggestion)!.text}"?`;
       const known = headings.length === 0 ? 'It has no headings.' : `Its headings are ${headings.map((h) => `"${h.text}"`).join(', ')}.`;

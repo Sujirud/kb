@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { backlinks, createRegistry, format, linkIndex, linkText, parse, resolveLink, type KbNode, type Note, type VaultModel } from '../src/index.ts';
+import { backlinks, createRegistry, format, linkIndex, linkText, parse, resolveLink, validate, type KbNode, type Note, type VaultModel } from '../src/index.ts';
 
 const registry = createRegistry({});
 const note = (path: string, front: string[], ...body: string[]): Note => parse(path, ['---', ...front, '---', ...body, ''].join('\n'), registry);
@@ -94,3 +94,15 @@ describe('backlinks', () => {
     expect(backlinks(self, [a, b, self, none, seq]).map((n) => n.slug)).toEqual(['b', 'a']);
   });
 });
+
+describe('link checks', () => {
+  test('a link to a heading with an id of its own names the id, and the error for its text says so', () => {
+    const target = note('notes/net/timer/index.md', ['title: Timer', 'summary: s'], '## Retry timer {% #rto %}');
+    const from = note('notes/net/from/index.md', ['title: From', 'summary: s'], '[[timer#rto]] [[timer#Retry timer]]');
+    const issues = validate({ files: [target.path, from.path], libraries: [], notes: [target, from], registry });
+    expect(issues.map(({ rule, col, message }) => [rule, col, message])).toEqual([
+      ['link/missing-heading', 15, 'The heading "Retry timer" of note "timer" has the id "rto", so a link names it as [[timer#rto]].'],
+    ]);
+  });
+});
+

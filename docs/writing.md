@@ -74,7 +74,7 @@ Link to another note by its slug in double brackets. `npx --no kb check` reports
 
 - `[[tcp-handshake]]` shows the note's title.
 - `[[tcp-handshake|การจับมือ]]` shows the text after `|`.
-- `[[tcp-handshake#สามขั้นตอน]]` links to a heading, written as its text or its anchor, and shows the title and the heading.
+- `[[tcp-handshake#สามขั้นตอน]]` links to a heading, written as its text or its anchor, and shows the title and the heading. A heading that ends with `{% #my-id %}` has that anchor, so a link names it as `[[tcp-handshake#my-id]]`.
 - You may write a note's title or one of its aliases in place of the slug, as in `[[TCP handshake]]`. `npx --no kb fmt` then writes the slug and keeps what readers see, as `[[tcp-handshake|TCP handshake]]`, so a new title never breaks a link. A title or alias that more than one note has needs the slug.
 - In a table, write `|` as `\|`: `[[tcp-handshake\|การจับมือ]]`.
 - The text after `|` is plain text: emphasis or code in it splits the link.
