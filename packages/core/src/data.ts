@@ -1,12 +1,22 @@
-/** A CSV file that cannot be read as rows, with the line of the problem from 1. */
-export class CsvError extends Error {
+/** A data file that cannot be read, with the line of the problem from 1. */
+export class DataError extends Error {
   readonly line: number;
 
   constructor(message: string, line: number) {
     super(message);
-    this.name = 'CsvError';
+    this.name = 'DataError';
     this.line = line;
   }
+}
+
+/**
+ * A data file that a component reads, such as a widget's, as the component gets it: a CSV file (named .csv) as the
+ * rows `parseCsv` reads, and any other as `JSON.parse` reads it. A byte order mark is skipped, as a browser's fetch
+ * skips it, so the app and kb check read a file alike.
+ */
+export function parseData(path: string, text: string): unknown {
+  const body = text.startsWith('\uFEFF') ? text.slice(1) : text;
+  return path.endsWith('.csv') ? parseCsv(body) : JSON.parse(body);
 }
 
 /**
@@ -15,18 +25,18 @@ export class CsvError extends Error {
  * value stays text, since only what reads the rows knows which columns are numbers. Blank lines are skipped, and a
  * row of another length than the header row is an error, since it is most often a number written with a comma.
  */
-export function parseCsv(text: string): Record<string, string>[] {
-  const [header, ...rows] = records(text.startsWith('﻿') ? text.slice(1) : text);
+function parseCsv(text: string): Record<string, string>[] {
+  const [header, ...rows] = records(text);
   if (header === undefined) return [];
   const names = new Set<string>();
   for (const name of header.values) {
-    if (names.has(name)) throw new CsvError(`The header row names the column "${name}" twice.`, header.line);
+    if (names.has(name)) throw new DataError(`The header row names the column "${name}" twice.`, header.line);
     names.add(name);
   }
   const width = header.values.length;
   return rows.map(({ line, values }) => {
     if (values.length !== width) {
-      throw new CsvError(
+      throw new DataError(
         `The row on line ${line} has ${count(values.length, 'value')}, but the header row names ${count(width, 'column')}. Put a value that holds a comma in double quotes.`,
         line,
       );
@@ -54,7 +64,7 @@ function records(text: string): { line: number; values: string[] }[] {
         quoted = true;
         const opened = line;
         for (at++; ; at++) {
-          if (at === text.length) throw new CsvError(`The quote that opens a value on line ${opened} is never closed.`, opened);
+          if (at === text.length) throw new DataError(`The quote that opens a value on line ${opened} is never closed.`, opened);
           const char = text[at];
           if (char === '"' && text[at + 1] === '"') {
             value += '"';
@@ -69,7 +79,7 @@ function records(text: string): { line: number; values: string[] }[] {
           }
         }
         if (at < text.length && text[at] !== ',' && !isBreak(text[at])) {
-          throw new CsvError(`Line ${line} has text after the quote that closes a value. Write a quote inside a quoted value as "".`, line);
+          throw new DataError(`Line ${line} has text after the quote that closes a value. Write a quote inside a quoted value as "".`, line);
         }
       } else {
         const end = at;

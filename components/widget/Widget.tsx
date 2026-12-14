@@ -1,4 +1,4 @@
-import { CsvError, parseCsv, z, type KbNode, type ViewProps } from '@kb/core';
+import { DataError, parseData, z, type KbNode, type ViewProps } from '@kb/core';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { MAX_HEIGHT } from './component.ts';
 import './widget.css';
@@ -167,8 +167,8 @@ async function readData(url: string, file: string): Promise<Read> {
     if (response.status === 404) return { problem: { message: `There is no file ${file} in the note's folder.` } };
     if (!response.ok) return { problem: { message: `${response.status} ${response.statusText} for ${file}` } };
     const text = await response.text();
-    return { data: file.endsWith('.csv') ? parseCsv(text) : JSON.parse(text) };
+    return { data: parseData(file, text) };
   } catch (error) {
-    return { problem: { message: error instanceof Error ? error.message : String(error), line: error instanceof CsvError ? error.line : undefined } };
+    return { problem: { message: error instanceof Error ? error.message : String(error), line: error instanceof DataError ? error.line : undefined } };
   }
 }
