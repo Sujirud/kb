@@ -1,0 +1,97 @@
+<div class="controls">
+  <div class="control">
+    <label for="loss">อัตราการสูญหาย</label>
+    <input id="loss" type="range" min="0" max="30" value="10">
+    <output id="loss-out" for="loss"></output>
+  </div>
+  <div class="control">
+    <label for="rtt">RTT</label>
+    <input id="rtt" type="range" min="10" max="300" step="10" value="50">
+    <output id="rtt-out" for="rtt"></output>
+  </div>
+</div>
+
+<div class="result">
+  <div><span class="big" id="avg"></span><span class="note">เวลาเชื่อมต่อเฉลี่ย</span></div>
+  <div><span class="big" id="retry"></span><span class="note">โอกาสที่ต้องส่ง SYN ใหม่</span></div>
+</div>
+
+<svg id="chart" viewBox="0 0 620 140" preserveAspectRatio="none" aria-hidden="true"></svg>
+<div class="axis"><span>หาย 0%</span><span>เวลาเฉลี่ยเมื่ออัตราการสูญหายเพิ่มขึ้น</span><span>30%</span></div>
+
+<style>
+  body { display: grid; gap: 14px; }
+  .controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px 14px; font-size: .8333rem; }
+  /* each control is a row of the same columns, so the labels, sliders and values line up */
+  .control { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; row-gap: 8px; }
+  .controls output { font-family: var(--font-mono); font-weight: 600; min-width: 6ch; text-align: right; }
+  /* on a phone the label and value share a row, and the slider takes the next */
+  @media (max-width: 520px) {
+    .controls { grid-template-columns: 1fr auto; }
+    .control input { grid-column: 1 / -1; grid-row: 2; }
+  }
+  .result { display: flex; flex-wrap: wrap; gap: 8px 32px; }
+  .result div { display: grid; }
+  .big { font-family: var(--font-mono); font-size: 1.4rem; font-weight: 600; color: var(--ink); }
+  .note { font-size: .75rem; color: var(--ink-2); }
+  #chart { width: 100%; height: 140px; }
+  .bar { fill: var(--bar); }
+  .bar.chosen { fill: var(--pen); }
+  .axis { display: flex; justify-content: space-between; gap: 8px; font-size: .75rem; color: var(--ink-2); margin-top: -8px; }
+</style>
+
+<script>
+  const loss = document.getElementById('loss');
+  const rtt = document.getElementById('rtt');
+  // Linux gives up after 6 retransmitted SYNs (net.ipv4.tcp_syn_retries).
+  const RETRIES = 6;
+  // An attempt works only if both the SYN and the SYN-ACK arrive.
+  const failChance = (p) => 1 - (1 - p) ** 2;
+  // Average time of the handshakes that succeed: the timer starts at 1 s and doubles after every loss (RFC 6298).
+  const avgTime = (p, r) => {
+    const q = failChance(p);
+    let sum = 0;
+    for (let k = 0; k <= RETRIES; k++) sum += q ** k * (1 - q) * (r + (2 ** k - 1) * 1000);
+    return sum / (1 - q ** (RETRIES + 1));
+  };
+  const fmt = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(2)} s`);
+
+  const bars = (chosen, r, pen, bar) => {
+    const top = avgTime(0.3, r);
+    let out = '';
+    for (let i = 0; i <= 30; i++) {
+      const h = Math.max(2, (avgTime(i / 100, r) / top) * 140);
+      const chosenBar = i === chosen;
+      const fill = pen ? ` fill="${chosenBar ? pen : bar}"` : '';
+      out += `<rect class="bar${chosenBar ? ' chosen' : ''}"${fill} x="${i * 20}" y="${140 - h}" width="15" height="${h}" rx="2"/>`;
+    }
+    return out;
+  };
+
+  const draw = () => {
+    const p = Number(loss.value);
+    const r = Number(rtt.value);
+    document.getElementById('loss-out').textContent = `${p}%`;
+    document.getElementById('rtt-out').textContent = `${r} ms`;
+    document.getElementById('avg').textContent = fmt(avgTime(p / 100, r));
+    document.getElementById('retry').textContent = `${(failChance(p / 100) * 100).toFixed(1)}%`;
+    document.getElementById('chart').innerHTML = bars(p, r);
+  };
+
+  loss.addEventListener('input', draw);
+  rtt.addEventListener('input', draw);
+  draw();
+
+  // The picture for paper carries its own colours and font.
+  kb.onExport(() => {
+    const p = Number(loss.value);
+    const r = Number(rtt.value);
+    const font = getComputedStyle(document.body).fontFamily.replace(/"/g, "'");
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="620" height="210" viewBox="0 0 620 210" font-family="${font}">`
+      + `<text x="0" y="22" font-size="16" fill="#1f1f1f">หาย ${p}% · RTT ${r} ms → เฉลี่ย ${fmt(avgTime(p / 100, r))}</text>`
+      + `<g transform="translate(0,40)">${bars(p, r, '#c2410c', '#d6d3d1')}</g>`
+      + `<text x="0" y="202" font-size="12" fill="#57534e">หาย 0%</text>`
+      + `<text x="620" y="202" font-size="12" fill="#57534e" text-anchor="end">30%</text>`
+      + `</svg>`;
+  });
+</script>
