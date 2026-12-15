@@ -24,6 +24,8 @@ import {
   type NoteCache,
 } from '@kb/core';
 import { buildIndex } from '@kb/core/search';
+import { REPO_ROOT } from './build.ts';
+import { loadRegistry } from './components.ts';
 import type { NodeVault } from './node-vault.ts';
 import { WIDGET_CSP, widgetDocument } from './widget.ts';
 
@@ -80,6 +82,8 @@ export async function startServer({ vault, port, appDir = fileURLToPath(new URL(
   let origins: string[] = [];
   // Backlinks and the search index read every note, so a note whose text has not changed is kept as read.
   const notes: NoteCache = new Map();
+  // The components of the app the server serves, which the search index needs to tell a diagram's source from text.
+  const registry = await loadRegistry(REPO_ROOT);
   // Kept until the next change, as building it takes far longer than sending it.
   let searchIndex: Promise<string> | undefined;
 
@@ -137,7 +141,7 @@ export async function startServer({ vault, port, appDir = fileURLToPath(new URL(
 
   /** Drafts included, as the local app shows them. */
   async function sendSearchIndex(res: ServerResponse): Promise<void> {
-    const building = (searchIndex ??= listUncheckedNotes(vault, notes).then((all) => JSON.stringify(buildIndex(all))));
+    const building = (searchIndex ??= listUncheckedNotes(vault, notes).then((all) => JSON.stringify(buildIndex(all, registry))));
     // A build that failed is not kept, so the next request tries again.
     building.catch(() => {
       if (searchIndex === building) searchIndex = undefined;

@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { NodeVault } from '@kb/app/node';
+import { loadRegistry, NodeVault } from '@kb/app/node';
 import { listUncheckedNotes } from '@kb/core';
 import { buildIndex, search } from '@kb/core/search';
 import { describe, expect, test } from 'vitest';
@@ -42,7 +42,7 @@ interface Query {
 // The ranking on the sample vault in fixtures/search/, whose README says what each list of queries is for.
 describe('search ranking on fixtures/search', async () => {
   const notes = await listUncheckedNotes(new NodeVault(fixture));
-  const index = buildIndex(notes);
+  const index = buildIndex(notes, await loadRegistry(fileURLToPath(new URL('../../../', import.meta.url))));
   const misses = (file: string) => {
     const queries: Query[] = JSON.parse(readFileSync(`${fixture}${file}`, 'utf8'));
     const missed = queries.flatMap((q) => {

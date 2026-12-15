@@ -3,7 +3,7 @@ import path from 'node:path';
 import { listUncheckedNotes } from '@kb/core';
 import { buildIndex, search, type SearchIndex } from '@kb/core/search';
 import { expect, test, type Page } from '@playwright/test';
-import { NodeVault, startServer, type RunningServer } from '../node/index.ts';
+import { loadRegistry, NodeVault, startServer, type RunningServer } from '../node/index.ts';
 
 // Search in each browser on the sample vault whose README says what each list of queries is for. Node builds the
 // index that the browser searches, but each browser breaks Thai words in the query its own way.
@@ -19,7 +19,7 @@ let index: SearchIndex;
 
 test.beforeAll(async () => {
   const vault = new NodeVault(fixture);
-  index = buildIndex(await listUncheckedNotes(vault));
+  index = buildIndex(await listUncheckedNotes(vault), await loadRegistry(path.join(import.meta.dirname, '../../..')));
   server = await startServer({ vault, port: 0 });
 });
 

@@ -3,6 +3,7 @@
  * MiniSearch only when the reader searches: the app imports this module on its own, as @kb/core/search.
  */
 import MiniSearch, { type Options } from 'minisearch';
+import { componentOf, type Registry } from './component.ts';
 import { linkIndex, linkText, resolveLink, type LinkIndex, type WikiLink } from './links.ts';
 import type { KbNode } from './markdoc.ts';
 import { titleOf, type NoteSummary } from './note.ts';
@@ -27,15 +28,24 @@ interface SearchDoc {
   aliases: string;
   tags: string;
   summary: string;
+  /** The text readers see in the body, which excerpt shows. */
   body: string;
+  /** The source of each component in the body written as a code fence, such as a diagram (see bodyText). */
+  sources: string;
 }
 
 export type SearchIndex = MiniSearch<SearchDoc>;
 
-const WORD_FIELDS = ['title:w', 'aliases:w', 'tags:w', 'summary:w', 'body:w'];
-const BIGRAM_FIELDS = ['title:b', 'aliases:b', 'tags:b', 'summary:b', 'body:b'];
-/** A note's names outweigh its tags and summary, which outweigh its body, and a bigram weighs half a whole word. */
-const BOOST = { 'title:w': 8, 'aliases:w': 8, 'tags:w': 4, 'summary:w': 4, 'body:w': 1, 'title:b': 4, 'aliases:b': 4, 'tags:b': 2, 'summary:b': 2, 'body:b': 0.5 };
+const WORD_FIELDS = ['title:w', 'aliases:w', 'tags:w', 'summary:w', 'body:w', 'sources:w'];
+const BIGRAM_FIELDS = ['title:b', 'aliases:b', 'tags:b', 'summary:b', 'body:b', 'sources:b'];
+/**
+ * A note's names outweigh its tags and summary, which outweigh its body, the sources in it included, and a bigram
+ * weighs half a whole word.
+ */
+const BOOST = {
+  'title:w': 8, 'aliases:w': 8, 'tags:w': 4, 'summary:w': 4, 'body:w': 1, 'sources:w': 1,
+  'title:b': 4, 'aliases:b': 4, 'tags:b': 2, 'summary:b': 2, 'body:b': 0.5, 'sources:b': 0.5,
+};
 /**
  * Bigrams match a little of nearly every Thai note, so a hit far below the best is noise, not an answer, unless the
  * note is tagged with the query (see search).
@@ -102,8 +112,11 @@ const OPTIONS: Options<SearchDoc> = {
   tokenize: (text, field) => (field?.endsWith(':b') ? bigrams(normalize(text)) : words(normalize(text))),
 };
 
-/** The index of the notes, which JSON.stringify writes as the text loadIndex reads. */
-export function buildIndex(notes: SearchableNote[]): SearchIndex {
+/**
+ * The index of the notes, which JSON.stringify writes as the text loadIndex reads. The registry says which code
+ * fences are components, whose source the index keeps apart from the body (see bodyText).
+ */
+export function buildIndex(notes: SearchableNote[], registry: Registry): SearchIndex {
   const links = linkIndex(notes);
   const index = new MiniSearch<SearchDoc>(OPTIONS);
   index.addAll(notes.map((note) => ({
@@ -113,7 +126,7 @@ export function buildIndex(notes: SearchableNote[]): SearchIndex {
     aliases: note.frontmatter.aliases.join('\n'),
     tags: note.frontmatter.tags.join('\n'),
     summary: note.frontmatter.summary,
-    body: plainText(note.body, links),
+    ...bodyText(note.body, links, registry),
   })));
   return index;
 }
@@ -173,8 +186,8 @@ const LEAD = 30;
 const EXCERPT = 140;
 
 /**
- * The part of a hit's body where the query's words first appear, or its start when only its names or summary
- * match, marked as highlight marks it, with "…" where the body goes on before or after.
+ * The part of a hit's body where the query's words first appear, or its start when only its names, its summary or
+ * the sources in its body match, marked as highlight marks it, with "…" where the body goes on before or after.
  */
 export function excerpt(index: SearchIndex, path: string, query: string): TextPiece[] {
   const body = canonical(String(index.getStoredFields(path)?.body ?? '')).replace(/\s+/g, ' ').trim();
@@ -257,27 +270,35 @@ const INLINE = new Set(['text', 'code', 'strong', 'em', 's', 'link', 'wikilink',
 /**
  * The text readers see in a body, footnotes and the content of tags included; sentences never sit in a tag's
  * attributes. Inline pieces join without a space, so a Thai word split by emphasis stays one word, and blocks end with
- * a line break.
+ * a line break. The source of a component written as a code fence, such as a diagram, goes apart, in `sources`:
+ * search finds its words, as readers see its labels, but an excerpt never shows it, as readers see what it draws and
+ * not its syntax.
  */
-function plainText(node: KbNode, links: LinkIndex): string {
-  const a = node.attributes;
-  switch (node.type) {
-    case 'text':
-    case 'code':
-      return String(a.content ?? '');
-    case 'fence':
-      return `${a.content ?? ''}\n`;
-    case 'image':
-      return String(a.alt ?? '');
-    case 'softbreak':
-    case 'hardbreak':
-      return ' ';
-    case 'wikilink': {
-      const link = a as unknown as WikiLink;
-      const resolved = resolveLink(link.target, links);
-      return linkText(link, resolved !== undefined && 'note' in resolved ? resolved.note : undefined);
+function bodyText(body: KbNode, links: LinkIndex, registry: Registry): { body: string; sources: string } {
+  const sources: string[] = [];
+  const read = (node: KbNode): string => {
+    const a = node.attributes;
+    switch (node.type) {
+      case 'text':
+      case 'code':
+        return String(a.content ?? '');
+      case 'fence':
+        if (componentOf(registry, node) === undefined) return `${a.content ?? ''}\n`;
+        sources.push(String(a.content ?? ''));
+        return '';
+      case 'image':
+        return String(a.alt ?? '');
+      case 'softbreak':
+      case 'hardbreak':
+        return ' ';
+      case 'wikilink': {
+        const link = a as unknown as WikiLink;
+        const resolved = resolveLink(link.target, links);
+        return linkText(link, resolved !== undefined && 'note' in resolved ? resolved.note : undefined);
+      }
     }
-  }
-  const inner = node.children.map((child) => plainText(child, links)).join('');
-  return INLINE.has(node.type) ? inner : `${inner}\n`;
+    const inner = node.children.map(read).join('');
+    return INLINE.has(node.type) ? inner : `${inner}\n`;
+  };
+  return { body: read(body), sources: sources.join('\n') };
 }

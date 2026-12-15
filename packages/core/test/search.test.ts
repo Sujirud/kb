@@ -1,37 +1,31 @@
 import { describe, expect, test } from 'vitest';
-import { createRegistry, defineComponent, parse, z } from '../src/index.ts';
+import { createRegistry, defineFence } from '../src/index.ts';
+import { readUnchecked } from '../src/note.ts';
 import { buildIndex, excerpt, highlight, loadIndex, search, type TextPiece } from '../src/search.ts';
 
-const box = defineComponent({
-  name: 'box',
-  category: 'text',
-  summary: 'A box.',
-  attributes: z.object({}),
-  toDocument: () => [],
-  render: async () => ({ default: null }),
-});
-const registry = createRegistry({ box });
+const chart = defineFence({ name: 'chart', category: 'diagram', summary: 'A chart.', toDocument: () => [], render: async () => ({ default: null }) });
+const registry = createRegistry({ chart });
 
-/** The note at notes/<path>/index.md. */
+/** The note at notes/<path>/index.md, read as the server, kb site and kb search read notes for the index. */
 function note(path: string, title: string, body = '', { summary = 'S', aliases = [] as string[], tags = [] as string[] } = {}) {
   const frontmatter = `title: ${title}\nsummary: ${summary}\naliases: [${aliases.join(', ')}]\ntags: [${tags.join(', ')}]`;
-  return parse(`notes/${path}/index.md`, `---\n${frontmatter}\n---\n${body}\n`, registry);
+  return readUnchecked(`notes/${path}/index.md`, `---\n${frontmatter}\n---\n${body}\n`);
 }
 
 /** The slugs of the notes search finds, in the order it ranks them. */
 function find(notes: ReturnType<typeof note>[], query: string): string[] {
-  return search(buildIndex(notes), query).map((hit) => hit.slug);
+  return search(buildIndex(notes, registry), query).map((hit) => hit.slug);
 }
 
 describe('search', () => {
   test('gives the path, slug, title and summary of each note it finds', () => {
-    const hits = search(buildIndex([note('net/tcp', 'TCP handshake'), note('net/udp', 'UDP')]), 'handshake');
+    const hits = search(buildIndex([note('net/tcp', 'TCP handshake'), note('net/udp', 'UDP')], registry), 'handshake');
     expect(hits).toEqual([{ path: 'notes/net/tcp/index.md', slug: 'tcp', title: 'TCP handshake', summary: 'S' }]);
   });
 
   test('names a note without a title by its slug, as readers see it', () => {
-    const untitled = parse('notes/net/udp/index.md', '---\nsummary: about datagrams\n---\n', registry);
-    expect(search(buildIndex([untitled]), 'datagrams')).toEqual([{ path: 'notes/net/udp/index.md', slug: 'udp', title: 'udp', summary: 'about datagrams' }]);
+    const untitled = readUnchecked('notes/net/udp/index.md', '---\nsummary: about datagrams\n---\n');
+    expect(search(buildIndex([untitled], registry), 'datagrams')).toEqual([{ path: 'notes/net/udp/index.md', slug: 'udp', title: 'udp', summary: 'about datagrams' }]);
   });
 
   test('normalizes notes and queries alike: NFC, sara am typed as nikhahit and sara aa, zero-width characters and case', () => {
@@ -140,8 +134,8 @@ function marked(pieces: TextPiece[]): string {
 describe('loadIndex', () => {
   test('reads the JSON of an index into one that finds the same notes', () => {
     const notes = [note('net/tcp', 'TCP', 'การจับมือสามทาง'), note('net/udp', 'UDP', 'ส่งแพ็กเก็ตโดยไม่จับมือ')];
-    const loaded = loadIndex(JSON.stringify(buildIndex(notes)));
-    for (const query of ['tcp', 'จับมือ', 'แพ็กเก็ต']) expect(search(loaded, query), query).toEqual(search(buildIndex(notes), query));
+    const loaded = loadIndex(JSON.stringify(buildIndex(notes, registry)));
+    for (const query of ['tcp', 'จับมือ', 'แพ็กเก็ต']) expect(search(loaded, query), query).toEqual(search(buildIndex(notes, registry), query));
   });
 });
 
@@ -167,7 +161,7 @@ describe('highlight', () => {
 
 describe('excerpt', () => {
   const filler = 'ข้อความ '.repeat(60);
-  const index = buildIndex([note('net/tcp', 'TCP', `${filler}SYN เปิดการเชื่อมต่อ ${filler}`), note('net/udp', 'UDP', 'สั้น')]);
+  const index = buildIndex([note('net/tcp', 'TCP', `${filler}SYN เปิดการเชื่อมต่อ ${filler}`), note('net/udp', 'UDP', 'สั้น')], registry);
 
   test('shows the part of the body where the query first appears, with an ellipsis where it goes on', () => {
     const text = marked(excerpt(index, 'notes/net/tcp/index.md', 'syn'));
@@ -176,5 +170,16 @@ describe('excerpt', () => {
 
   test('shows the start of the body when only the names match', () => {
     expect(marked(excerpt(index, 'notes/net/udp/index.md', 'udp'))).toBe('สั้น');
+  });
+
+  test('leaves out the source of a component written as a fence, as readers see what it draws, but search finds it', () => {
+    const drawn = buildIndex([note('net/tcp', 'TCP', 'เปิดการเชื่อมต่อสามขั้น\n\n```chart\nC->>S: SYN\n```\n\nแล้วจึงส่งข้อมูล')], registry);
+    expect(search(drawn, 'syn').map((hit) => hit.slug)).toEqual(['tcp']);
+    expect(marked(excerpt(drawn, 'notes/net/tcp/index.md', 'syn'))).toBe('เปิดการเชื่อมต่อสามขั้น แล้วจึงส่งข้อมูล');
+  });
+
+  test('shows code that readers see as code', () => {
+    const code = buildIndex([note('git/rebase', 'Rebase', 'ย้าย commit\n\n```bash\ngit rebase main\n```')], registry);
+    expect(marked(excerpt(code, 'notes/git/rebase/index.md', 'main'))).toBe('ย้าย commit git rebase [main]');
   });
 });

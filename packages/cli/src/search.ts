@@ -1,5 +1,6 @@
 import { listUncheckedNotes } from '@kb/core';
 import { buildIndex, search as find } from '@kb/core/search';
+import { openRegistry } from './components.ts';
 import type { Output } from './output.ts';
 import { openVault } from './vault.ts';
 
@@ -13,8 +14,11 @@ export async function search(args: string[], out: Output, err: Output): Promise<
   }
   const vault = openVault(process.cwd(), err);
   if (vault === undefined) return 2;
+  // The index is the one the app searches, which needs the components to leave their source out of its excerpts.
+  const registry = await openRegistry(vault.root, err);
+  if (registry === undefined) return 2;
 
-  const hits = find(buildIndex(await listUncheckedNotes(vault)), query);
+  const hits = find(buildIndex(await listUncheckedNotes(vault), registry), query);
   if (hits.length === 0) {
     out.write(`No notes match "${query}".\n`);
     return 0;

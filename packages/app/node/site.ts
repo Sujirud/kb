@@ -65,7 +65,7 @@ export async function buildSite({ vault, outDir, base }: SiteOptions): Promise<N
   await writeFile(await target(MISSING_PAGE), page(shell, MISSING_TITLE));
   await writeFile(await target(NOTE_LIST), JSON.stringify(notes));
   // Built from published notes only, so a draft's words never reach the website.
-  await writeFile(await target(SEARCH_INDEX), JSON.stringify(buildIndex(published)));
+  await writeFile(await target(SEARCH_INDEX), JSON.stringify(buildIndex(published, registry)));
   for (const note of published) {
     // Only published notes link here, so a draft's links never show on the website.
     const paths = backlinks(note, published).map((n) => n.path);
