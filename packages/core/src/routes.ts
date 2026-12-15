@@ -8,8 +8,6 @@
 export const API = 'api';
 /** The app's scripts and styles, where Vite writes them, and its fonts, from public/assets/fonts/. */
 export const ASSETS = 'assets';
-/** Kept for the page of search results. */
-const SEARCH = 'search';
 /** The libraries widgets load; see libraryPath. */
 export const VENDOR = 'vendor';
 /** The documents of widgets; see widgetPath. */
@@ -17,7 +15,7 @@ export const WIDGETS = 'widgets';
 const MISSING = '404';
 
 /** Slugs that would collide with another path of the app, on the website or on the local server. */
-export const RESERVED_SLUGS = [MISSING, API, ASSETS, SEARCH, VENDOR, WIDGETS];
+export const RESERVED_SLUGS = [MISSING, API, ASSETS, VENDOR, WIDGETS];
 /** The reserved slugs as a sentence names them. */
 export const RESERVED_LIST = `${RESERVED_SLUGS.slice(0, -1).join(', ')} and ${RESERVED_SLUGS.at(-1)}`;
 

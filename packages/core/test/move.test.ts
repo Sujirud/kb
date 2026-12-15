@@ -72,7 +72,7 @@ describe('planMove', () => {
     ['notes/net/tcp-handshake', 'notes/net/tcp-handshake', 'The note is already at notes/net/tcp-handshake.'],
     ['notes/net/tcp-handshake', 'notes/net/TCP', 'Folder name "TCP" may only use a-z, 0-9 and "-". Use "tcp".'],
     ['notes/net/tcp-handshake', 'notes/เครือข่าย/tcp-handshake', `Folder name "เครือข่าย" may only use a-z, 0-9 and "-". Use an English name; the Thai name belongs in the note's title.`],
-    ['notes/net/tcp-handshake', 'notes/net/api', 'Slug "api" is reserved for a path of the app; reserved slugs are 404, api, assets, search, vendor and widgets.'],
+    ['notes/net/tcp-handshake', 'notes/net/api', 'Slug "api" is reserved for a path of the app; reserved slugs are 404, api, assets, vendor and widgets.'],
     ['notes/net/tcp-handshake', 'notes/net/udp/tcp-handshake', 'notes/net/udp is a note, and a note cannot hold another note.'],
     ['notes/net/tcp-handshake', 'notes/net/udp', 'notes/net/udp already exists.'],
     ['notes/net/tcp-handshake', 'notes/web', `notes/web already exists. Give the note's own folder in it, as in notes/web/tcp-handshake.`],
