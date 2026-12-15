@@ -34,8 +34,12 @@ export interface Note extends NoteSummary {
   issues: Issue[];
 }
 
-/** A note with the links in its body, enough to list backlinks. */
-export interface LinkedNote extends NoteSummary {
+/**
+ * A note read without checking its tags against the components, so without a registry: its body and the links in
+ * it, which backlinks and the search index need.
+ */
+export interface UncheckedNote extends NoteSummary {
+  body: KbNode;
   links: WikiLink[];
 }
 
@@ -51,11 +55,12 @@ export function parse(path: string, stored: string, registry: Registry): Note {
   return { ...placeOf(path), frontmatter, body, headings, files, links, footnotes: footnotesOf(body), issues };
 }
 
-/** The summary and links of a note, without checking its tags, which needs no registry. */
-export function readLinks(path: string, stored: string): LinkedNote {
+/** Reads a note as UncheckedNote, which is faster than parse and needs no registry. */
+export function readUnchecked(path: string, stored: string): UncheckedNote {
   const text = normalizeText(stored);
-  const links = findLinks(parseBody(path, text).body, text.split('\n')).map(({ line, col, written, inTable, ...link }) => link);
-  return { ...placeOf(path), frontmatter: readFrontmatter(path, text).frontmatter, links };
+  const { body } = parseBody(path, text);
+  const links = findLinks(body, text.split('\n')).map(({ line, col, written, inTable, ...link }) => link);
+  return { ...placeOf(path), frontmatter: readFrontmatter(path, text).frontmatter, body, links };
 }
 
 /** Reads only the frontmatter, which is far faster than parse when listing every note. */

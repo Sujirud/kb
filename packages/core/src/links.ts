@@ -1,7 +1,7 @@
 import { headingId } from './headings.ts';
 import { error, seeGuide, type Issue } from './issue.ts';
 import type { KbNode } from './markdoc.ts';
-import { byTitle, titleOf, type LinkedNote, type NoteSummary } from './note.ts';
+import { byTitle, titleOf, type NoteSummary, type UncheckedNote } from './note.ts';
 import { codeSpans, escapeRegExp, locate, type Position } from './position.ts';
 
 /** A [[...]] link: Markdoc has no syntax for one, so core turns it into a `wikilink` node of its own. */
@@ -288,7 +288,7 @@ export function linkAnchor(link: WikiLink): string | undefined {
 }
 
 /** The notes with a link to the note, each once and without the note itself, in the order of byTitle. */
-export function backlinks<T extends LinkedNote>(note: NoteSummary, notes: T[]): T[] {
+export function backlinks<T extends UncheckedNote>(note: NoteSummary, notes: T[]): T[] {
   const index = linkIndex(notes);
   const linksHere = (link: WikiLink) => {
     const resolved = resolveLink(link.target, index);

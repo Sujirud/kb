@@ -1,4 +1,5 @@
-import { backlinksPath, CHANGES, filePath, NOTE_LIST, parse, widgetPath, type Note, type NoteSummary } from '@kb/core';
+import { backlinksPath, CHANGES, filePath, NOTE_LIST, parse, SEARCH_INDEX, widgetPath, type Note, type NoteSummary } from '@kb/core';
+import type { SearchIndex } from '@kb/core/search';
 import { useSyncExternalStore } from 'react';
 import { loadViews, registry } from './components.tsx';
 
@@ -40,6 +41,39 @@ export async function loadNoteList(): Promise<NoteSummary[]> {
 /** The paths of the notes that link to the note, in the order a list shows them. */
 export async function loadBacklinks(slug: string): Promise<string[]> {
   return (await get(`${base}${backlinksPath(encodeURIComponent(slug))}`)).json();
+}
+
+/** Core's search, which loads apart from the rest of the app, and the index it searches. */
+export interface Search {
+  core: typeof import('@kb/core/search');
+  index: SearchIndex;
+}
+
+let search: { changes: number; loading: Promise<Search>; loaded?: Search } | undefined;
+
+/**
+ * Search, as of the given count of changes: loaded on first use, as most visits never search, and again after a
+ * change, since the local server builds a new index for every change. A load that failed is tried again.
+ */
+export function loadSearch(changes: number): Promise<Search> {
+  if (search?.changes !== changes) {
+    const loading = Promise.all([import('@kb/core/search'), get(`${base}${SEARCH_INDEX}`).then((res) => res.text())])
+      .then(([core, json]) => ({ core, index: core.loadIndex(json) }));
+    const entry: typeof search = { changes, loading };
+    loading.then(
+      (loaded) => (entry.loaded = loaded),
+      () => {
+        if (search === entry) search = undefined;
+      },
+    );
+    search = entry;
+  }
+  return search.loading;
+}
+
+/** Search as loadSearch gives it, once it has loaded, so a page that comes back shows results without waiting. */
+export function loadedSearch(changes: number): Search | undefined {
+  return search?.changes === changes ? search.loaded : undefined;
 }
 
 /** A note, ready to show: parsed, and with the views of the components it uses loaded. */

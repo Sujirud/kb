@@ -50,7 +50,7 @@ export function App() {
   if (!loaded) return null;
   return (
     <Shell tree={tree} home={page === 'home'} current={note}>
-      {page === 'home' ? <Home tree={tree} /> : note ? <NotePage tree={tree} notes={notes!} summary={note} /> : <Missing />}
+      {route.page === 'home' ? <Home tree={tree} notes={notes!} query={route.query} /> : note ? <NotePage tree={tree} notes={notes!} summary={note} /> : <Missing />}
     </Shell>
   );
 }

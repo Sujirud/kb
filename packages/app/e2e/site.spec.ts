@@ -99,6 +99,21 @@ test('the home page lists every note but drafts', async ({ page }) => {
   expect((await page.request.get(`${site.url}api/files/notes/networking/udp-draft/index.md`)).status()).toBe(404);
 });
 
+test('search loads under the base path and finds no draft', async ({ page }) => {
+  const requests = watchRequests(page);
+  await page.goto(`${site.url}?q=handshake`);
+  const status = page.getByRole('status');
+  await expect(status).toHaveText('พบ 1 โน้ตสำหรับ “handshake”');
+  await page.locator('.result-list a').click();
+  await expect(page).toHaveURL(`${site.url}tcp-handshake/`);
+  await page.goBack();
+  await page.getByRole('searchbox', { name: 'ค้นหาโน้ต' }).fill('draft');
+  await expect(status).toContainText('ไม่พบโน้ตที่ตรงกับ “draft”');
+  expect(await (await page.request.get(`${site.url}api/search.json`)).text()).not.toContain('udp-draft');
+  expect(requests.failed).toEqual([]);
+  expect(requests.urls.filter((url) => !url.startsWith(site.url))).toEqual([]);
+});
+
 test('a note lists the published notes that link to it, and a link to a draft is only its text', async ({ page }) => {
   await page.goto(`${site.url}tcp-handshake/`);
   await expect(page.getByRole('region', { name: 'โน้ตที่ลิงก์มาที่นี่' }).getByRole('link')).toHaveText([/^เลขลำดับ/]);

@@ -51,10 +51,10 @@ export {
   readBacklinksPath,
   readFilePath,
   readWidgetPath,
+  SEARCH_INDEX,
   VENDOR,
   WIDGETS,
   widgetPath,
 } from './routes.ts';
-export { buildIndex, search, type SearchableNote, type SearchHit, type SearchIndex } from './search.ts';
 export { closest } from './suggest.ts';
-export { inScope, isHidden, listLinkedNotes, listNotes, loadVault, validate, type LinkCache, type Vault, type VaultModel } from './vault.ts';
+export { inScope, isHidden, listNotes, listUncheckedNotes, loadVault, validate, type NoteCache, type Vault, type VaultModel } from './vault.ts';

@@ -3,7 +3,8 @@ import { request, type IncomingHttpHeaders, type IncomingMessage } from 'node:ht
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout } from 'node:timers/promises';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { loadIndex, search } from '@kb/core/search';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { NodeVault, startServer, type RunningServer } from '../node/index.ts';
 
 let dir: string;
@@ -127,6 +128,13 @@ describe('local server', () => {
     expect(JSON.parse((await get('/api/backlinks/tcp.json')).body)).toEqual(['notes/net/ip/index.md']);
     expect(JSON.parse((await get('/api/backlinks/ip.json')).body)).toEqual([]);
     expect((await get('/api/backlinks/udp.json')).status).toBe(404);
+  });
+
+  test('serves the search index of every note, drafts included, and builds it again after a change', async () => {
+    const find = async (query: string) => search(loadIndex((await get('/api/search.json')).body), query).map((hit) => hit.slug);
+    expect(await find('tcp')).toContain('tcp');
+    await write(path.join(dir, 'kb/notes/drafts/quokka/index.md'), '---\ntitle: Q\nsummary: s\ndraft: true\n---\n\nquokka\n');
+    await vi.waitFor(async () => expect(await find('quokka')).toEqual(['quokka']), { timeout: 3000, interval: 100 });
   });
 
   test('reads nothing outside notes/ and vendor/', async () => {

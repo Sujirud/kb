@@ -120,6 +120,90 @@ test('the home page shows the topics and opens a note', async ({ page }) => {
   expect(await violations()).toEqual([]);
 });
 
+test('the home page searches as the reader types, keeps the query in its address, and clears back to the topics', async ({ page }) => {
+  const violations = await recordViolations(page);
+  const loaded: string[] = [];
+  page.on('request', (request) => loaded.push(new URL(request.url()).pathname));
+  const search = () => loaded.filter((path) => path === '/api/search.json' || /^\/assets\/search-[^/]*\.js$/.test(path));
+  await page.goto(server.url);
+  const field = page.getByRole('searchbox', { name: 'ค้นหาโน้ต' });
+  const topics = page.getByRole('list', { name: 'ภาพรวมหัวข้อ' });
+  await expect(topics).toBeVisible();
+  // Search and its index load once the reader turns to the field, as most visits never search.
+  expect(search()).toEqual([]);
+  await field.focus();
+  await expect.poll(() => search().length).toBe(2);
+
+  const status = page.getByRole('status');
+  await field.fill('handshake');
+  await expect(status).toHaveText('พบ 1 โน้ตสำหรับ “handshake”');
+  await expect(topics).toHaveCount(0);
+  const result = page.locator('.result-list a');
+  await expect(result.locator('.nl-title mark')).toHaveText('handshake');
+  await expect(result.locator('.nl-where')).toHaveText('networking');
+  await expect(page).toHaveURL(`${server.url}?q=handshake`);
+
+  // The address brings the results back after a reload, and after the reader returns from a note.
+  await page.reload();
+  await expect(status).toHaveText('พบ 1 โน้ตสำหรับ “handshake”');
+  await expect(field).toHaveValue('handshake');
+  await result.click();
+  await expect(page).toHaveURL(`${server.url}tcp-handshake/`);
+  await page.goBack();
+  await expect(status).toHaveText('พบ 1 โน้ตสำหรับ “handshake”');
+
+  await field.fill('zzzz');
+  await expect(status).toHaveText('ไม่พบโน้ตที่ตรงกับ “zzzz”ลองคำที่สั้นลง คำพ้องความหมาย หรือสะกดเป็นภาษาอังกฤษ');
+  await page.getByRole('button', { name: 'ล้างคำค้น' }).click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('');
+  await expect(page).toHaveURL(server.url);
+  await expect(topics).toBeVisible();
+  expect(await violations()).toEqual([]);
+});
+
+test('search finds a draft with its badge, and a note written while the results show', async ({ page }) => {
+  await page.goto(`${server.url}?q=quokka`);
+  const status = page.getByRole('status');
+  await expect(status).toContainText('ไม่พบโน้ตที่ตรงกับ “quokka”');
+  const folder = path.join(root, 'notes/misc/quokka');
+  await mkdir(folder);
+  await writeFile(path.join(folder, 'index.md'), '---\ntitle: Quokka\nsummary: s\ndraft: true\n---\n\nquokka\n');
+  await expect(status).toHaveText('พบ 1 โน้ตสำหรับ “quokka”');
+  await expect(page.locator('.result-list .nl-title')).toHaveText('Quokkadraft');
+  await rm(folder, { recursive: true });
+});
+
+test('"/", the search buttons and a tag in a note lead to the home page\'s search', async ({ page }) => {
+  const field = page.getByRole('searchbox', { name: 'ค้นหาโน้ต' });
+  const openNote = async () => {
+    await page.goto(`${server.url}tcp-handshake/`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('TCP handshake');
+  };
+  await openNote();
+  await page.keyboard.press('/');
+  await expect(page).toHaveURL(server.url);
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('');
+
+  await openNote();
+  await page.getByRole('complementary').getByRole('link', { name: 'ค้นหา' }).click();
+  await expect(page).toHaveURL(server.url);
+  await expect(field).toBeFocused();
+
+  // Below 900px the sidebar is a drawer, and the top bar has the button.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openNote();
+  await page.getByRole('banner').getByRole('link', { name: 'ค้นหา' }).click();
+  await expect(page).toHaveURL(server.url);
+  await expect(field).toBeFocused();
+
+  await openNote();
+  await page.locator('.meta').getByRole('link').filter({ hasText: /^tcp$/ }).click();
+  await expect(page).toHaveURL(`${server.url}?q=tcp`);
+  await expect(page.locator('.result-list .nl-title').first()).toHaveText('TCP handshake');
+});
+
 test('a component the page cannot show gives an error box in its place, and the rest of the note shows', async ({ page }) => {
   await page.goto(`${server.url}broken/`);
   const box = page.getByRole('alert');
@@ -621,9 +705,15 @@ test('every topic card and every folder in a note\'s topic path leads to a headi
   }
 });
 
-test('a page that matches no note says so and leads home', async ({ page }) => {
+test('a page that matches no note says so, searches from there and leads home', async ({ page }) => {
   await page.goto(`${server.url}no-such-note/`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('ไม่พบหน้านี้');
+  await page.getByRole('searchbox', { name: 'ค้นหาโน้ต' }).fill('handshake');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(`${server.url}?q=handshake`);
+  await expect(page.getByRole('status')).toHaveText('พบ 1 โน้ตสำหรับ “handshake”');
+
+  await page.goBack();
   await page.getByRole('link', { name: 'กลับหน้าแรก' }).click();
   await expect(page).toHaveURL(server.url);
 });

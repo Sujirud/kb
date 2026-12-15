@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { buildIndex, createRegistry, defineComponent, parse, search, z } from '../src/index.ts';
+import { createRegistry, defineComponent, parse, z } from '../src/index.ts';
+import { buildIndex, excerpt, highlight, loadIndex, search, type TextPiece } from '../src/search.ts';
 
 const box = defineComponent({
   name: 'box',
@@ -120,5 +121,52 @@ describe('search', () => {
 
   test('finds nothing for a query without letters or digits', () => {
     expect(find([note('net/tcp', 'TCP')], ' .-/ ')).toEqual([]);
+  });
+});
+
+/** The pieces as text, each marked piece in brackets. */
+function marked(pieces: TextPiece[]): string {
+  return pieces.map((piece) => (piece.match ? `[${piece.text}]` : piece.text)).join('');
+}
+
+describe('loadIndex', () => {
+  test('reads the JSON of an index into one that finds the same notes', () => {
+    const notes = [note('net/tcp', 'TCP', 'การจับมือสามทาง'), note('net/udp', 'UDP', 'ส่งแพ็กเก็ตโดยไม่จับมือ')];
+    const loaded = loadIndex(JSON.stringify(buildIndex(notes)));
+    for (const query of ['tcp', 'จับมือ', 'แพ็กเก็ต']) expect(search(loaded, query), query).toEqual(search(buildIndex(notes), query));
+  });
+});
+
+describe('highlight', () => {
+  test('marks a word only as a whole word, and the last word of the query also as the start of one', () => {
+    expect(marked(highlight('cat, catalog and concat', 'cat x'))).toBe('[cat], catalog and concat');
+    expect(marked(highlight('Node and nodes', 'nod'))).toBe('[Node] and [nodes]');
+  });
+
+  test('marks a Thai word inside a run of Thai, and leaves out one letter on its own', () => {
+    expect(marked(highlight('การส่งข้อมูลผ่านเครือข่าย', 'ข้อมูล'))).toBe('การส่ง[ข้อมูล]ผ่านเครือข่าย');
+    expect(marked(highlight('กขค', 'ก'))).toBe('กขค');
+  });
+
+  test('gives the text as it looks, whatever the case of the query and however sara am was typed', () => {
+    expect(marked(highlight('TCP ทํางาน', 'tcp ทำ'))).toBe('[TCP] [ทำ]งาน');
+  });
+
+  test('marks the right letters after a letter whose lower case is longer', () => {
+    expect(marked(highlight('İzmir tcp', 'tcp'))).toBe('İzmir [tcp]');
+  });
+});
+
+describe('excerpt', () => {
+  const filler = 'ข้อความ '.repeat(60);
+  const index = buildIndex([note('net/tcp', 'TCP', `${filler}SYN เปิดการเชื่อมต่อ ${filler}`), note('net/udp', 'UDP', 'สั้น')]);
+
+  test('shows the part of the body where the query first appears, with an ellipsis where it goes on', () => {
+    const text = marked(excerpt(index, 'notes/net/tcp/index.md', 'syn'));
+    expect(text).toMatch(/^…ข้อความ .*\[SYN\] เปิดการเชื่อมต่อ .*…$/);
+  });
+
+  test('shows the start of the body when only the names match', () => {
+    expect(marked(excerpt(index, 'notes/net/udp/index.md', 'udp'))).toBe('สั้น');
   });
 });

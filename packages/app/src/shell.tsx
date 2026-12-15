@@ -1,9 +1,10 @@
 import { titleOf, type NoteSummary } from '@kb/core';
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronIcon, CloseIcon, MenuIcon, MoonIcon, SidebarIcon, SunIcon } from './icons.tsx';
+import { ChevronIcon, CloseIcon, MenuIcon, MoonIcon, SearchIcon, SidebarIcon, SunIcon } from './icons.tsx';
 import { useMedia, usePref, useRootPref } from './prefs.ts';
 import { followLink, homeHref, noteHref } from './router.ts';
+import { openSearch, useSlashKey } from './search.tsx';
 import type { Folder } from './topics.ts';
 
 /** Below this width the sidebar is a drawer over the page. */
@@ -41,6 +42,7 @@ export function Shell({ tree, current, home, children }: ShellProps) {
   const sidebar = useRef<HTMLElement>(null);
   // The button that hides or shows the sidebar disappears, so focus moves to the one that takes its place.
   const focusAfterToggle = useRef<HTMLButtonElement | null>(null);
+  useSlashKey();
 
   useEffect(() => setDrawerOpen(false), [current?.slug]);
 
@@ -81,6 +83,11 @@ export function Shell({ tree, current, home, children }: ShellProps) {
     setHidden(true);
   };
   const barLabel = narrow ? 'เปิดรายการโน้ต' : 'แสดงแถบข้าง';
+  const search = (event: MouseEvent<HTMLAnchorElement>) => {
+    openSearch(event);
+    // The drawer would cover the field on the home page; a click that opens a new tab leaves it open.
+    if (event.defaultPrevented) setDrawerOpen(false);
+  };
 
   return (
     <div className={`app${sidebarShown ? '' : ' sb-closed'}${narrow && drawerOpen ? ' sb-open' : ''}`}>
@@ -92,6 +99,7 @@ export function Shell({ tree, current, home, children }: ShellProps) {
             {narrow ? <CloseIcon /> : <SidebarIcon />}
           </button>
         </div>
+        <a className="sb-search" href={homeHref()} onClick={search} aria-keyshortcuts="/"><SearchIcon /><span>ค้นหา</span><kbd aria-hidden="true">/</kbd></a>
         <Tree tree={tree} current={current} />
       </aside>
       {narrow && drawerOpen && <div className="scrim" onClick={closeDrawer} />}
@@ -104,6 +112,7 @@ export function Shell({ tree, current, home, children }: ShellProps) {
           ) : null}
           {!home && (!sidebarShown || narrow) && <a className="logo" href={homeHref()} onClick={followLink} aria-label="kb หน้าแรก">kb<b>.</b></a>}
           <span className="spacer" />
+          {narrow && <a className="icon-btn" href={homeHref()} onClick={search} aria-label="ค้นหา" data-tip="ค้นหา" data-tip-end=""><SearchIcon /></a>}
           <span className="bar-tools" ref={setToolsSlot} />
           <ThemeButton bar={bar} />
         </header>

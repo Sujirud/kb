@@ -7,15 +7,17 @@ import {
   filePath,
   isHidden,
   libraryName,
-  listLinkedNotes,
+  listUncheckedNotes,
   MISSING_PAGE,
   NOTE_LIST,
   parse,
+  SEARCH_INDEX,
   VENDOR,
   widgetPath,
   type NoteSummary,
   type Registry,
 } from '@kb/core';
+import { buildIndex } from '@kb/core/search';
 import { HOME_TITLE, MISSING_TITLE, noteTitle } from '../src/titles.ts';
 import { widgetFiles, widgetLibraries } from '../src/widgets.ts';
 import { buildApp, REPO_ROOT } from './build.ts';
@@ -38,16 +40,16 @@ export interface SiteOptions {
  *
  * Each note gets <base><slug>/index.html, the app with that note's title and summary in the head, so a shared
  * link opens on the note and shows its title before any script runs. 404.html is what GitHub Pages serves for
- * every other path. The note list, each note's backlinks, note files, widget documents and widget libraries go at
- * the paths the local server answers, which core spells.
+ * every other path. The note list, the search index, each note's backlinks, note files, widget documents and widget
+ * libraries go at the paths the local server answers, which core spells.
  */
 export async function buildSite({ vault, outDir, base }: SiteOptions): Promise<NoteSummary[]> {
   await buildApp({ outDir, base });
   // The components the app was just built with, which say where the widgets in a note are.
   const registry = await loadRegistry(REPO_ROOT);
   const shell = await readFile(path.join(outDir, 'index.html'), 'utf8');
-  const linked = (await listLinkedNotes(vault)).filter((note) => !note.frontmatter.draft);
-  const notes: NoteSummary[] = linked.map(({ links, ...note }) => note);
+  const published = (await listUncheckedNotes(vault)).filter((note) => !note.frontmatter.draft);
+  const notes: NoteSummary[] = published.map(({ body, links, ...note }) => note);
 
   /** The file at a path of the site, in a folder made for it. */
   const target = async (sitePath: string) => {
@@ -59,9 +61,11 @@ export async function buildSite({ vault, outDir, base }: SiteOptions): Promise<N
   await writeFile(await target('index.html'), page(shell, HOME_TITLE));
   await writeFile(await target(MISSING_PAGE), page(shell, MISSING_TITLE));
   await writeFile(await target(NOTE_LIST), JSON.stringify(notes));
-  for (const note of linked) {
+  // Built from published notes only, so a draft's words never reach the website.
+  await writeFile(await target(SEARCH_INDEX), JSON.stringify(buildIndex(published)));
+  for (const note of published) {
     // Only published notes link here, so a draft's links never show on the website.
-    const paths = backlinks(note, linked).map((n) => n.path);
+    const paths = backlinks(note, published).map((n) => n.path);
     await writeFile(await target(backlinksPath(note.slug)), JSON.stringify(paths));
   }
   for (const note of notes) {

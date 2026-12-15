@@ -2,13 +2,14 @@ import { useEffect, useState, type MouseEvent } from 'react';
 
 const base = import.meta.env.BASE_URL;
 
-type Route = { page: 'home' } | { page: 'note'; slug: string } | { page: 'missing' };
+/** The home page's query is what the reader searches for; with none it lists the notes by topic. */
+type Route = { page: 'home'; query: string } | { page: 'note'; slug: string } | { page: 'missing' };
 
-/** Home is the base path, a note is <base><slug>/, and anything else is a missing page. */
-function routeOf(pathname: string): Route {
+/** Home is the base path, with ?q= while it shows search results, a note is <base><slug>/, and anything else is a missing page. */
+function routeOf({ pathname, search }: Location): Route {
   if (!pathname.startsWith(base)) return { page: 'missing' };
   const rest = pathname.slice(base.length);
-  if (rest === '') return { page: 'home' };
+  if (rest === '') return { page: 'home', query: new URLSearchParams(search).get('q') ?? '' };
   const slug = decoded(/^([^/]+)\/?$/.exec(rest)?.[1] ?? '');
   return slug ? { page: 'note', slug } : { page: 'missing' };
 }
@@ -24,6 +25,7 @@ function decoded(text: string): string | undefined {
 
 export const homeHref = (hash = '') => `${base}${hash && `#${hash}`}`;
 export const noteHref = (slug: string) => `${base}${encodeURIComponent(slug)}/`;
+export const searchHref = (query: string) => (query === '' ? base : `${base}?${new URLSearchParams({ q: query })}`);
 
 const listeners = new Set<() => void>();
 
@@ -32,11 +34,20 @@ let hashPending = location.hash !== '';
 /** Stops holding the reader's place, while it is held. */
 let letGo: (() => void) | undefined;
 
-function navigate(href: string): void {
+export function navigate(href: string): void {
   history.pushState(null, '', href);
   letGo?.();
   hashPending = location.hash !== '';
   if (!hashPending) window.scrollTo(0, 0);
+  listeners.forEach((listener) => listener());
+}
+
+/**
+ * Puts the query in the home page's URL as the reader types, so a reload or the back button returns to the same
+ * results; it replaces the entry, since each letter is not a page to go back to.
+ */
+export function setQuery(query: string): void {
+  history.replaceState(null, '', searchHref(query));
   listeners.forEach((listener) => listener());
 }
 
@@ -76,9 +87,9 @@ export function holdPlace(anchor: Element, restore: () => void): void {
 }
 
 export function useRoute(): Route {
-  const [route, setRoute] = useState(() => routeOf(location.pathname));
+  const [route, setRoute] = useState(() => routeOf(location));
   useEffect(() => {
-    const update = () => setRoute(routeOf(location.pathname));
+    const update = () => setRoute(routeOf(location));
     listeners.add(update);
     window.addEventListener('popstate', update);
     return () => {
@@ -89,9 +100,14 @@ export function useRoute(): Route {
   return route;
 }
 
+/** Whether a click on a link is a plain one, which the app handles itself; any other opens the link as browsers do. */
+export function isPlainClick(event: MouseEvent): boolean {
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+}
+
 /** For links to pages of the app: a plain click changes the page without reloading it. */
 export function followLink(event: MouseEvent<HTMLAnchorElement>): void {
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (!isPlainClick(event)) return;
   event.preventDefault();
   navigate(event.currentTarget.href);
 }

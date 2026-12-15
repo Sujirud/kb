@@ -25,6 +25,8 @@ export const MISSING_PAGE = `${MISSING}.html`;
 export const FONTS = `${ASSETS}/fonts/`;
 /** Every note's path, slug, topics and frontmatter. */
 export const NOTE_LIST = `${API}/notes.json`;
+/** The search index of @kb/core/search, as JSON, which the app loads when the reader first searches. */
+export const SEARCH_INDEX = `${API}/search.json`;
 /** Batches of the vault paths that changed, as server-sent events, which only the local server sends. */
 export const CHANGES = `${API}/events`;
 

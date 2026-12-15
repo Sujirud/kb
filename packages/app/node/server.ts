@@ -12,16 +12,18 @@ import {
   FONTS,
   isHidden,
   libraryName,
-  listLinkedNotes,
   listNotes,
+  listUncheckedNotes,
   NOTE_LIST,
   readBacklinksPath,
   readFilePath,
   readWidgetPath,
+  SEARCH_INDEX,
   VENDOR,
   WIDGETS,
-  type LinkCache,
+  type NoteCache,
 } from '@kb/core';
+import { buildIndex } from '@kb/core/search';
 import type { NodeVault } from './node-vault.ts';
 import { WIDGET_CSP, widgetDocument } from './widget.ts';
 
@@ -69,14 +71,17 @@ const TYPES: Record<string, string> = {
 
 /**
  * Serves the built app, read-only access to notes/ and vendor/, and change events, on 127.0.0.1 only, at the paths
- * core spells: the note list, each note's backlinks, note files as they are on disk, the stream of changes, the
- * document of a widget made from its HTML file, and the libraries for widgets; every other path is the app.
+ * core spells: the note list, the search index, each note's backlinks, note files as they are on disk, the stream of
+ * changes, the document of a widget made from its HTML file, and the libraries for widgets; every other path is the
+ * app.
  */
 export async function startServer({ vault, port, appDir = fileURLToPath(new URL('../dist/', import.meta.url)) }: ServerOptions): Promise<RunningServer> {
   const clients = new Set<ServerResponse>();
   let origins: string[] = [];
-  // Backlinks need the links of every note, so those of a note whose text has not changed are kept.
-  const links: LinkCache = new Map();
+  // Backlinks and the search index read every note, so a note whose text has not changed is kept as read.
+  const notes: NoteCache = new Map();
+  // Kept until the next change, as building it takes far longer than sending it.
+  let searchIndex: Promise<string> | undefined;
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     res.setHeader('Cache-Control', 'no-cache');
@@ -97,6 +102,7 @@ export async function startServer({ vault, port, appDir = fileURLToPath(new URL(
 
     if (route === CHANGES) return subscribe(req, res);
     if (route === NOTE_LIST) return noteList(res);
+    if (route === SEARCH_INDEX) return sendSearchIndex(res);
     const slug = readBacklinksPath(route);
     if (slug !== undefined) return backlinkList(slug, res);
     const file = readFilePath(route);
@@ -122,11 +128,23 @@ export async function startServer({ vault, port, appDir = fileURLToPath(new URL(
   }
 
   async function backlinkList(slug: string, res: ServerResponse): Promise<void> {
-    const notes = await listLinkedNotes(vault, links);
-    const note = notes.find((n) => n.slug === slug);
+    const all = await listUncheckedNotes(vault, notes);
+    const note = all.find((n) => n.slug === slug);
     if (note === undefined) return send(res, 404, 'Not found.');
     res.writeHead(200, { 'Content-Type': TYPES['.json'] });
-    res.end(JSON.stringify(backlinks(note, notes).map((n) => n.path)));
+    res.end(JSON.stringify(backlinks(note, all).map((n) => n.path)));
+  }
+
+  /** Drafts included, as the local app shows them. */
+  async function sendSearchIndex(res: ServerResponse): Promise<void> {
+    const building = (searchIndex ??= listUncheckedNotes(vault, notes).then((all) => JSON.stringify(buildIndex(all))));
+    // A build that failed is not kept, so the next request tries again.
+    building.catch(() => {
+      if (searchIndex === building) searchIndex = undefined;
+    });
+    const json = await building;
+    res.writeHead(200, { 'Content-Type': TYPES['.json'] });
+    res.end(json);
   }
 
   async function noteFile(urlPath: string, res: ServerResponse): Promise<void> {
@@ -189,6 +207,7 @@ export async function startServer({ vault, port, appDir = fileURLToPath(new URL(
   origins = [`http://127.0.0.1:${actualPort}`, `http://localhost:${actualPort}`];
 
   const stopWatching = watchNotes(vault, (paths) => {
+    searchIndex = undefined;
     const message = `event: change\ndata: ${JSON.stringify(paths)}\n\n`;
     for (const client of clients) client.write(message);
   });

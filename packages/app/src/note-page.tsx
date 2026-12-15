@@ -4,7 +4,7 @@ import { CloseIcon, SettingsIcon, TocIcon } from './icons.tsx';
 import { NoteBody } from './markdown.tsx';
 import { NoteList } from './note-list.tsx';
 import { useMedia, useRootPref } from './prefs.ts';
-import { followLink, holdPlace, homeHref, scrollToHash } from './router.ts';
+import { followLink, holdPlace, homeHref, scrollToHash, searchHref } from './router.ts';
 import { BarTools } from './shell.tsx';
 import { Stepper } from './stepper.tsx';
 import { anchorOf, sections, type Folder } from './topics.ts';
@@ -83,7 +83,7 @@ export function NotePage({ tree, notes, summary: listed }: { tree: Folder; notes
           </h1>
           {summary && <p className="summary">{summary}</p>}
           {tags.length > 0 && (
-            <div className="meta">{tags.map((tag) => <span className="tag" key={tag}>{tag}</span>)}</div>
+            <div className="meta">{tags.map((tag) => <a className="tag" key={tag} href={searchHref(tag)} onClick={followLink}>{tag}</a>)}</div>
           )}
         </header>
         {note && <NoteBody note={note} notes={links} />}

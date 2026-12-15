@@ -1,4 +1,4 @@
-import { backlinks as linksTo, linkIndex, listLinkedNotes, resolveLink, titleOf } from '@kb/core';
+import { backlinks as linksTo, linkIndex, listUncheckedNotes, resolveLink, titleOf } from '@kb/core';
 import type { Output } from './output.ts';
 import { openVault } from './vault.ts';
 
@@ -12,7 +12,7 @@ export async function backlinks(args: string[], out: Output, err: Output): Promi
   if (vault === undefined) return 2;
 
   const [slug] = args;
-  const notes = await listLinkedNotes(vault);
+  const notes = await listUncheckedNotes(vault);
   const note = notes.find((n) => n.slug === slug);
   if (note === undefined) {
     // A title or an alias names the note a link to it would reach, which is the slug to give instead.

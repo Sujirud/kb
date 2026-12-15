@@ -1,4 +1,8 @@
-import MiniSearch from 'minisearch';
+/**
+ * Search, which core's main module leaves out so that the app, which loads that module on every page, loads
+ * MiniSearch only when the reader searches: the app imports this module on its own, as @kb/core/search.
+ */
+import MiniSearch, { type Options } from 'minisearch';
 import { linkIndex, linkText, resolveLink, type LinkIndex, type WikiLink } from './links.ts';
 import type { KbNode } from './markdoc.ts';
 import { titleOf, type NoteSummary } from './note.ts';
@@ -35,13 +39,17 @@ const BOOST = { 'title:w': 8, 'aliases:w': 8, 'tags:w': 4, 'summary:w': 4, 'body
 /** Bigrams match a little of nearly every Thai note, so a hit far below the best is noise, not an answer. */
 const TAIL = 0.2;
 
-/** One form for text that looks the same: NFC, sara am typed as nikhahit and sara aa, no zero-width characters, lower case. */
-function normalize(text: string): string {
-  return text.normalize('NFC').replace(/\u0E4D\u0E32/g, '\u0E33').replace(/[\u200B\uFEFF]/g, '').toLowerCase();
+/** Text as it looks: NFC, sara am typed as nikhahit and sara aa made one sara am, and no zero-width characters. */
+function canonical(text: string): string {
+  return text.normalize('NFC').replace(/\u0E4D\u0E32/g, '\u0E33').replace(/[\u200B\uFEFF]/g, '');
 }
 
-/** Made on first use, so that the app, which loads core on every page, makes none until it searches. */
-let segmenter: Intl.Segmenter | undefined;
+/** One form for text that looks the same, in any case. */
+function normalize(text: string): string {
+  return canonical(text).toLowerCase();
+}
+
+const segmenter = new Intl.Segmenter('th', { granularity: 'word' });
 /**
  * A run of Thai, or a run of other letters and digits. Only Thai goes through Intl.Segmenter, because ICU splits
  * other text differently in each browser: Chromium splits "node.js" and "พ.ศ." at the dot, Node and WebKit do not.
@@ -56,7 +64,6 @@ function words(text: string): string[] {
       out.push(match);
       continue;
     }
-    segmenter ??= new Intl.Segmenter('th', { granularity: 'word' });
     for (const { segment, isWordLike } of segmenter.segment(thai)) if (isWordLike) out.push(segment);
   }
   return out;
@@ -77,16 +84,20 @@ function bigrams(text: string): string[] {
   return out;
 }
 
-/** Indexes the notes by path, which is unique even when a slug is not. */
+/** Notes are indexed by path, which is unique even when a slug is not. */
+const OPTIONS: Options<SearchDoc> = {
+  idField: 'path',
+  fields: [...WORD_FIELDS, ...BIGRAM_FIELDS],
+  // The body's text goes with the index, so the app can show where a hit's words are without loading the note.
+  storeFields: ['slug', 'title', 'summary', 'body'],
+  extractField: (doc, field) => doc[field.split(':')[0] as keyof SearchDoc],
+  tokenize: (text, field) => (field?.endsWith(':b') ? bigrams(normalize(text)) : words(normalize(text))),
+};
+
+/** The index of the notes, which JSON.stringify writes as the text loadIndex reads. */
 export function buildIndex(notes: SearchableNote[]): SearchIndex {
   const links = linkIndex(notes);
-  const index = new MiniSearch<SearchDoc>({
-    idField: 'path',
-    fields: [...WORD_FIELDS, ...BIGRAM_FIELDS],
-    storeFields: ['slug', 'title', 'summary'],
-    extractField: (doc, field) => doc[field.split(':')[0] as keyof SearchDoc],
-    tokenize: (text, field) => (field?.endsWith(':b') ? bigrams(normalize(text)) : words(normalize(text))),
-  });
+  const index = new MiniSearch<SearchDoc>(OPTIONS);
   index.addAll(notes.map((note) => ({
     path: note.path,
     slug: note.slug,
@@ -97,6 +108,11 @@ export function buildIndex(notes: SearchableNote[]): SearchIndex {
     body: plainText(note.body, links),
   })));
   return index;
+}
+
+/** An index that buildIndex made, from its JSON text. */
+export function loadIndex(json: string): SearchIndex {
+  return MiniSearch.loadJSON(json, OPTIONS);
 }
 
 /** The notes that match any word of the query, best first. */
@@ -120,6 +136,107 @@ export function search(index: SearchIndex, query: string): SearchHit[] {
   return results
     .filter((result) => result.score >= best * TAIL)
     .map((result) => ({ path: result.id, slug: result.slug, title: result.title, summary: result.summary }));
+}
+
+/** A piece of text that shows as it is, or marked as a word of the query. */
+export interface TextPiece {
+  text: string;
+  match: boolean;
+}
+
+/** The text in pieces, with each word of the query marked where the text has it (see matches), as the text looks. */
+export function highlight(text: string, query: string): TextPiece[] {
+  const shown = canonical(text);
+  return pieces(shown, matches(shown, query));
+}
+
+/** Characters of an excerpt before the first word of the query, so the reader sees what leads up to it. */
+const LEAD = 30;
+/** About a line of the result list on a wide screen, and a few on a phone. */
+const EXCERPT = 140;
+
+/**
+ * The part of a hit's body where the query's words first appear, or its start when only its names or summary
+ * match, marked as highlight marks it, with "…" where the body goes on before or after.
+ */
+export function excerpt(index: SearchIndex, path: string, query: string): TextPiece[] {
+  const body = canonical(String(index.getStoredFields(path)?.body ?? '')).replace(/\s+/g, ' ').trim();
+  // Cuts fall where a word starts, which in Thai only the segmenter knows, as Thai has no spaces between words.
+  const segments = segmenter.segment(body);
+  const first = matches(body, query)[0]?.[0] ?? 0;
+  const start = first > LEAD ? segments.containing(first - LEAD)!.index : 0;
+  const cut = start + EXCERPT < body.length ? segments.containing(start + EXCERPT)!.index : body.length;
+  // One word longer than an excerpt, such as a long URL, is cut where it must be.
+  const end = cut > start ? cut : start + EXCERPT;
+  const part = body.slice(start, end).trim();
+  return [
+    ...(start > 0 ? [{ text: '…', match: false }] : []),
+    ...pieces(part, matches(part, query)),
+    ...(end < body.length ? [{ text: '…', match: false }] : []),
+  ];
+}
+
+const THAI = /[\u0E01-\u0E4E]/;
+/** A letter or digit that words() puts in the same word as its neighbour: any but Thai, which it splits apart. */
+const WORD_CHAR = /(?![\u0E01-\u0E4E])[\p{L}\p{N}]/u;
+
+/**
+ * Where the text has each word of the query, as sorted ranges that do not overlap. A Thai word matches anywhere,
+ * since Thai has no spaces, but only from two characters, as one is in nearly every word; another word matches only
+ * as a whole word, and the last one also as the start of one, since search finds it while it is being typed, and
+ * then the whole word is marked, as that is the word search found.
+ */
+function matches(shown: string, query: string): [number, number][] {
+  // Lower case can be longer than the text, as for İ, so each of its code units keeps where in the text it came from.
+  let lower = '';
+  const from: number[] = [];
+  for (let i = 0; i < shown.length;) {
+    const char = String.fromCodePoint(shown.codePointAt(i)!);
+    const low = char.toLowerCase();
+    lower += low;
+    for (let k = 0; k < low.length; k++) from.push(i);
+    i += char.length;
+  }
+  from.push(shown.length);
+
+  const terms = words(normalize(query));
+  const found: [number, number][] = [];
+  terms.forEach((term, i) => {
+    const thai = THAI.test(term);
+    if (thai && term.length < 2) return;
+    const prefix = i === terms.length - 1 && term.length >= 2;
+    for (let at = lower.indexOf(term); at !== -1; at = lower.indexOf(term, at + 1)) {
+      if (thai) {
+        found.push([from[at], from[at + term.length]]);
+        continue;
+      }
+      let end = at + term.length;
+      if (WORD_CHAR.test(lower[at - 1] ?? '')) continue;
+      if (prefix) while (WORD_CHAR.test(lower[end] ?? '')) end++;
+      if (!WORD_CHAR.test(lower[end] ?? '')) found.push([from[at], from[end]]);
+    }
+  });
+  found.sort((a, b) => a[0] - b[0]);
+  const ranges: [number, number][] = [];
+  for (const [start, end] of found) {
+    const last = ranges.at(-1);
+    if (last !== undefined && start <= last[1]) last[1] = Math.max(last[1], end);
+    else ranges.push([start, end]);
+  }
+  return ranges;
+}
+
+/** The text cut at the ranges, each range a marked piece. */
+function pieces(text: string, ranges: [number, number][]): TextPiece[] {
+  const out: TextPiece[] = [];
+  let at = 0;
+  for (const [start, end] of ranges) {
+    if (start > at) out.push({ text: text.slice(at, start), match: false });
+    out.push({ text: text.slice(start, end), match: true });
+    at = end;
+  }
+  if (at < text.length) out.push({ text: text.slice(at), match: false });
+  return out;
 }
 
 const INLINE = new Set(['text', 'code', 'strong', 'em', 's', 'link', 'wikilink', 'image', 'softbreak', 'hardbreak', 'footnote-ref', 'variable']);

@@ -3,7 +3,7 @@ import { DataError, parseData } from './data.ts';
 import { headingId } from './headings.ts';
 import { error, fixWithFmt, seeCatalog, seeGuide, warning, type Issue } from './issue.ts';
 import { linkAnchor, linkIndex, nameKey, resolveLink } from './links.ts';
-import { parse, readLinks, summarize, type LinkedNote, type Note, type NoteSummary } from './note.ts';
+import { parse, readUnchecked, summarize, type Note, type NoteSummary, type UncheckedNote } from './note.ts';
 import { escapeRegExp, locate, tagAt } from './position.ts';
 import { libraryName, RESERVED_LIST, RESERVED_SLUGS, VENDOR } from './routes.ts';
 import { closest } from './suggest.ts';
@@ -131,19 +131,19 @@ export async function listNotes(vault: Vault): Promise<NoteSummary[]> {
   return Promise.all((await noteFiles(vault)).map(async (path) => summarize(path, await vault.read(path))));
 }
 
-/** The links of each note by path, with the text they were read from. */
-export type LinkCache = Map<string, { text: string; note: LinkedNote }>;
+/** Each note read by listUncheckedNotes, by path, with the text it was read from. */
+export type NoteCache = Map<string, { text: string; note: UncheckedNote }>;
 
 /**
- * Every note's summary and the links in its body, sorted by path, for backlinks; tags are not checked. A cache
- * that lives between calls keeps the links of each note whose text has not changed, so they are not read again.
+ * Every note as UncheckedNote, sorted by path, for backlinks and the search index. A cache that lives between calls
+ * keeps each note whose text has not changed, so it is not read again.
  */
-export async function listLinkedNotes(vault: Vault, cache?: LinkCache): Promise<LinkedNote[]> {
+export async function listUncheckedNotes(vault: Vault, cache?: NoteCache): Promise<UncheckedNote[]> {
   return Promise.all((await noteFiles(vault)).map(async (path) => {
     const text = await vault.read(path);
     const cached = cache?.get(path);
     if (cached?.text === text) return cached.note;
-    const note = readLinks(path, text);
+    const note = readUnchecked(path, text);
     cache?.set(path, { text, note });
     return note;
   }));

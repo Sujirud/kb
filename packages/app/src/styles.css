@@ -5,6 +5,7 @@
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--bar-h) + 24px); }
 body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font); font-size: var(--fs-body); line-height: 1.8; -webkit-font-smoothing: antialiased; }
 button { font: inherit; color: inherit; cursor: pointer; }
+input { font: inherit; color: inherit; caret-color: var(--pen); }
 a, button, summary { -webkit-tap-highlight-color: transparent; }
 ::selection { background: var(--selection); }
 * { scrollbar-width: thin; scrollbar-color: var(--rule-2) transparent; }
@@ -22,6 +23,9 @@ main:focus { outline: none; }
 svg { display: block; max-width: 100%; height: auto; }
 .hl { background: linear-gradient(transparent 55%, var(--marker) 55%, var(--marker) 92%, transparent 92%); box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 0 4px; margin: 0 -4px; }
 .kicker { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .06em; color: var(--ink-2); }
+/* the words a search found */
+mark { background: var(--marker); color: inherit; border-radius: 2px; padding: 0 1px; }
+kbd { font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--rule-2); border-radius: 5px; padding: 0 5px; color: var(--ink-2); line-height: 1.6; }
 /* the shadow only while shown: hidden above the screen, it still reaches past the top edge */
 .skip-link { position: fixed; top: 8px; left: 8px; z-index: 80; padding: 8px 14px; border-radius: var(--r); background: var(--card); font-size: var(--fs-small); transform: translateY(-200%); }
 .skip-link:focus { transform: none; box-shadow: var(--shadow-pop); }
@@ -34,6 +38,22 @@ svg { display: block; max-width: 100%; height: auto; }
 @media (hover: hover) { .icon-btn:hover, .text-btn:hover { background: var(--hover); color: var(--ink); } }
 .icon-btn:active, .text-btn:active, .icon-btn[aria-expanded="true"] { background: var(--press); color: var(--ink); }
 .icon-btn svg { width: 20px; height: 20px; }
+
+/* ---------- Search field ---------- */
+.field { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border: 1px solid var(--control-line); border-radius: var(--r); background: var(--card); color: var(--ink-2); }
+@media (hover: hover) { .field:hover { border-color: var(--ink-2); } }
+.field:focus-within { border-color: var(--pen); outline: 2px solid color-mix(in srgb, var(--pen) 30%, transparent); outline-offset: 0; }
+/* 16px or more, or iOS zooms the page into the field */
+.field input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 16px; }
+.field input::placeholder { color: var(--ink-2); opacity: 1; }
+.field svg { width: 18px; height: 18px; flex: none; }
+/* the field draws its own clear button, as not every browser draws one */
+input[type="search"] { -webkit-appearance: none; appearance: none; }
+input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+.field .clear { display: none; width: 28px; height: 28px; margin-right: -6px; border-radius: var(--r-sm); }
+.field .clear svg { width: 16px; height: 16px; }
+.field.has-value .clear { display: inline-grid; }
+.field.has-value kbd { display: none; }
 .text-btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font-size: var(--fs-caption); }
 .badge { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: var(--r-sm); font-size: 13px; font-weight: 600; line-height: 1; }
 .badge-draft { background: var(--warn-bg); color: var(--warn-ink); }
@@ -88,6 +108,10 @@ svg { display: block; max-width: 100%; height: auto; }
 .logo b { color: var(--pen); }
 .bar .logo { margin-left: 8px; }
 .logo-lg { font-size: 56px; letter-spacing: 0; }
+.sb-search { display: flex; align-items: center; gap: 10px; height: 40px; flex: none; padding: 0 12px; border: 1px solid var(--control-line); border-radius: var(--r); background: var(--card); color: var(--ink-2); font-size: var(--fs-small); text-decoration: none; }
+@media (hover: hover) { .sb-search:hover { border-color: var(--ink-2); } }
+.sb-search svg { width: 18px; height: 18px; }
+.sb-search kbd { margin-left: auto; }
 .tree { display: grid; gap: 2px; }
 .tree .kicker { padding: 8px 8px 4px; }
 .tree summary { list-style: none; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 8px; border-radius: var(--r-sm); cursor: pointer; font-weight: 600; font-size: var(--fs-small); }
@@ -131,7 +155,8 @@ svg { display: block; max-width: 100%; height: auto; }
 .note-title .badge { vertical-align: 10px; margin-left: 8px; font-size: calc(13px * var(--text-scale)); }
 .summary { margin: 12px 0 0; font-size: calc(var(--fs-summary) * var(--text-scale)); color: var(--ink-2); }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 20px; }
-.tag { color: var(--ink-2); font-size: calc(var(--fs-caption) * var(--text-scale)); }
+.tag { color: var(--ink-2); font-size: calc(var(--fs-caption) * var(--text-scale)); text-decoration: none; }
+@media (hover: hover) { .tag:hover { color: var(--ink); } }
 .tag::before { content: "#"; }
 
 .prose { margin-top: 40px; }
@@ -234,6 +259,12 @@ svg { display: block; max-width: 100%; height: auto; }
 .backlinks h2 { margin: 0 0 8px; font-size: calc(20px * var(--text-scale)); line-height: 1.35; font-weight: 700; }
 .backlinks .nl-sum { font-size: calc(16px * var(--text-scale)); }
 @media (hover: hover) { .note-list a:hover .nl-title { color: var(--pen); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--pen) 45%, transparent); text-underline-offset: .22em; } }
+.home-search { margin-top: 28px; height: 52px; }
+.home-search input { font-size: 18px; }
+.results-head { margin: 32px 0 15px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; color: var(--ink-2); font-size: var(--fs-small); }
+.result-list .nl-where { display: flex; flex-wrap: wrap; gap: 0 6px; font-size: 13px; color: var(--ink-2); }
+.result-list .nl-snip { color: var(--ink); font-size: 16px; line-height: 1.7; }
+.loading-line { display: flex; align-items: center; gap: 10px; margin: 32px 0 0; color: var(--ink-2); font-size: var(--fs-small); }
 .empty { margin-top: 32px; padding: 32px 24px; text-align: center; border: 2px dashed var(--rule-2); border-radius: var(--r-lg); color: var(--ink-2); }
 .empty-title { margin: 0; font-weight: 700; color: var(--ink); font-size: 20px; }
 .empty p { margin: 8px 0 0; }

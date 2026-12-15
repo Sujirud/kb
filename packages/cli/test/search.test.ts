@@ -1,8 +1,9 @@
 import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { loadRegistry, NodeVault } from '@kb/app/node';
-import { buildIndex, loadVault, search } from '@kb/core';
+import { NodeVault } from '@kb/app/node';
+import { listUncheckedNotes } from '@kb/core';
+import { buildIndex, search } from '@kb/core/search';
 import { describe, expect, test } from 'vitest';
 
 const bin = fileURLToPath(new URL('../bin/kb.ts', import.meta.url));
@@ -40,8 +41,8 @@ interface Query {
 
 // The ranking on the sample vault in fixtures/search/, whose README says what each list of queries is for.
 describe('search ranking on fixtures/search', async () => {
-  const model = await loadVault(new NodeVault(fixture), await loadRegistry(fixture));
-  const index = buildIndex(model.notes);
+  const notes = await listUncheckedNotes(new NodeVault(fixture));
+  const index = buildIndex(notes);
   const misses = (file: string) => {
     const queries: Query[] = JSON.parse(readFileSync(`${fixture}${file}`, 'utf8'));
     const missed = queries.flatMap((q) => {
@@ -63,10 +64,10 @@ describe('search ranking on fixtures/search', async () => {
   // A tag in a note's header links to the search for it, which must list every note with that tag, even one whose
   // text never says the word and so scores far below the best.
   test('the search for a tag finds every note with that tag', () => {
-    const tags = new Set(model.notes.flatMap((note) => note.frontmatter.tags));
+    const tags = new Set(notes.flatMap((note) => note.frontmatter.tags));
     const lost = [...tags].flatMap((tag) => {
       const found = new Set(search(index, tag).map((hit) => hit.path));
-      return model.notes.filter((note) => note.frontmatter.tags.includes(tag) && !found.has(note.path)).map((note) => `${tag}: ${note.slug}`);
+      return notes.filter((note) => note.frontmatter.tags.includes(tag) && !found.has(note.path)).map((note) => `${tag}: ${note.slug}`);
     });
     expect(lost).toEqual([]);
   });
