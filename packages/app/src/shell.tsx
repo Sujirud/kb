@@ -2,6 +2,7 @@ import { titleOf, type NoteSummary } from '@kb/core';
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronIcon, CloseIcon, MenuIcon, MoonIcon, SearchIcon, SidebarIcon, SunIcon } from './icons.tsx';
+import { DraftBadge } from './note-list.tsx';
 import { useMedia, usePref, useRootPref } from './prefs.ts';
 import { followLink, homeHref, noteHref } from './router.ts';
 import { openSearch, useSlashKey } from './search.tsx';
@@ -134,7 +135,7 @@ function Tree({ tree, current }: { tree: Folder; current?: NoteSummary }) {
       <p className="kicker">หัวข้อ</p>
       {tree.folders.map((folder) => <FolderItem key={folder.name} folder={folder} current={current} />)}
       {tree.notes.length > 0 && (
-        <ul className="tree-root">{tree.notes.map((note) => <NoteItem key={note.slug} note={note} current={current} />)}</ul>
+        <ul className="tree-root">{tree.notes.map((note) => <NoteItem key={note.path} note={note} current={current} />)}</ul>
       )}
     </nav>
   );
@@ -156,7 +157,7 @@ function FolderItem({ folder, current }: { folder: Folder; current?: NoteSummary
       </summary>
       <ul>
         {folder.folders.map((child) => <li key={child.name}><FolderItem folder={child} current={current} /></li>)}
-        {folder.notes.map((note) => <NoteItem key={note.slug} note={note} current={current} />)}
+        {folder.notes.map((note) => <NoteItem key={note.path} note={note} current={current} />)}
       </ul>
     </details>
   );
@@ -167,7 +168,7 @@ function NoteItem({ note, current }: { note: NoteSummary; current?: NoteSummary 
     <li>
       <a href={noteHref(note.slug)} onClick={followLink} aria-current={note.slug === current?.slug ? 'page' : undefined}>
         {titleOf(note)}
-        {note.frontmatter.draft && <span className="badge badge-draft">draft</span>}
+        {note.frontmatter.draft && <DraftBadge />}
       </a>
     </li>
   );

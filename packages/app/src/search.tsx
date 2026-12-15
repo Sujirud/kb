@@ -3,7 +3,8 @@ import type { TextPiece } from '@kb/core/search';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { CloseIcon, SearchIcon } from './icons.tsx';
-import { followLink, homeHref, isPlainClick, navigate, noteHref } from './router.ts';
+import { homeHref, isPlainClick, navigate } from './router.ts';
+import { NoteListItem } from './note-list.tsx';
 import { loadedSearch, loadSearch, useChangeCount, type Search } from './vault.ts';
 
 /** The search field on the screen, which "/" focuses, and whether it is the home page's. */
@@ -164,29 +165,26 @@ export function SearchResults({ found }: { found: Found[] }) {
   return (
     <ul className="note-list result-list">
       {found.map(({ note, title, summary, excerpt }) => (
-        <li key={note.path}>
-          <a href={noteHref(note.slug)} onClick={followLink}>
-            <span className="nl-title">
-              <Marked pieces={title} />
-              {note.frontmatter.draft && <span className="badge badge-draft">draft</span>}
-            </span>
-            {note.topics.length > 0 && (
-              <span className="nl-where">
-                {note.topics.map((name, i) => (
-                  <Fragment key={i}>
-                    {i > 0 && <span className="path-sep" aria-hidden="true">/</span>}
-                    <span>{name}</span>
-                  </Fragment>
-                ))}
-              </span>
-            )}
-            {summary.length > 0 && <span className="nl-sum"><Marked pieces={summary} /></span>}
-            {excerpt.length > 0 && <span className="nl-snip"><Marked pieces={excerpt} /></span>}
-          </a>
-        </li>
+        <NoteListItem
+          key={note.path}
+          note={note}
+          title={<Marked pieces={title} />}
+          summary={<Marked pieces={summary} />}
+          where={note.topics.length > 0 ? <TopicPath topics={note.topics} /> : undefined}
+          excerpt={excerpt.length > 0 ? <Marked pieces={excerpt} /> : undefined}
+        />
       ))}
     </ul>
   );
+}
+
+function TopicPath({ topics }: { topics: string[] }) {
+  return topics.map((name, i) => (
+    <Fragment key={i}>
+      {i > 0 && <span className="path-sep" aria-hidden="true">/</span>}
+      <span>{name}</span>
+    </Fragment>
+  ));
 }
 
 function Marked({ pieces }: { pieces: TextPiece[] }) {

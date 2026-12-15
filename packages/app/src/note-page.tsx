@@ -2,7 +2,7 @@ import { linkIndex, titleOf, type Heading, type Note, type NoteSummary } from '@
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { CloseIcon, SettingsIcon, TocIcon } from './icons.tsx';
 import { NoteBody } from './markdown.tsx';
-import { NoteList } from './note-list.tsx';
+import { DraftBadge, NoteList } from './note-list.tsx';
 import { useMedia, useRootPref } from './prefs.ts';
 import { followLink, holdPlace, homeHref, scrollToHash, searchHref } from './router.ts';
 import { BarTools } from './shell.tsx';
@@ -79,7 +79,7 @@ export function NotePage({ tree, notes, summary: listed }: { tree: Folder; notes
           {listed.topics.length > 0 && <Crumbs tree={tree} names={listed.topics} />}
           <h1 className="note-title">
             {titleOf(listed)}
-            {draft && <span className="badge badge-draft">draft</span>}
+            {draft && <DraftBadge />}
           </h1>
           {summary && <p className="summary">{summary}</p>}
           {tags.length > 0 && (
