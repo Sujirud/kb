@@ -27,6 +27,9 @@ export interface KbNode {
   files?: Record<string, string>;
 }
 
+/** The node types that sit inside a line of text, in a paragraph, a heading or a cell; every other one is a block. */
+export const INLINE = new Set(['text', 'softbreak', 'hardbreak', 'strong', 'em', 's', 'code', 'link', 'wikilink', 'footnote-ref', 'image', 'variable']);
+
 const tokenizer = footnoteTokenizer();
 
 /** Parses the whole note text, frontmatter included, so line numbers match the file. */

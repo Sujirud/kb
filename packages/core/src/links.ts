@@ -1,6 +1,6 @@
 import { headingId } from './headings.ts';
 import { error, seeGuide, type Issue } from './issue.ts';
-import type { KbNode } from './markdoc.ts';
+import { INLINE, type KbNode } from './markdoc.ts';
 import { byTitle, titleOf, type NoteSummary, type UncheckedNote } from './note.ts';
 import { codeSpans, escapeRegExp, locate, type Position } from './position.ts';
 
@@ -67,8 +67,6 @@ export function splitWikiLinks(node: KbNode): void {
 function textNode(content: string, like: KbNode): KbNode {
   return { type: 'text', attributes: { content }, children: [], loc: like.loc };
 }
-
-const INLINE = new Set(['text', 'code', 'strong', 'em', 's', 'link', 'wikilink', 'footnote-ref', 'image', 'softbreak', 'hardbreak', 'variable']);
 
 /**
  * Reports each [[ outside code that did not become a link, with the reason, since a link Markdown took for its own

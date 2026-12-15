@@ -5,7 +5,7 @@
 import MiniSearch, { type Options } from 'minisearch';
 import { componentOf, type Registry } from './component.ts';
 import { linkIndex, linkText, resolveLink, type LinkIndex, type WikiLink } from './links.ts';
-import type { KbNode } from './markdoc.ts';
+import { INLINE, type KbNode } from './markdoc.ts';
 import { titleOf, type NoteSummary } from './note.ts';
 
 /** A note as the index reads it: its frontmatter and the body readers see. */
@@ -264,8 +264,6 @@ function pieces(text: string, ranges: [number, number][]): TextPiece[] {
   if (at < text.length) out.push({ text: text.slice(at), match: false });
   return out;
 }
-
-const INLINE = new Set(['text', 'code', 'strong', 'em', 's', 'link', 'wikilink', 'image', 'softbreak', 'hardbreak', 'footnote-ref', 'variable']);
 
 /**
  * The text readers see in a body, footnotes and the content of tags included; sentences never sit in a tag's

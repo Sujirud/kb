@@ -2,7 +2,7 @@ import { z } from './zod.ts';
 import { componentData, componentOf, type DocumentContext, type Registry, type SomeComponent } from './component.ts';
 import type { Footnote } from './footnotes.ts';
 import { linkAnchor, linkText, resolveLink, type LinkIndex, type WikiLink } from './links.ts';
-import type { KbNode } from './markdoc.ts';
+import { INLINE, type KbNode } from './markdoc.ts';
 
 /** Text with its marks, as a document block holds it. */
 export type Inline =
@@ -77,8 +77,6 @@ const docBlock: z.ZodType<DocBlock> = z.lazy(() =>
     z.strictObject({ type: z.literal('rule') }),
   ]),
 );
-
-const INLINE = new Set(['text', 'softbreak', 'hardbreak', 'strong', 'em', 's', 'code', 'link', 'wikilink', 'footnote-ref', 'image', 'variable']);
 
 /**
  * Turns nodes of a note body into document blocks. A component's tag or fence becomes what its toDocument returns,
