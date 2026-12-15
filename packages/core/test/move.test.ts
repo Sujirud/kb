@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { createRegistry, loadVault, MoveError, planMove, type Vault } from '../src/index.ts';
+import { applyMove, createRegistry, loadVault, MoveError, planMove, validate, type Vault } from '../src/index.ts';
 
 function memoryVault(files: Record<string, string>): Vault {
   return {
@@ -57,6 +57,67 @@ describe('planMove', () => {
         },
       ],
     });
+  });
+
+  test('gives each link to a heading the id the new slug makes for it, so kb check passes after the move', async () => {
+    const before = {
+      'notes/net/udp/index.md': note(['title: UDP'], '## ส่วนหัว', '', 'ดู [[compare#เทียบกับ udp]]'),
+      'notes/net/compare/index.md': note(['title: เทียบ'],
+        '## เทียบกับ [[udp]]',
+        '',
+        '## เทียบกับ udp-protocol',
+        '',
+        '## ข้อดีของ [[udp]] {% #pros %}',
+        '',
+        '## ต่างจาก [[udp|UDP]]'),
+      'notes/net/other/index.md': note(['title: อื่น'],
+        'ดู [[compare#เทียบกับ udp]] และ [[ compare # เทียบกับ udp-protocol | อีกหัวข้อ ]] [[compare#pros]] [[compare#ต่างจาก UDP]]',
+        '',
+        '| ลิงก์ |',
+        '| --- |',
+        '| [[compare#เทียบกับ-udp\\|ตาราง]] |'),
+    };
+    expect(validate(await loadVault(memoryVault(before), registry))).toEqual([]);
+    const result = await plan(before, 'notes/net/udp', 'notes/net/udp-protocol');
+    expect(result.edits).toEqual([
+      {
+        path: 'notes/net/compare/index.md',
+        text: note(['title: เทียบ'],
+          '## เทียบกับ [[udp-protocol]]',
+          '',
+          '## เทียบกับ udp-protocol',
+          '',
+          '## ข้อดีของ [[udp-protocol]] {% #pros %}',
+          '',
+          '## ต่างจาก [[udp-protocol|UDP]]'),
+      },
+      {
+        path: 'notes/net/other/index.md',
+        text: note(['title: อื่น'],
+          'ดู [[compare#เทียบกับ-udp-protocol]] และ [[ compare # เทียบกับ-udp-protocol-1 | อีกหัวข้อ ]] [[compare#pros]] [[compare#ต่างจาก UDP]]',
+          '',
+          '| ลิงก์ |',
+          '| --- |',
+          '| [[compare#เทียบกับ-udp-protocol\\|ตาราง]] |'),
+      },
+      {
+        path: 'notes/net/udp-protocol/index.md',
+        text: note(['title: UDP'], '## ส่วนหัว', '', 'ดู [[compare#เทียบกับ-udp-protocol]]'),
+      },
+    ]);
+
+    const after = new Map(Object.entries(before));
+    await applyMove({
+      ...memoryVault(before),
+      async write(path, text) {
+        after.set(path, text);
+      },
+      async move(from, to) {
+        after.set(`${to}/index.md`, after.get(`${from}/index.md`)!);
+        after.delete(`${from}/index.md`);
+      },
+    }, result);
+    expect(validate(await loadVault(memoryVault(Object.fromEntries(after)), registry))).toEqual([]);
   });
 
   test('changes no link when the note keeps its slug in another topic', async () => {

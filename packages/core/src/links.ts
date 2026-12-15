@@ -223,13 +223,21 @@ export function writeWithSlug(written: string, slug: string, inTable: boolean): 
   return `[[${slug}${heading !== '' ? `#${heading}` : ''}${inTable ? '\\|' : '|'}${shown}]]`;
 }
 
-/** Writes a link that names a note by its slug with another slug, keeping the rest as written: spaces, heading, text and escapes. */
-export function writeWithNewSlug(written: string, slug: string): string {
+/** Writes a link with another slug, another heading or both, keeping the rest as written: spaces, text and escapes such as a table's "\\|". */
+export function rewriteLink(written: string, change: { slug?: string; heading?: string }): string {
   const inner = written.slice(2, -2);
-  const end = /\\?[#|]/.exec(inner)?.index ?? inner.length;
-  const name = inner.slice(0, end);
-  const start = name.length - name.trimStart().length;
-  return `[[${name.slice(0, start)}${slug}${name.slice(name.trimEnd().length)}${inner.slice(end)}]]`;
+  const bar = /\\?\|/.exec(inner)?.index ?? inner.length;
+  const name = inner.slice(0, bar);
+  const hash = name.indexOf('#');
+  const target = hash === -1 ? name : name.slice(0, hash);
+  const heading = hash === -1 ? '' : `#${replaceTrimmed(name.slice(hash + 1), change.heading)}`;
+  return `[[${replaceTrimmed(target, change.slug)}${heading}${inner.slice(bar)}]]`;
+}
+
+/** The part with its words replaced by the value, and the spaces around them kept. */
+function replaceTrimmed(part: string, value: string | undefined): string {
+  if (value === undefined) return part;
+  return part.slice(0, part.length - part.trimStart().length) + value + part.slice(part.trimEnd().length);
 }
 
 /** Finds the note a link names: by slug first, then by title or alias in any case and spacing. */
