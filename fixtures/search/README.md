@@ -15,4 +15,4 @@ A vault of 39 notes in 8 topics, and the queries that test how search ranks them
 
 Both lists come from this table, not from the notes, so their words are the topic's rather than the text's. `owner-queries.json` holds what the owner types to look for each target, which makes it the measure of search for real use. `queries.json` holds queries that each test a hard case: Thai written without spaces, colloquial questions, Thai mixed with English, acronyms, transliterations, shortened names, paraphrases, and sara am typed as nikhahit and sara aa. Every query says what it tests, and at least 90% of each list must find its note in the top 5.
 
-`punctuated.json` holds queries with dots and dashes, which browsers' word breaking splits differently; every one must find its note in the top 5. No note has aliases, so the ranking rests on words and bigrams alone.
+`punctuated.json` holds queries with dots and dashes, which browsers' word breaking splits differently; every one must find its note in the top 5. No note has aliases. Every note has tags, often words its text never uses, and the search for each tag must find every note that has it.

@@ -21,16 +21,17 @@ interface SearchDoc {
   slug: string;
   title: string;
   aliases: string;
+  tags: string;
   summary: string;
   body: string;
 }
 
 export type SearchIndex = MiniSearch<SearchDoc>;
 
-const WORD_FIELDS = ['title:w', 'aliases:w', 'summary:w', 'body:w'];
-const BIGRAM_FIELDS = ['title:b', 'aliases:b', 'summary:b', 'body:b'];
-/** A note's names outweigh its summary, which outweighs its body, and a bigram weighs half a whole word. */
-const BOOST = { 'title:w': 8, 'aliases:w': 8, 'summary:w': 4, 'body:w': 1, 'title:b': 4, 'aliases:b': 4, 'summary:b': 2, 'body:b': 0.5 };
+const WORD_FIELDS = ['title:w', 'aliases:w', 'tags:w', 'summary:w', 'body:w'];
+const BIGRAM_FIELDS = ['title:b', 'aliases:b', 'tags:b', 'summary:b', 'body:b'];
+/** A note's names outweigh its tags and summary, which outweigh its body, and a bigram weighs half a whole word. */
+const BOOST = { 'title:w': 8, 'aliases:w': 8, 'tags:w': 4, 'summary:w': 4, 'body:w': 1, 'title:b': 4, 'aliases:b': 4, 'tags:b': 2, 'summary:b': 2, 'body:b': 0.5 };
 /** Bigrams match a little of nearly every Thai note, so a hit far below the best is noise, not an answer. */
 const TAIL = 0.2;
 
@@ -91,6 +92,7 @@ export function buildIndex(notes: SearchableNote[]): SearchIndex {
     slug: note.slug,
     title: titleOf(note),
     aliases: note.frontmatter.aliases.join('\n'),
+    tags: note.frontmatter.tags.join('\n'),
     summary: note.frontmatter.summary,
     body: plainText(note.body, links),
   })));

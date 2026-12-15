@@ -59,4 +59,15 @@ describe('search ranking on fixtures/search', async () => {
   test('every query in punctuated.json finds its note in the top 5', () => {
     expect(misses('punctuated.json').missed).toEqual([]);
   });
+
+  // A tag in a note's header links to the search for it, which must list every note with that tag, even one whose
+  // text never says the word and so scores far below the best.
+  test('the search for a tag finds every note with that tag', () => {
+    const tags = new Set(model.notes.flatMap((note) => note.frontmatter.tags));
+    const lost = [...tags].flatMap((tag) => {
+      const found = new Set(search(index, tag).map((hit) => hit.path));
+      return model.notes.filter((note) => note.frontmatter.tags.includes(tag) && !found.has(note.path)).map((note) => `${tag}: ${note.slug}`);
+    });
+    expect(lost).toEqual([]);
+  });
 });

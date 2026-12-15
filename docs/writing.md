@@ -54,7 +54,7 @@ draft: true
 
 - `title` (required): the note's name as readers see it.
 - `summary` (required): one sentence on what the note explains. It is the page description on the public website and the line under the title in note lists.
-- `tags`, `aliases` (optional): lists of strings. Tags show under the summary on the note's page; aliases are other names a link may use for the note, and search finds the note by them as by its title. Give a note on an English term its Thai transliteration as an alias, or the reverse, since search cannot tell that `รีเคอร์ชัน` is `recursion`.
+- `tags`, `aliases` (optional): lists of strings. Tags show under the summary on the note's page, and search finds the note by them as by its summary; aliases are other names a link may use for the note, and search finds the note by them as by its title. Give a note on an English term its Thai transliteration as an alias, or the reverse, since search cannot tell that `รีเคอร์ชัน` is `recursion`.
 - `draft` (optional): `true` keeps the note off the public website. The file itself is still in the public repository.
 
 ## The body

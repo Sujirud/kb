@@ -12,8 +12,9 @@ const box = defineComponent({
 const registry = createRegistry({ box });
 
 /** The note at notes/<path>/index.md. */
-function note(path: string, title: string, body = '', { summary = 'S', aliases = [] as string[] } = {}) {
-  return parse(`notes/${path}/index.md`, `---\ntitle: ${title}\nsummary: ${summary}\naliases: [${aliases.join(', ')}]\n---\n${body}\n`, registry);
+function note(path: string, title: string, body = '', { summary = 'S', aliases = [] as string[], tags = [] as string[] } = {}) {
+  const frontmatter = `title: ${title}\nsummary: ${summary}\naliases: [${aliases.join(', ')}]\ntags: [${tags.join(', ')}]`;
+  return parse(`notes/${path}/index.md`, `---\n${frontmatter}\n---\n${body}\n`, registry);
 }
 
 /** The slugs of the notes search finds, in the order it ranks them. */
@@ -65,14 +66,16 @@ describe('search', () => {
     expect(find(notes, 'พ.ศ. 2310')).toEqual(['ayutthaya']);
   });
 
-  test('ranks a title and an alias above a summary, and a summary above the body', () => {
+  test('ranks a title and an alias above a tag and a summary, and those above the body', () => {
     const body = note('a/body', 'One', 'about the kernel');
     const summary = note('a/summary', 'Two', '', { summary: 'the kernel' });
     const title = note('a/title', 'The kernel');
     const alias = note('a/alias', 'Four', '', { aliases: ['the kernel'] });
+    const tag = note('a/tag', 'Five', '', { tags: ['kernel'] });
     expect(find([body, summary], 'kernel')[0]).toBe('summary');
+    expect(find([body, tag], 'kernel')[0]).toBe('tag');
     expect(find([summary, title], 'kernel')[0]).toBe('title');
-    expect(find([summary, alias], 'kernel')[0]).toBe('alias');
+    expect(find([tag, alias], 'kernel')[0]).toBe('alias');
   });
 
   test('finds a word still being typed, at the end of the query only and from two letters', () => {
