@@ -7,6 +7,7 @@ import {
   filePath,
   isHidden,
   libraryName,
+  listNotes,
   listUncheckedNotes,
   MISSING_PAGE,
   NOTE_LIST,
@@ -48,8 +49,10 @@ export async function buildSite({ vault, outDir, base }: SiteOptions): Promise<N
   // The components the app was just built with, which say where the widgets in a note are.
   const registry = await loadRegistry(REPO_ROOT);
   const shell = await readFile(path.join(outDir, 'index.html'), 'utf8');
-  const published = (await listUncheckedNotes(vault)).filter((note) => !note.frontmatter.draft);
-  const notes: NoteSummary[] = published.map(({ body, links, ...note }) => note);
+  const isPublished = (note: NoteSummary) => !note.frontmatter.draft;
+  // The list as the local server gives it, and the same notes read whole for the search index and backlinks.
+  const notes = (await listNotes(vault)).filter(isPublished);
+  const published = (await listUncheckedNotes(vault)).filter(isPublished);
 
   /** The file at a path of the site, in a folder made for it. */
   const target = async (sitePath: string) => {

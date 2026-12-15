@@ -118,7 +118,7 @@ The app reads the same paths whether `kb serve` or the public website serves it.
 - one `<slug>/index.html` per note: the built `index.html` with the note's title, its summary as the description and the CSP in a meta tag, so a shared link opens on that note;
 - `404.html`, `api/notes.json`, `api/search.json`, each note's `api/backlinks/<slug>.json`, from published notes only, and the files of each note's folder under `api/files/`;
 - a document under `widgets/` for every widget in a note, and every library in `vendor/`;
-- no draft: drafts are filtered out once, before pages, the list, the index and files are written.
+- no draft: drafts are filtered out before pages, the list, the index and files are written.
 
 The base path (`--base`) is set at build time, so moving the site to another address needs no code change. The workflow takes it from `actions/configure-pages`.
 
