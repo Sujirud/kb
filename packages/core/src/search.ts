@@ -3,10 +3,11 @@
  * MiniSearch only when the reader searches: the app imports this module on its own, as @kb/core/search.
  */
 import MiniSearch, { type Options } from 'minisearch';
-import { componentOf, type Registry } from './component.ts';
+import { componentData, componentOf, type Registry } from './component.ts';
 import { linkIndex, linkText, resolveLink, type LinkIndex, type WikiLink } from './links.ts';
 import { INLINE, type KbNode } from './markdoc.ts';
 import { titleOf, type NoteSummary } from './note.ts';
+import { z } from './zod.ts';
 
 /** A note as the index reads it: its frontmatter and the body readers see. */
 export type SearchableNote = NoteSummary & { body: KbNode };
@@ -267,13 +268,25 @@ function pieces(text: string, ranges: [number, number][]): TextPiece[] {
 
 /**
  * The text readers see in a body, footnotes and the content of tags included; sentences never sit in a tag's
- * attributes. Inline pieces join without a space, so a Thai word split by emphasis stays one word, and blocks end with
- * a line break. The source of a component written as a code fence, such as a diagram, goes apart, in `sources`:
- * search finds its words, as readers see its labels, but an excerpt never shows it, as readers see what it draws and
- * not its syntax.
+ * attributes. A component's `searchText` gives the parts of its content that count, such as a quiz's questions and
+ * options without the marks of the right ones. Inline pieces join without a space, so a Thai word split by emphasis
+ * stays one word, and blocks end with a line break. The source of a component written as a code fence, such as a
+ * diagram, goes apart, in `sources`: search finds its words, as readers see its labels, but an excerpt never shows
+ * it, as readers see what it draws and not its syntax.
  */
 function bodyText(body: KbNode, links: LinkIndex, registry: Registry): { body: string; sources: string } {
   const sources: string[] = [];
+  // A tag whose content does not fit its schemas, which kb check reports, is read as written.
+  const searchParts = (node: KbNode): KbNode[][] | undefined => {
+    const component = componentOf(registry, node);
+    if (component?.searchText === undefined) return undefined;
+    try {
+      return component.searchText(componentData(component, node));
+    } catch (thrown) {
+      if (thrown instanceof z.ZodError) return undefined;
+      throw thrown;
+    }
+  };
   const read = (node: KbNode): string => {
     const a = node.attributes;
     switch (node.type) {
@@ -286,6 +299,12 @@ function bodyText(body: KbNode, links: LinkIndex, registry: Registry): { body: s
         return '';
       case 'image':
         return String(a.alt ?? '');
+      case 'tag': {
+        const parts = searchParts(node);
+        // A part may be inline text, such as an option of a list, so each ends its own line.
+        if (parts !== undefined) return parts.map((part) => `${part.map(read).join('')}\n`).join('');
+        break;
+      }
       case 'softbreak':
       case 'hardbreak':
         return ' ';

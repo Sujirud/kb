@@ -1,10 +1,21 @@
 import { describe, expect, test } from 'vitest';
-import { createRegistry, defineFence } from '../src/index.ts';
+import { createRegistry, defineComponent, defineFence, z, type KbNode } from '../src/index.ts';
 import { readUnchecked } from '../src/note.ts';
 import { buildIndex, excerpt, highlight, loadIndex, search, type TextPiece } from '../src/search.ts';
 
 const chart = defineFence({ name: 'chart', category: 'diagram', summary: 'A chart.', toDocument: () => [], render: async () => ({ default: null }) });
-const registry = createRegistry({ chart });
+// Shows its first block, and the rest only once the reader asks, so search reads only the first.
+const reveal = defineComponent({
+  name: 'reveal',
+  category: 'review',
+  summary: 'A question and its answer.',
+  attributes: z.object({}),
+  children: { extract: (node) => node.children, schema: z.array(z.custom<KbNode>()).min(2, 'it needs a question and an answer') },
+  searchText: ({ children }) => [children.slice(0, 1)],
+  toDocument: () => [],
+  render: async () => ({ default: null }),
+});
+const registry = createRegistry({ chart, reveal });
 
 /** The note at notes/<path>/index.md, read as the server, kb site and kb search read notes for the index. */
 function note(path: string, title: string, body = '', { summary = 'S', aliases = [] as string[], tags = [] as string[] } = {}) {
@@ -176,6 +187,17 @@ describe('excerpt', () => {
     const drawn = buildIndex([note('net/tcp', 'TCP', 'เปิดการเชื่อมต่อสามขั้น\n\n```chart\nC->>S: SYN\n```\n\nแล้วจึงส่งข้อมูล')], registry);
     expect(search(drawn, 'syn').map((hit) => hit.slug)).toEqual(['tcp']);
     expect(marked(excerpt(drawn, 'notes/net/tcp/index.md', 'syn'))).toBe('เปิดการเชื่อมต่อสามขั้น แล้วจึงส่งข้อมูล');
+  });
+
+  test('reads only the parts of a component\'s content that its searchText gives, such as a question without its answer', () => {
+    const asked = buildIndex([note('net/tcp', 'TCP', 'ก่อนคำถาม\n\n{% reveal %}\nทำไมต้องมี ACK\n\nเพื่อยืนยันเลขลำดับ\n{% /reveal %}')], registry);
+    expect(marked(excerpt(asked, 'notes/net/tcp/index.md', 'ack'))).toBe('ก่อนคำถาม ทำไมต้องมี [ACK]');
+    expect(search(asked, 'ยืนยัน')).toEqual([]);
+  });
+
+  test('reads a component whose content does not fit its schemas as written', () => {
+    const unfinished = buildIndex([note('net/tcp', 'TCP', '{% reveal %}\nเพื่อยืนยันเลขลำดับ\n{% /reveal %}')], registry);
+    expect(search(unfinished, 'ยืนยัน').map((hit) => hit.slug)).toEqual(['tcp']);
   });
 
   test('shows code that readers see as code', () => {

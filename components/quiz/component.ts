@@ -115,5 +115,8 @@ export default defineComponent({
       })),
     },
   ],
+  // Search finds a quiz by its questions and options, without the marks of the right ones, and never by its
+  // explanations, which give the answers away.
+  searchText: ({ children }) => children.flatMap((question) => [question.prompt, ...question.options.map((option) => option.content)]),
   render: () => import('./Quiz.tsx'),
 });

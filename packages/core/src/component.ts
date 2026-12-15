@@ -84,6 +84,11 @@ export interface ComponentDefinition<A extends z.ZodObject = z.ZodObject, C = Kb
   checkFiles?(data: ComponentData<z.output<A>, C>, texts: Record<string, string>): { rule: string; message: string }[];
   /** The component in an exported document, such as a PDF, as blocks that no file format is tied to. */
   toDocument(data: ComponentData<z.output<A>, C>, context: DocumentContext): DocBlock[];
+  /**
+   * The parts of the content that search reads, each as a block of its own, for content that holds syntax readers
+   * never see or answers they see only once they answer. Without it, search reads the tag's content as written.
+   */
+  searchText?(data: ComponentData<z.output<A>, C>): KbNode[][];
   /** Loads the view the app shows. Only the app calls it: Node cannot load the .tsx file it imports. */
   render(): Promise<{ default: unknown }>;
 }
@@ -93,7 +98,7 @@ export function defineComponent<A extends z.ZodObject, C = KbNode[]>(definition:
   return definition;
 }
 
-type FenceDefinition = Omit<ComponentDefinition<z.ZodObject<{}>, string>, 'fence' | 'attributes' | 'childTags' | 'children' | 'files' | 'checkFiles'>;
+type FenceDefinition = Omit<ComponentDefinition<z.ZodObject<{}>, string>, 'fence' | 'attributes' | 'childTags' | 'children' | 'files' | 'checkFiles' | 'searchText'>;
 
 /**
  * Defines a component written as a code fence in the language of its name, such as ```mermaid: a fence has no
@@ -147,7 +152,9 @@ export function createRegistry(byFolder: Record<string, unknown>): Registry {
         throw new Error(`${file}: files.${attribute} must be "file", "document", "data" or "libraries".`);
       }
     }
-    if (d.checkFiles !== undefined && typeof d.checkFiles !== 'function') throw new Error(`${file}: checkFiles must be a function.`);
+    for (const key of ['checkFiles', 'searchText'] as const) {
+      if (d[key] !== undefined && typeof d[key] !== 'function') throw new Error(`${file}: ${key} must be a function.`);
+    }
     for (const [tag, schema] of Object.entries(d.childTags ?? {})) {
       if (!NAME.test(tag)) throw new Error(`${file}: child tag "${tag}" may only use a-z, 0-9 and "-".`);
       if (!(schema instanceof z.ZodObject)) throw new Error(`${file}: child tag "${tag}" must have a z.object({ ... }) for its attributes.`);
