@@ -1,21 +1,12 @@
-import { execFile } from 'node:child_process';
 import { cp, mkdtemp, readdir, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { kb } from './run.ts';
 
-const bin = fileURLToPath(new URL('../bin/kb.ts', import.meta.url));
 const fixture = fileURLToPath(new URL('../../../fixtures/check/valid', import.meta.url));
 let vault: string;
-
-function kb(cwd: string, ...args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
-  return new Promise((resolve) => {
-    execFile(process.execPath, [bin, ...args], { cwd }, (error, stdout, stderr) => {
-      resolve({ code: error ? Number(error.code) : 0, stdout, stderr });
-    });
-  });
-}
 
 beforeAll(async () => {
   // The real path, because the command reports folders as the process sees them.

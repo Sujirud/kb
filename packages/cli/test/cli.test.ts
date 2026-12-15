@@ -1,27 +1,16 @@
-import { execFile } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-
-const bin = fileURLToPath(new URL('../bin/kb.ts', import.meta.url));
-
-function kb(...args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
-  return new Promise((resolve) => {
-    execFile(process.execPath, [bin, ...args], (error, stdout, stderr) => {
-      resolve({ code: error ? Number(error.code) : 0, stdout, stderr });
-    });
-  });
-}
+import { kb } from './run.ts';
 
 describe('kb', () => {
   test('prints usage without a command', async () => {
-    const result = await kb();
+    const result = await kb(process.cwd());
     expect(result.code).toBe(0);
     expect(result.stdout).toMatch(/^Usage: npx --no kb <command>\n/);
     expect(result.stderr).toBe('');
   });
 
   test('rejects an unknown command', async () => {
-    const result = await kb('chek');
+    const result = await kb(process.cwd(), 'chek');
     expect(result.code).toBe(2);
     expect(result.stdout).toBe('');
     expect(result.stderr).toBe('Unknown command "chek".\n  See: npx --no kb help\n');

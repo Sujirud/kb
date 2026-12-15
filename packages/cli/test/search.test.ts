@@ -1,26 +1,17 @@
-import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadRegistry, NodeVault } from '@kb/app/node';
 import { listUncheckedNotes } from '@kb/core';
 import { buildIndex, search } from '@kb/core/search';
 import { describe, expect, test } from 'vitest';
+import { fixture, kb } from './run.ts';
 
-const bin = fileURLToPath(new URL('../bin/kb.ts', import.meta.url));
-const valid = fileURLToPath(new URL('../../../fixtures/check/valid/', import.meta.url));
-const fixture = fileURLToPath(new URL('../../../fixtures/search/', import.meta.url));
-
-function kb(...args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
-  return new Promise((resolve) => {
-    execFile(process.execPath, [bin, ...args], { cwd: valid }, (error, stdout, stderr) => {
-      resolve({ code: error ? Number(error.code) : 0, stdout, stderr });
-    });
-  });
-}
+const valid = fixture('valid');
+const sample = fileURLToPath(new URL('../../../fixtures/search/', import.meta.url));
 
 describe('kb search', () => {
   test('prints the path and title of each note it finds, then its summary', async () => {
-    expect(await kb('search', 'three-way', 'handshake')).toEqual({
+    expect(await kb(valid, 'search', 'three-way', 'handshake')).toEqual({
       code: 0,
       stdout: 'notes/networking/tcp-handshake/index.md  TCP handshake\n  ทำไม TCP ต้องยืนยันการเชื่อมต่อ 3 ขั้นก่อนส่งข้อมูล\n',
       stderr: '',
@@ -28,8 +19,8 @@ describe('kb search', () => {
   });
 
   test('says when nothing matches, and asks for a query when there is none', async () => {
-    expect(await kb('search', 'zzz')).toEqual({ code: 0, stdout: 'No notes match "zzz".\n', stderr: '' });
-    expect(await kb('search')).toEqual({ code: 2, stdout: '', stderr: 'Give a query, as in: npx --no kb search "tcp handshake"\n' });
+    expect(await kb(valid, 'search', 'zzz')).toEqual({ code: 0, stdout: 'No notes match "zzz".\n', stderr: '' });
+    expect(await kb(valid, 'search')).toEqual({ code: 2, stdout: '', stderr: 'Give a query, as in: npx --no kb search "tcp handshake"\n' });
   });
 });
 
@@ -41,10 +32,10 @@ interface Query {
 
 // The ranking on the sample vault in fixtures/search/, whose README says what each list of queries is for.
 describe('search ranking on fixtures/search', async () => {
-  const notes = await listUncheckedNotes(new NodeVault(fixture));
+  const notes = await listUncheckedNotes(new NodeVault(sample));
   const index = buildIndex(notes, await loadRegistry(fileURLToPath(new URL('../../../', import.meta.url))));
   const misses = (file: string) => {
-    const queries: Query[] = JSON.parse(readFileSync(`${fixture}${file}`, 'utf8'));
+    const queries: Query[] = JSON.parse(readFileSync(`${sample}${file}`, 'utf8'));
     const missed = queries.flatMap((q) => {
       const top = search(index, q.query).slice(0, 5).map((hit) => hit.slug);
       return top.includes(q.expect) ? [] : [`${q.query} → ${q.expect} (${q.tests}); top 5: ${top.join(', ')}`];

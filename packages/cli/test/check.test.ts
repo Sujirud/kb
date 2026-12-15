@@ -1,18 +1,9 @@
-import { execFile } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
+import { kb } from './run.ts';
 
-const bin = fileURLToPath(new URL('../bin/kb.ts', import.meta.url));
 const fixtures = fileURLToPath(new URL('../../../fixtures/check/', import.meta.url));
-
-function kb(cwd: string, ...args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
-  return new Promise((resolve) => {
-    execFile(process.execPath, [bin, ...args], { cwd }, (error, stdout, stderr) => {
-      resolve({ code: error ? Number(error.code) : 0, stdout, stderr });
-    });
-  });
-}
 
 // Each fixture folder is a small vault; expected.txt is what kb check must print for it.
 describe.each(readdirSync(fixtures))('kb check on fixtures/check/%s', (name) => {
