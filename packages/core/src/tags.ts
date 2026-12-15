@@ -38,6 +38,7 @@ export function tagIssues(path: string, text: string, body: KbNode, registry: Re
     const result = schema.safeParse(written);
     if (result.success) return;
     const info = attributeInfo(schema);
+    const id = idAttribute(schema);
     const reported = new Set<string>();
     for (const issue of result.error.issues) {
       const key = issue.path[0];
@@ -52,9 +53,9 @@ export function tagIssues(path: string, text: string, body: KbNode, registry: Re
       if (reported.has(key) || (key in node.attributes && !(key in written))) continue;
       reported.add(key);
       const type = info.find((a) => a.name === key)?.type ?? 'another value';
-      const isId = schema.shape[key] === idSchema;
+      const isId = key === id;
       if (key in written && isId) {
-        report(attributeAt(lines, node, key), 'component/invalid-attribute', `"${key}" of ${tag} must be six lowercase letters and digits. Delete it for kb fmt to write one.`, hint);
+        report(attributeAt(lines, node, key), 'id/invalid', `"${key}" of ${tag} must be six lowercase letters and digits. Delete it for kb fmt to write one.`, hint);
       } else if (key in written) {
         report(attributeAt(lines, node, key), 'component/invalid-attribute', `"${key}" of ${tag} must be ${type}.`, hint);
       } else if (isId) {

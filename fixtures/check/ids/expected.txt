@@ -6,7 +6,7 @@ notes/a/index.md:10:1 error id/missing
   ask needs "id", which marks it for good; kb fmt writes one.
   Fix: npx --no kb fmt notes/a/index.md
 
-notes/a/index.md:13:8 error component/invalid-attribute
+notes/a/index.md:13:8 error id/invalid
   "id" of ask must be six lowercase letters and digits. Delete it for kb fmt to write one.
   See: npx --no kb catalog poll
 
