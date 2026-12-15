@@ -173,7 +173,7 @@ npm run test:e2e
 - Integration tests cover the server's Host and Origin checks (with the font exemption), its path checks, `NodeVault` with `path.win32`, `kb fmt` and `kb mv` on a temporary vault, and `kb site`.
 - `npm run test:e2e` runs Playwright smoke tests on Chromium and WebKit, against the local server and against the built site under a base path (`e2e/pages-server.ts` serves it the way GitHub Pages does, with `Access-Control-Allow-Origin: *` on every file, which a widget's fonts need). It needs the browsers once: `npx --no playwright install chromium webkit`. The notes that `e2e/app.spec.ts` reads at other text sizes hold every example of every component, so a new component is tested there with no change to the tests.
 - Fixtures with CRLF or a BOM go under `fixtures/check/crlf-bom/`, which `.gitattributes` stores byte for byte.
-- `fixtures/search/` is a vault of 39 notes with lists of queries and the note each one must find in the top 5, which `npm test` checks; its README says what each list tests.
+- `fixtures/search/` is a vault of 39 notes with lists of queries and the note each one must find in the top 5, which `npm test` checks: what the owner types, queries for hard cases of Thai, and queries with dots and dashes. Its README says what each list is for.
 - No tests for styling, UI copy, library internals or private functions. The one exception is a regression test for a bug that shows only on a device the tests cannot drive, such as Safari on iOS: it checks the property behind the bug, never a value of the design.
 
 ## After a change

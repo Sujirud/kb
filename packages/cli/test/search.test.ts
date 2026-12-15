@@ -51,8 +51,8 @@ describe('search ranking on fixtures/search', async () => {
     return { missed, allowed: Math.floor(queries.length / 10) };
   };
 
-  test('at least 90% of queries.json find their note in the top 5', () => {
-    const { missed, allowed } = misses('queries.json');
+  test.each(['owner-queries.json', 'queries.json'])('at least 90% of %s find their note in the top 5', (file) => {
+    const { missed, allowed } = misses(file);
     expect(missed.length, missed.join('\n')).toBeLessThanOrEqual(allowed);
   });
 

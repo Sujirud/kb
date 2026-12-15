@@ -1,0 +1,22 @@
+[
+  { "query": "SYN ACK connection", "expect": "tcp-handshake", "tests": "English terms from the body" },
+  { "query": "domain to IP", "expect": "dns-resolution", "tests": "an English phrase for a Thai title" },
+  { "query": "SSL TLS certificate", "expect": "https-tls", "tests": "an older name the note does not use, beside the current one" },
+  { "query": "Cache-Control max-age", "expect": "http-caching", "tests": "header names with dashes" },
+  { "query": "asymmetric encryption", "expect": "public-key-cryptography", "tests": "an English synonym of a Thai title" },
+  { "query": "bcrypt salt hash", "expect": "password-storage", "tests": "English terms; hash-functions is a neighbour" },
+  { "query": "2FA OTP login", "expect": "two-factor-auth", "tests": "upper-case acronyms" },
+  { "query": "git rebase merge conflict", "expect": "git-rebase", "tests": "the words of a neighbour's title, git-merge-conflict" },
+  { "query": "time complexity O(n)", "expect": "big-o-notation", "tests": "an English phrase and notation with brackets" },
+  { "query": "base case recursive call", "expect": "recursion", "tests": "English terms for a Thai title" },
+  { "query": "call stack microtask queue", "expect": "javascript-event-loop", "tests": "English terms; promises-async-await is a neighbour" },
+  { "query": "ดอกเบี้ยทบต้น", "expect": "compound-interest", "tests": "the Thai title" },
+  { "query": "เงินเฟ้อ ค่าครองชีพ", "expect": "inflation", "tests": "two Thai words with a space" },
+  { "query": "กองทุนดัชนี กองทุนรวม", "expect": "index-fund", "tests": "a shortened Thai name; mutual-fund-types is a neighbour" },
+  { "query": "ภาษีเงินได้บุคคลธรรมดา ลดหย่อน", "expect": "personal-income-tax", "tests": "a long Thai compound; provident-fund is a neighbour" },
+  { "query": "REM deep sleep", "expect": "sleep-stages", "tests": "English terms for a Thai title" },
+  { "query": "ฟาสติ้ง กิน 16/8", "expect": "intermittent-fasting", "tests": "a Thai transliteration the note does not use" },
+  { "query": "คำราชาศัพท์", "expect": "royal-vocabulary", "tests": "the Thai title" },
+  { "query": "พ่อขุนรามคำแหง สุโขทัย", "expect": "sukhothai-kingdom", "tests": "a king's name; thai-script names him too" },
+  { "query": "การสังเคราะห์ด้วยแสง คลอโรฟิลล์", "expect": "photosynthesis", "tests": "the Thai title and a term; cellular-respiration is a neighbour" }
+]
