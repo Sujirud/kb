@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadRegistry, NodeVault } from '@kb/app/node';
-import { listUncheckedNotes } from '@kb/core';
-import { buildIndex, search } from '@kb/core/search';
+import { listUncheckedNotes, type Vault } from '@kb/core';
+import { buildIndex, excerpt, search } from '@kb/core/search';
 import { describe, expect, test } from 'vitest';
 import { fixture, kb } from './run.ts';
 
@@ -21,6 +21,35 @@ describe('kb search', () => {
   test('says when nothing matches, and asks for a query when there is none', async () => {
     expect(await kb(valid, 'search', 'zzz')).toEqual({ code: 0, stdout: 'No notes match "zzz".\n', stderr: '' });
     expect(await kb(valid, 'search')).toEqual({ code: 2, stdout: '', stderr: 'Give a query, as in: npx --no kb search "tcp handshake"\n' });
+  });
+});
+
+describe('search with the components of this repository', () => {
+  test('finds a quiz by its questions and options, shows none of the marks of the right ones, and finds nothing by its explanations', async () => {
+    const path = 'notes/protocols/index.md';
+    const text = `---
+title: โปรโตคอล
+summary: s
+---
+
+{% quiz %}
+{% question id="proto1" %}
+โปรโตคอลใดส่งข้อมูลโดยไม่ต้องเชื่อมต่อก่อน?
+
+- [ ] TCP
+- [x] UDP
+
+{% explain %}
+ส่ง datagram ได้ทันที
+{% /explain %}
+{% /question %}
+{% /quiz %}
+`;
+    const vault: Vault = { list: async () => [path], read: async () => text };
+    const index = buildIndex(await listUncheckedNotes(vault), await loadRegistry(fileURLToPath(new URL('../../../', import.meta.url))));
+    expect(search(index, 'udp').map((hit) => hit.path)).toEqual([path]);
+    expect(excerpt(index, path, 'udp').map((piece) => piece.text).join('')).toMatch(/ต่อก่อน\? TCP UDP$/);
+    expect(search(index, 'datagram')).toEqual([]);
   });
 });
 

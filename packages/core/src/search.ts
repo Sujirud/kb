@@ -115,7 +115,8 @@ const OPTIONS: Options<SearchDoc> = {
 
 /**
  * The index of the notes, which JSON.stringify writes as the text loadIndex reads. The registry says which code
- * fences are components, whose source the index keeps apart from the body (see bodyText).
+ * fences are components, whose source the index keeps apart from the body, and which tags read only the parts of
+ * their content that their component's searchText gives (see bodyText).
  */
 export function buildIndex(notes: SearchableNote[], registry: Registry): SearchIndex {
   const links = linkIndex(notes);

@@ -14,7 +14,8 @@ export async function search(args: string[], out: Output, err: Output): Promise<
   }
   const vault = openVault(process.cwd(), err);
   if (vault === undefined) return 2;
-  // The index is the one the app searches, which needs the components to leave their source out of its excerpts.
+  // The index is the one the app searches: the components say what of their content counts, such as a quiz's
+  // questions without its answers, so that a note matches here as it does there.
   const registry = await openRegistry(vault.root, err);
   if (registry === undefined) return 2;
 

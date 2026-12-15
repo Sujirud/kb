@@ -50,26 +50,6 @@ summary: s
 {% /quiz %}
 `;
 
-// A quiz whose right option and explanation have words of their own, for what search shows of it.
-const protocols = `---
-title: คำถามเรื่องโปรโตคอล
-summary: s
----
-
-{% quiz %}
-{% question id="proto1" %}
-โปรโตคอลใดส่งข้อมูลโดยไม่ต้องเชื่อมต่อก่อน?
-
-- [ ] TCP
-- [x] UDP
-
-{% explain %}
-ส่ง datagram ได้ทันที
-{% /explain %}
-{% /question %}
-{% /quiz %}
-`;
-
 /** A quiz whose question about odd numbers comes after what `before` adds, for a note edited while it is open. */
 const editing = (before: string) => `---
 title: แก้ระหว่างเปิด
@@ -91,8 +71,6 @@ test.beforeAll(async () => {
   await mkdir(path.join(root, 'notes/quiz'), { recursive: true });
   await writeFile(path.join(root, 'notes/quiz/index.md'), note);
   await mkdir(path.join(root, 'notes/editing'), { recursive: true });
-  await mkdir(path.join(root, 'notes/protocols'), { recursive: true });
-  await writeFile(path.join(root, 'notes/protocols/index.md'), protocols);
   await writeFile(path.join(root, 'notes/editing/index.md'), editing(''));
   server = await startServer({ vault: new NodeVault(root), port: 0 });
 });
@@ -233,18 +211,4 @@ test('an answer stays with its question when the note changes while it is open',
   await expect(quiz.getByText('ยังไม่ถูก')).toHaveCount(0);
   await quiz.getByRole('button', { name: 'ถัดไป' }).click();
   await expect(quiz.getByRole('button', { name: '8' })).toContainText('ผิด');
-});
-
-test('search finds a quiz by its questions and options, and shows neither which are right nor the explanations', async ({ page }) => {
-  await page.goto(server.url);
-  const box = page.getByRole('searchbox', { name: 'ค้นหาโน้ต' });
-  await box.fill('udp');
-  await expect(page.getByRole('status')).toHaveText('พบ 1 โน้ตสำหรับ “udp”');
-  const results = page.locator('.result-list');
-  await expect(results).toContainText('UDP');
-  await expect(results).not.toContainText('[x]');
-  await expect(results).not.toContainText('[ ]');
-
-  await box.fill('datagram');
-  await expect(page.getByRole('status')).toContainText('ไม่พบโน้ตที่ตรงกับ “datagram”');
 });
