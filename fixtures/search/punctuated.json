@@ -1,0 +1,12 @@
+[
+  { "query": "node.js", "expect": "javascript-event-loop", "tests": "a name with a dot" },
+  { "query": "console.log", "expect": "javascript-event-loop", "tests": "a name with a dot" },
+  { "query": "Promise.all", "expect": "promises-async-await", "tests": "a name with a dot" },
+  { "query": "example.com", "expect": "dns-resolution", "tests": "a domain name" },
+  { "query": "พ.ศ. 2310", "expect": "ayutthaya-kingdom", "tests": "a Thai abbreviation with dots" },
+  { "query": "ภ.ง.ด. 91", "expect": "personal-income-tax", "tests": "a Thai abbreviation with dots" },
+  { "query": "rerere.enabled", "expect": "git-merge-conflict", "tests": "a config key with a dot" },
+  { "query": "Array.prototype.sort", "expect": "sorting-algorithms", "tests": "a name with two dots" },
+  { "query": "SYN-ACK", "expect": "tcp-handshake", "tests": "a name with a dash" },
+  { "query": "If-Modified-Since", "expect": "http-caching", "tests": "a header name with two dashes" }
+]

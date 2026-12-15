@@ -6,7 +6,7 @@ A personal knowledge base. Each note is a Markdoc file under `notes/`, read thro
 
 - Writing or editing notes: read `docs/writing.md` first, and run `npx --no kb catalog` for the components a note can use.
 - Changing anything outside `notes/` (code, docs, config): read `docs/system.md` first, and get the owner's approval before you edit.
-- Answering a question from the notes without editing: find the notes whose `title` or `summary` fits (both are in each note's frontmatter), read those, and answer. Nothing else applies.
+- Answering a question from the notes without editing: run `npx --no kb search "<words>"`, read the notes it lists whose title or summary fits, and answer. Nothing else applies.
 
 ## Rules for every task
 

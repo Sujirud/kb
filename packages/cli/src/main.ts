@@ -4,6 +4,7 @@ import { check } from './check.ts';
 import { fmt } from './fmt.ts';
 import { mv } from './mv.ts';
 import type { Output } from './output.ts';
+import { search } from './search.ts';
 import { serve } from './serve.ts';
 import { site } from './site.ts';
 
@@ -28,6 +29,11 @@ const commands: Record<string, Command> = {
     usage: 'mv <path> <new-path>',
     summary: 'Move or rename a note, by paths from notes/, and write a new slug into every link to it',
     run: mv,
+  },
+  search: {
+    usage: 'search <query>',
+    summary: 'List the notes that match the query, best first, with their paths, titles and summaries',
+    run: search,
   },
   backlinks: {
     usage: 'backlinks <slug>',

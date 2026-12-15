@@ -9,13 +9,15 @@ notes/                  the knowledge base (see docs/writing.md)
 components/<name>/      one folder per component a note can use as a tag or a code fence (see Components)
 vendor/<name>.js        a library that widgets can load, one file each (see Widgets), as published, under a comment with its version, source and licence;
                         adding one needs the owner's approval
-packages/core/          parse, check, format and move notes: frontmatter, Markdoc, headings, tags, links, footnotes, the vault model, document blocks
+packages/core/          parse, check, format, move and search notes: frontmatter, Markdoc, headings, tags, links, footnotes, the vault model,
+                        document blocks, the search index
 packages/app/src/       the React app, built by Vite into packages/app/dist/
 packages/app/node/      the app's Node side: NodeVault, the registry and each component's guide and examples for Node, the local server, widget documents,
                         the app build, the public site build
 packages/app/widget/    the helper script and base styles that every widget document gets
 packages/cli/           the kb command, run from its .ts source
 fixtures/check/<case>/  a small vault and expected.txt, the exact kb check output for it
+fixtures/search/        a sample vault and the queries whose ranking the tests check
 .github/workflows/      publishes the public website on every push to main
 ```
 
@@ -86,6 +88,15 @@ Markdoc has no syntax for footnotes either, so core adds two markdown-it rules t
 - **What is a footnote.** A definition `[^label]: text` takes its line and comes before link reference definitions, so `[^a]: z` is a footnote and not a link from `[^a]` to `z`, and it ends the paragraph above it, so a sentence and the definition lines under it stay apart. Every `[^label]` in text is a reference, with a definition or without one, so `kb check` can report one without.
 - **Labels.** Markdoc keeps no attributes of a node type it does not know, so each footnote token carries its label as a text child, which `takeLabels` moves to the `label` attribute of the `footnote` and `footnote-ref` nodes.
 - **What readers see.** `footnotes` on the note lists each label that has a definition and a reference, by its first definition, in the order of its first reference, which is its number. A definition stays where it is written, so its links are found, checked and counted like the rest; the app shows it in the list after the note, shows a reference to no footnote as written, and gives each reference its own id for the link back.
+
+## Search
+
+`buildIndex` (`packages/core/src/search.ts`) indexes notes with MiniSearch, and `search` gives the notes that match a query, best first, each with its path, slug, title and summary; `kb search` runs both over every note, drafts included.
+
+- **One form of text.** Notes and queries are normalized alike: NFC, sara am typed as nikhahit and sara aa becomes sara am, zero-width spaces and byte order marks go, and letters become lower case.
+- **Words and bigrams.** The title, the aliases, the summary and the body are each indexed twice: as whole words, and as bigrams, every pair of neighbouring characters in a run of Thai. Only Thai goes through `Intl.Segmenter('th')`; other text splits into runs of letters and digits, so `node.js` is `node` and `js`, and `พ.ศ.` is `พ` and `ศ`, because ICU splits such text differently in each browser, Chromium at the dot and Node and WebKit not. Bigrams need no word breaking, so a Thai query still finds a note when a browser breaks Thai words differently from Node, which builds the index. Latin text gets no bigrams: spaces already separate its words, and bigrams would only add matches that do not fit.
+- **Ranking.** A note matches any word of the query, as a whole word or through its bigrams, and the last word of two characters or more also matches as the start of a word, since it may still be being typed. A title and an alias weigh 8, the summary 4 and the body 1, and a bigram half a whole word. Bigrams match a little of nearly every Thai note, so `search` leaves out the notes that score under a fifth of the best one.
+- **What is indexed.** The text readers see in the body, joined without a space between inline pieces, so a Thai word that emphasis splits stays one word: text, inline code, code fences, the alt text of pictures, the text of links, footnotes, and the content of tags. Attributes are not indexed, because a sentence always goes inside a tag, and neither is a widget's script, which lives in a file of its own. Notes are indexed by path, so a slug that two notes share, which kb check reports, cannot break the index.
 
 ## How the app reads notes
 
@@ -162,6 +173,7 @@ npm run test:e2e
 - Integration tests cover the server's Host and Origin checks (with the font exemption), its path checks, `NodeVault` with `path.win32`, `kb fmt` and `kb mv` on a temporary vault, and `kb site`.
 - `npm run test:e2e` runs Playwright smoke tests on Chromium and WebKit, against the local server and against the built site under a base path (`e2e/pages-server.ts` serves it the way GitHub Pages does, with `Access-Control-Allow-Origin: *` on every file, which a widget's fonts need). It needs the browsers once: `npx --no playwright install chromium webkit`. The notes that `e2e/app.spec.ts` reads at other text sizes hold every example of every component, so a new component is tested there with no change to the tests.
 - Fixtures with CRLF or a BOM go under `fixtures/check/crlf-bom/`, which `.gitattributes` stores byte for byte.
+- `fixtures/search/` is a vault of 39 notes with lists of queries and the note each one must find in the top 5, which `npm test` checks; its README says what each list tests.
 - No tests for styling, UI copy, library internals or private functions. The one exception is a regression test for a bug that shows only on a device the tests cannot drive, such as Safari on iOS: it checks the property behind the bug, never a value of the design.
 
 ## After a change

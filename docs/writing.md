@@ -4,17 +4,13 @@ How to write and edit notes in `notes/`. Edit nothing outside `notes/` unless th
 
 ## Before you write
 
-Look for a note on the same topic first, and extend it rather than start a second one. Every note's frontmatter has a `title` and a one-sentence `summary`, so listing them is a quick overview of the knowledge base. On macOS or Linux:
+Look for a note on the same topic first, and extend it rather than start a second one. Search lists the notes that match, best first, each with its path, title and summary:
 
 ```bash
-grep -r -m 2 -E "^(title|summary):" notes
+npx --no kb search "tcp handshake"
 ```
 
-In PowerShell:
-
-```powershell
-Get-ChildItem notes -Recurse -Filter index.md | Select-String '^(title|summary):'
-```
+Search in the words a reader would use, Thai or English, and again in the other language when the first finds nothing that fits. It ranks a match in a title, an alias or a summary above one in the body, and leaves out the notes that score far below the best match.
 
 Then see which components a note can use, one line each by category:
 
@@ -58,7 +54,7 @@ draft: true
 
 - `title` (required): the note's name as readers see it.
 - `summary` (required): one sentence on what the note explains. It is the page description on the public website and the line under the title in note lists.
-- `tags`, `aliases` (optional): lists of strings. Tags show under the summary on the note's page; aliases are other names a link may use for the note.
+- `tags`, `aliases` (optional): lists of strings. Tags show under the summary on the note's page; aliases are other names a link may use for the note, and search finds the note by them as by its title. Give a note on an English term its Thai transliteration as an alias, or the reverse, since search cannot tell that `รีเคอร์ชัน` is `recursion`.
 - `draft` (optional): `true` keeps the note off the public website. The file itself is still in the public repository.
 
 ## The body

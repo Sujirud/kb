@@ -1,0 +1,22 @@
+[
+  { "query": "3 way handshake", "expect": "tcp-handshake", "tests": "English phrase with a digit; https-tls also has a handshake" },
+  { "query": "dns ทำงานยังไง", "expect": "dns-resolution", "tests": "colloquial Thai question around an English acronym" },
+  { "query": "ใบรับรอง https", "expect": "https-tls", "tests": "Thai noun plus English protocol name" },
+  { "query": "cache-control", "expect": "http-caching", "tests": "hyphenated header name" },
+  { "query": "คีย์สาธารณะ", "expect": "public-key-cryptography", "tests": "transliterated loan word next to a Thai word" },
+  { "query": "เก็บรหัสผ่านยังไงให้ปลอดภัย", "expect": "password-storage", "tests": "long colloquial Thai sentence; hash-functions is a neighbour" },
+  { "query": "2fa", "expect": "two-factor-auth", "tests": "short acronym with a digit" },
+  { "query": "rebase กับ merge ต่างกันยังไง", "expect": "git-rebase", "tests": "mixed Thai and English; git-merge-conflict is a neighbour" },
+  { "query": "big o", "expect": "big-o-notation", "tests": "single-letter English word" },
+  { "query": "รีเคอร์ชัน", "expect": "recursion", "tests": "Thai transliteration of an English term" },
+  { "query": "event loop", "expect": "javascript-event-loop", "tests": "English phrase; promises-async-await is a neighbour" },
+  { "query": "ดอกเบี้ยทบต้น", "expect": "compound-interest", "tests": "Thai compound written without spaces" },
+  { "query": "เงินเฟ้อคืออะไร", "expect": "inflation", "tests": "Thai question with common words" },
+  { "query": "กองทุนดัชนี", "expect": "index-fund", "tests": "shortened Thai name (the full name has รวม in the middle); mutual-fund-types is a neighbour" },
+  { "query": "ลดหย่อนภาษี", "expect": "personal-income-tax", "tests": "Thai compound; provident-fund also talks about tax deductions" },
+  { "query": "หลับลึก rem", "expect": "sleep-stages", "tests": "Thai plus English; circadian-rhythm and caffeine mention sleep" },
+  { "query": "IF 16/8", "expect": "intermittent-fasting", "tests": "upper-case acronym and a ratio with a slash" },
+  { "query": "ราชาศัพท์", "expect": "royal-vocabulary", "tests": "Thai compound" },
+  { "query": "พ่อขุนรามคําแหง", "expect": "sukhothai-kingdom", "tests": "sara am typed as nikhahit plus sara aa; thai-script names the same king" },
+  { "query": "พืชสร้างอาหาร", "expect": "photosynthesis", "tests": "plain-language paraphrase; cellular-respiration is a neighbour" }
+]
