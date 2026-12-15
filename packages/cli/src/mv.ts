@@ -19,12 +19,13 @@ export async function mv(args: string[], out: Output, err: Output): Promise<numb
   let plan;
   try {
     plan = await planMove(model, vault, from, to);
+    // The vault refuses a folder that holds only hidden files, which the plan cannot see; the move comes before any write.
+    await applyMove(vault, plan);
   } catch (error) {
     if (!(error instanceof MoveError)) throw error;
     err.write(`${error.message}\nNothing was changed.\n`);
     return 1;
   }
-  await applyMove(vault, plan);
 
   const [oldSlug, newSlug] = [from, to].map((folder) => folder.slice(folder.lastIndexOf('/') + 1));
   const result = oldSlug === newSlug

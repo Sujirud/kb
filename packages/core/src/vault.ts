@@ -20,7 +20,7 @@ export interface Vault {
   read(path: string): Promise<string>;
   /** Replaces a file's text, as UTF-8. */
   write?(path: string, text: string): Promise<void>;
-  /** Moves a file or folder to a path where nothing is, making the folders above it, and throws when something is there. */
+  /** Moves a file or folder to a path where nothing is, making the folders above it, and throws a MoveError when something is there. */
   move?(from: string, to: string): Promise<void>;
 }
 

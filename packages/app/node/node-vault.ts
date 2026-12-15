@@ -1,6 +1,6 @@
 import { lstat, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import nodePath from 'node:path';
-import type { Vault } from '@kb/core';
+import { MoveError, type Vault } from '@kb/core';
 
 /** node:path, or path.win32 / path.posix to handle the other platform's paths. */
 type PathApi = typeof nodePath.posix;
@@ -67,7 +67,7 @@ export class NodeVault implements Vault {
     // Where the file system ignores case, the new name in another case is the source itself, and rename changes its case.
     if (there !== undefined) {
       const self = await lstat(source);
-      if (there.ino !== self.ino || there.dev !== self.dev) throw new Error(`${to} already exists.`);
+      if (there.ino !== self.ino || there.dev !== self.dev) throw new MoveError(`${to} already exists.`);
     }
     await mkdir(this.#path.dirname(target), { recursive: true });
     await rename(source, target);

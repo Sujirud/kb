@@ -66,7 +66,15 @@ test('kb mv moves and renames notes, keeps every link working, and changes nothi
       stdout: '',
       stderr: 'Slug "udp" is already used by notes/networking/udp/index.md; note folder names must be unique.\nNothing was changed.\n',
     });
-    expect(await notesIn(root)).toEqual(moved);
+    // A folder that holds only hidden files, which notes and kb check leave out, as Finder leaves .DS_Store.
+    await mkdir(path.join(root, 'notes', 'archive'));
+    await writeFile(path.join(root, 'notes', 'archive', '.DS_Store'), '');
+    expect(await kb(root, 'mv', 'protocols/tcp-3way', 'archive')).toEqual({
+      code: 1,
+      stdout: '',
+      stderr: 'notes/archive already exists.\nNothing was changed.\n',
+    });
+    expect(await notesIn(root)).toEqual({ ...moved, 'archive/.DS_Store': '' });
   } finally {
     await rm(root, { recursive: true, force: true });
   }
