@@ -30,11 +30,9 @@ describe('kb usages', () => {
     expect(await kb('components', 'usages', 'calout')).toEqual({
       code: 2,
       stdout: '',
-      stderr: 'No component is named "calout". Did you mean "callout"?\n  See: npx --no kb catalog\n',
+      stderr: 'Unknown component "calout". Did you mean "callout"?\n  See: npx --no kb catalog\n',
     });
-    expect((await kb('components', 'usages', 'step')).stderr).toBe(
-      'No component is named "step". {% step %} goes inside steps; list the uses of that instead.\n  See: npx --no kb catalog\n',
-    );
+    expect((await kb('components', 'usages', 'step')).stderr).toBe('"step" is a child tag of steps.\n  See: npx --no kb usages steps\n');
     expect(await kb('components', 'usages')).toEqual({ code: 2, stdout: '', stderr: 'Give one component, as in: npx --no kb usages callout\n' });
   });
 });

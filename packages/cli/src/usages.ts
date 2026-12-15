@@ -1,5 +1,5 @@
-import { closest, componentUses, loadVault, titleOf } from '@kb/core';
-import { openRegistry } from './components.ts';
+import { componentUses, loadVault, titleOf } from '@kb/core';
+import { notAComponent, openRegistry } from './components.ts';
 import type { Output } from './output.ts';
 import { openVault } from './vault.ts';
 
@@ -16,12 +16,7 @@ export async function usages(args: string[], out: Output, err: Output): Promise<
 
   const [name] = args;
   if (!registry.components.has(name)) {
-    const parents = registry.parents.get(name);
-    const suggestion = closest(name, registry.components.keys());
-    const mean = parents !== undefined
-      ? ` {% ${name} %} goes inside ${parents.join(' or ')}; list the uses of that instead.`
-      : suggestion === undefined ? '' : ` Did you mean "${suggestion}"?`;
-    err.write(`No component is named "${name}".${mean}\n  See: npx --no kb catalog\n`);
+    err.write(notAComponent(name, registry, 'usages'));
     return 2;
   }
   const model = await loadVault(vault, registry);

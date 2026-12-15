@@ -1,6 +1,6 @@
 import { readExamples, readGuide, type Example } from '@kb/app/node';
-import { attributeInfo, closest, type Registry, type SomeComponent, type z } from '@kb/core';
-import { openRegistry } from './components.ts';
+import { attributeInfo, type Registry, type SomeComponent, type z } from '@kb/core';
+import { notAComponent, openRegistry } from './components.ts';
 import type { Output } from './output.ts';
 import { openVault } from './vault.ts';
 
@@ -24,13 +24,7 @@ export async function catalog(args: string[], out: Output, err: Output): Promise
   const [name] = args;
   const component = registry.components.get(name);
   if (component === undefined) {
-    const parents = registry.parents.get(name);
-    if (parents) {
-      err.write(`"${name}" is a child tag of ${parents.join(' and ')}.\n  See: ${COMMAND} ${parents[0]}\n`);
-      return 2;
-    }
-    const suggestion = closest(name, registry.components.keys());
-    err.write(`Unknown component "${name}".${suggestion ? ` Did you mean "${suggestion}"?` : ''}\n  See: ${COMMAND}\n`);
+    err.write(notAComponent(name, registry, 'catalog'));
     return 2;
   }
   out.write(page(component, await readGuide(vault.root, name), await readExamples(vault.root, name)));
