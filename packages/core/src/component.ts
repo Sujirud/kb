@@ -30,9 +30,9 @@ export interface ViewProps<A = Record<string, unknown>, C = KbNode[], R = unknow
   markdown(nodes: KbNode[]): R;
   theme: Theme;
   /**
-   * The URL of the document the app makes from the HTML file in the note's folder that an attribute names, such as
-   * a widget's src: the file as the body of a page with the app's fonts, base styles and widget helper, and the
-   * libraries in vendor/ that the attributes of the "libraries" kind ask for.
+   * The URL of the document the app makes from the HTML file that an attribute of the "document" kind names, such
+   * as a widget's src: the file as the body of a page with the app's fonts, base styles and widget helper, and the
+   * libraries in vendor/ that the tag asks for.
    */
   documentUrl(attribute: string): string;
   /** The URL of the file in the note's folder that an attribute names, such as a widget's data; it changes when the file does. */
@@ -46,7 +46,7 @@ export interface ViewProps<A = Record<string, unknown>, C = KbNode[], R = unknow
 }
 
 /** What the files an attribute names are: see ComponentDefinition.files. */
-export type FileKind = 'file' | 'data' | 'libraries';
+export type FileKind = 'file' | 'document' | 'data' | 'libraries';
 
 /** Whether an attribute of the kind names a file in the note's folder, which the website publishes with the note. */
 export function inNoteFolder(kind: FileKind): boolean {
@@ -70,9 +70,10 @@ export interface ComponentDefinition<A extends z.ZodObject = z.ZodObject, C = Kb
   children?: { extract(node: KbNode): unknown; schema: z.ZodType<C> };
   /**
    * The attributes that name files, which kb check finds: "file" for a path to a file in the note's folder, which
-   * the website publishes with the note; "data" for a path to a data file in the note's folder, which the view reads
-   * with parseData and kb check reads the same way; and "libraries" for a list of names of libraries in vendor/,
-   * each the file vendor/<name>.js.
+   * the website publishes with the note; "document" for a path to an HTML file in the note's folder that the app
+   * runs in a frame of its own, as a document that loads the libraries the same tag asks for;
+   * "data" for a path to a data file in the note's folder, which the view reads with parseData and kb check reads
+   * the same way; and "libraries" for a list of names of libraries in vendor/, each the file vendor/<name>.js.
    */
   files?: Record<string, FileKind>;
   /**
@@ -142,7 +143,9 @@ export function createRegistry(byFolder: Record<string, unknown>): Registry {
     }
     for (const [attribute, kind] of Object.entries(d.files ?? {})) {
       if (!(attribute in d.attributes.shape)) throw new Error(`${file}: files names "${attribute}", which is not one of its attributes.`);
-      if (!['file', 'data', 'libraries'].includes(kind)) throw new Error(`${file}: files.${attribute} must be "file", "data" or "libraries".`);
+      if (!['file', 'document', 'data', 'libraries'].includes(kind)) {
+        throw new Error(`${file}: files.${attribute} must be "file", "document", "data" or "libraries".`);
+      }
     }
     if (d.checkFiles !== undefined && typeof d.checkFiles !== 'function') throw new Error(`${file}: checkFiles must be a function.`);
     for (const [tag, schema] of Object.entries(d.childTags ?? {})) {

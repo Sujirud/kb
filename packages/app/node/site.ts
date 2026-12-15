@@ -3,7 +3,6 @@ import path from 'node:path';
 import {
   backlinks,
   backlinksPath,
-  componentUses,
   filePath,
   isHidden,
   libraryName,
@@ -11,6 +10,7 @@ import {
   listUncheckedNotes,
   MISSING_PAGE,
   NOTE_LIST,
+  noteFolder,
   parse,
   SEARCH_INDEX,
   VENDOR,
@@ -20,7 +20,6 @@ import {
 } from '@kb/core';
 import { buildIndex } from '@kb/core/search';
 import { HOME_TITLE, MISSING_TITLE, noteTitle } from '../src/titles.ts';
-import { widgetFiles, widgetLibraries } from '../src/widgets.ts';
 import { buildApp, REPO_ROOT } from './build.ts';
 import { loadRegistry } from './components.ts';
 import { escapeHtml } from './html.ts';
@@ -46,7 +45,7 @@ export interface SiteOptions {
  */
 export async function buildSite({ vault, outDir, base }: SiteOptions): Promise<NoteSummary[]> {
   await buildApp({ outDir, base });
-  // The components the app was just built with, which say where the widgets in a note are.
+  // The components the app was just built with, which say which files of a note are widget documents.
   const registry = await loadRegistry(REPO_ROOT);
   const shell = await readFile(path.join(outDir, 'index.html'), 'utf8');
   const isPublished = (note: NoteSummary) => !note.frontmatter.draft;
@@ -75,8 +74,7 @@ export async function buildSite({ vault, outDir, base }: SiteOptions): Promise<N
     // kb check reserves the names the site uses itself, so a slug never lands on another path of the app.
     await mkdir(path.join(outDir, note.slug));
     await writeFile(path.join(outDir, note.slug, 'index.html'), page(shell, noteTitle(note), note.frontmatter.summary));
-    const folder = path.posix.dirname(note.path);
-    for (const file of await vault.list(folder)) {
+    for (const file of await vault.list(noteFolder(note.path))) {
       if (!isHidden(file)) await copyFile(vault.toOsPath(file), await target(filePath(file)));
     }
     await writeWidgets(vault, registry, note, outDir, base);
@@ -90,18 +88,15 @@ export async function buildSite({ vault, outDir, base }: SiteOptions): Promise<N
 
 /** The document of each widget in the note, with the libraries that use of it asks for. */
 async function writeWidgets(vault: NodeVault, registry: Registry, note: NoteSummary, outDir: string, base: string): Promise<void> {
-  const { body } = parse(note.path, await vault.read(note.path), registry);
-  for (const { node, component } of componentUses(body, registry)) {
-    const libraries = widgetLibraries(component, node);
-    for (const file of Object.values(widgetFiles(component, node))) {
-      const text = await vault.read(file).catch((error: NodeJS.ErrnoException) => {
-        if (error.code === 'ENOENT') return undefined;
-        throw error;
-      });
-      const target = path.join(outDir, ...widgetPath(file, libraries).split('/'));
-      await mkdir(path.dirname(target), { recursive: true });
-      await writeFile(target, await widgetDocument(base, libraries, file, text));
-    }
+  for (const file of parse(note.path, await vault.read(note.path), registry).files) {
+    if (file.kind !== 'document') continue;
+    const text = await vault.read(file.path).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return undefined;
+      throw error;
+    });
+    const target = path.join(outDir, ...widgetPath(file.path, file.libraries).split('/'));
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, await widgetDocument(base, file.libraries, file.path, text));
   }
 }
 

@@ -19,7 +19,7 @@ export {
 } from './component.ts';
 export { DataError, parseData } from './data.ts';
 export { toDocBlocks, type DocBlock, type Inline } from './document.ts';
-export type { FileReference } from './files.ts';
+export { noteFolder, type FileReference } from './files.ts';
 export type { Footnote } from './footnotes.ts';
 export { editTagAttributes, format } from './format.ts';
 export type { Frontmatter } from './frontmatter.ts';

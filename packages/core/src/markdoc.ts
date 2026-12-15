@@ -25,6 +25,8 @@ export interface KbNode {
    * found that the path stays inside the folder; kb check reports any other.
    */
   files?: Record<string, string>;
+  /** The libraries in vendor/ that a tag asks for, in the order it names them, which each document it runs loads. */
+  libraries?: string[];
 }
 
 /** The node types that sit inside a line of text, in a paragraph, a heading or a cell; every other one is a block. */

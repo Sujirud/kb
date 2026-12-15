@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { createRegistry, parse, titleOf, type KbNode } from '../src/index.ts';
+import { createRegistry, defineComponent, parse, titleOf, z, type KbNode } from '../src/index.ts';
 
 const none = createRegistry({});
 const note = (body: string) => parse('notes/net/tcp/index.md', `---\ntitle: T\nsummary: S\n---\n${body}`, none);
@@ -76,6 +76,29 @@ describe('parse', () => {
       ['file/outside-note', 12, 13],
     ]);
     expect(find(parse('notes/net/tcp/index.md', '![ขึ้นไป](../up.svg)\n', none).body, 'image')?.files).toBeUndefined();
+  });
+
+  test('gives each document a tag runs the libraries the same tag asks for, wherever the tag names them', () => {
+    const frame = defineComponent({
+      name: 'frame',
+      category: 'interactive',
+      summary: 'A frame.',
+      attributes: z.object({ libs: z.array(z.string()).optional(), page: z.string(), rows: z.string().optional() }),
+      files: { libs: 'libraries', page: 'document', rows: 'data' },
+      toDocument: () => [],
+      render: async () => ({ default: null }),
+    });
+    const { body, files } = parse('notes/net/tcp/index.md', '{% frame libs=["d3", "topojson"] page="widgets/map.html" rows="data/x.csv" /%}\n', createRegistry({ frame }));
+    expect(files).toEqual([
+      { path: 'vendor/d3.js', kind: 'library', name: 'd3', line: 1, col: 16 },
+      { path: 'vendor/topojson.js', kind: 'library', name: 'topojson', line: 1, col: 22 },
+      { path: 'notes/net/tcp/widgets/map.html', kind: 'document', libraries: ['d3', 'topojson'], line: 1, col: 34 },
+      { path: 'notes/net/tcp/data/x.csv', kind: 'data', line: 1, col: 58 },
+    ]);
+    expect(find(body, 'tag')).toMatchObject({
+      files: { page: 'notes/net/tcp/widgets/map.html', rows: 'notes/net/tcp/data/x.csv' },
+      libraries: ['d3', 'topojson'],
+    });
   });
 
   test('reads a file stored with a byte order mark and CRLF or CR line ends as the same file with LF', () => {

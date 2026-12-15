@@ -4,7 +4,6 @@ import { ComponentTag, NoteFile, registry } from './components.tsx';
 import { BackIcon } from './icons.tsx';
 import { followLink, noteHref } from './router.ts';
 import { fileUrl, useRevision, useRevisions, widgetUrl } from './vault.ts';
-import { widgetLibraries } from './widgets.ts';
 
 const Notes = createContext<LinkIndex | undefined>(undefined);
 
@@ -135,9 +134,9 @@ function VaultComponent({ component, node }: { component: SomeComponent; node: K
     return { path: files[at][1], revision: revisions[at] };
   };
   const documentUrl = (attribute: string) => {
+    if (component.files?.[attribute] !== 'document') throw new Error(`The ${attribute} attribute names no document.`);
     const { path, revision } = file(attribute);
-    if (!path.endsWith('.html')) throw new Error(`The ${attribute} attribute names no HTML file.`);
-    return widgetUrl(path, widgetLibraries(component, node), revision);
+    return widgetUrl(path, node.libraries ?? [], revision);
   };
   const noteFileUrl = (attribute: string) => {
     const { path, revision } = file(attribute);

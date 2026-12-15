@@ -16,7 +16,7 @@ export default defineComponent({
     data: z.string().regex(/\.(csv|json)$/).optional().describe("Path of a CSV or JSON file from the note's folder for the widget to read"),
     height: z.int().min(40).max(MAX_HEIGHT).describe('About how tall the widget is, in pixels; the page keeps that much room while it loads'),
   }),
-  files: { src: 'file', data: 'data', libs: 'libraries' },
+  files: { src: 'document', data: 'data', libs: 'libraries' },
   // Paper cannot run the script, so a widget needs text inside its tag or a picture from kb.onExport.
   checkFiles: ({ attributes, children }, { src }) =>
     children.length > 0 || /\bkb\.onExport\s*\(/.test(src ?? '')

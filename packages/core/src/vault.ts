@@ -1,5 +1,6 @@
 import { componentData, componentUses, inNoteFolder, type Registry } from './component.ts';
 import { DataError, parseData } from './data.ts';
+import { noteFolder } from './files.ts';
 import { headingId } from './headings.ts';
 import { error, fixWithFmt, seeCatalog, seeGuide, warning, type Issue } from './issue.ts';
 import { linkAnchor, linkIndex, nameKey, resolveLink } from './links.ts';
@@ -268,7 +269,7 @@ function missingFileIssues(model: VaultModel): Issue[] {
   const files = new Set(model.files);
   const issues: Issue[] = [];
   for (const note of model.notes) {
-    const folder = note.path.slice(0, note.path.lastIndexOf('/') + 1);
+    const folder = `${noteFolder(note.path)}/`;
     const inFolder = model.files.filter((file) => file.startsWith(folder)).map((file) => file.slice(folder.length));
     for (const reference of note.files) {
       const report = (message: string, hint?: string) => issues.push(error(note.path, reference.line, reference.col, 'file/missing', message, hint));
