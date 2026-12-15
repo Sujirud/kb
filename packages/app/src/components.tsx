@@ -113,7 +113,7 @@ function ComponentView({ component, node, markdown, documentUrl, fileUrl }: TagP
   const reported = (error: unknown) => {
     const issue = issues.find((i) => i.severity === 'error' && STOPS.test(i.rule) && i.line >= node.loc.start && i.line <= node.loc.end);
     if (issue === undefined) throw error;
-    const message = issue.hint === undefined ? issue.message : `${issue.message}\n${issue.hint}`;
+    const message = `${issue.message}\n${issue.hint}`;
     return <ErrorBox title={failed(component)} message={message} where={`${path}:${issue.line}:${issue.col}`} />;
   };
   let data;

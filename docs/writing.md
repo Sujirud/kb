@@ -125,7 +125,7 @@ Text inside the inner tag, not indented.
 {% /outer %}
 ```
 
-Paper cannot run a widget's script, so every widget also has a form for paper: text inside its tag that says what the widget shows, with its numbers, a picture of it that its script draws with `kb.onExport`, or both. `npx --no kb check` reports a widget with neither, and `npx --no kb catalog widget` shows how to write each. It also reads each widget's data file as the widget gets it, and reports the line where a CSV or JSON file cannot be read.
+Paper cannot run a widget's script, so every widget also has a form for paper: text inside its tag that says what the widget shows, with its numbers, a picture of it that its script draws with `kb.onExport`, or both. `npx --no kb check` reports a widget with neither, and `npx --no kb catalog widget` shows how to write each. It also reads each widget's data file as the widget gets it, and reports the line where a CSV or JSON file cannot be read. A widget's `libs` name libraries in `vendor/`, and kb check lists them when one is missing; adding a library needs the owner's approval.
 
 ## After you write
 
@@ -135,7 +135,7 @@ Format the notes you touched. `npx --no kb fmt` makes line endings LF, writes th
 npx --no kb fmt notes/programming/git-merge-conflict
 ```
 
-Then run the check over the whole knowledge base, or only the notes you touched, and fix every error until it reports none. An error whose last line starts with `Fix:` is fixed by that command. A warning is something you may have meant, which the owner should know about: leave it, and tell the owner about each one.
+Then run the check over the whole knowledge base, or only the notes you touched, and fix every error until it reports none. An error whose last line starts with `Fix:` is fixed by that command; any other ends with `See:` and the place that explains the rule. A warning is something you may have meant, which the owner should know about: leave it, and tell the owner about each one.
 
 ```bash
 npx --no kb check

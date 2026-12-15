@@ -1,13 +1,13 @@
 notes/a/tcp/index.md:1:1 error note/duplicate-slug
-  Slug "tcp" is also used by notes/b/tcp/index.md; note folder names must be unique.
-  Rename one of the folders.
+  Slug "tcp" is also used by notes/b/tcp/index.md; note folder names must be unique. Rename one of the folders.
+  See: docs/writing.md#where-a-note-lives
 
 notes/a/widgets/index.md:1:1 error note/reserved-slug
-  Slug "widgets" is reserved for a path of the app.
-  Rename the folder; reserved slugs are 404, api, assets, vendor and widgets.
+  Slug "widgets" is reserved for a path of the app. Rename the folder; reserved slugs are 404, api, assets, vendor and widgets.
+  See: docs/writing.md#where-a-note-lives
 
 notes/b/tcp/index.md:1:1 error note/duplicate-slug
-  Slug "tcp" is also used by notes/a/tcp/index.md; note folder names must be unique.
-  Rename one of the folders.
+  Slug "tcp" is also used by notes/a/tcp/index.md; note folder names must be unique. Rename one of the folders.
+  See: docs/writing.md#where-a-note-lives
 
 3 errors, 3 notes checked.

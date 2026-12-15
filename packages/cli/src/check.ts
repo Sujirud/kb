@@ -31,7 +31,5 @@ export async function check(args: string[], out: Output, err: Output): Promise<n
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 function format(issue: Issue): string {
-  const lines = [`${issue.path}:${issue.line}:${issue.col} ${issue.severity} ${issue.rule}`, `  ${issue.message}`];
-  if (issue.hint) lines.push(`  ${issue.hint}`);
-  return lines.join('\n');
+  return [`${issue.path}:${issue.line}:${issue.col} ${issue.severity} ${issue.rule}`, `  ${issue.message}`, `  ${issue.hint}`].join('\n');
 }

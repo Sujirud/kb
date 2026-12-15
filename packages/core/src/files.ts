@@ -1,5 +1,5 @@
 import type { Registry } from './component.ts';
-import { error, type Issue } from './issue.ts';
+import { error, seeGuide, type Issue } from './issue.ts';
 import type { KbNode } from './markdoc.ts';
 import { attributeAt, escapeRegExp, locate, type Position } from './position.ts';
 import { libraryPath } from './routes.ts';
@@ -38,15 +38,15 @@ export function resolveFiles(notePath: string, body: KbNode, text: string, regis
   const inFolder = (written: string, at: Position, image: boolean): string | undefined => {
     const noun = image ? 'Image' : 'File';
     const into = image ? "into this note's folder, for example into assets/, and use a path from there." : "into this note's folder and use a path from there.";
+    const report = (message: string) =>
+      issues.push(error(notePath, at.line, at.col, 'file/outside-note', message, seeGuide(image ? 'the-body' : 'where-a-note-lives')));
     if (URL_SCHEME.test(written)) {
-      issues.push(error(notePath, at.line, at.col, 'file/outside-note', `${noun} "${written}" is on another website, which the app blocks.`,
-        `Save the ${image ? 'image' : 'file'} ${into}`));
+      report(`${noun} "${written}" is on another website, which the app blocks. Save the ${image ? 'image' : 'file'} ${into}`);
       return undefined;
     }
     const inside = insideFolder(written);
     if (inside === undefined) {
-      issues.push(error(notePath, at.line, at.col, 'file/outside-note', `${noun} "${written}" is outside this note's folder, so the website does not publish it.`,
-        `Copy the file ${into}`));
+      report(`${noun} "${written}" is outside this note's folder, so the website does not publish it. Copy the file ${into}`);
       return undefined;
     }
     return `${folder}/${inside}`;

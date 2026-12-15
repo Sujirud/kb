@@ -1,30 +1,34 @@
 notes/net/charts/data/broken.csv:3:1 error file/unreadable-data
   The row on line 3 has 3 values, but the header row names 2 columns. Put a value that holds a comma in double quotes.
+  See: docs/writing.md#components
 
 notes/net/charts/data/broken.json:2:18 error file/unreadable-data
   Found "]" where JSON expects a value. JSON allows no comma after the last item.
+  See: docs/writing.md#components
 
 notes/net/charts/index.md:18:1 error widget/no-print-form
   This widget has nothing to show on paper: the tag has no text inside, and widgets/chart.html never calls kb.onExport. Write what the widget shows between {% widget %} and {% /widget %}, or draw it with kb.onExport.
   See: npx --no kb catalog widget
 
 notes/net/charts/index.md:22:11 error file/missing
-  File "widgets/none.html" does not exist in this note's folder.
-  Paths start from the note's folder, as in assets/diagram.svg.
+  File "widgets/none.html" does not exist in this note's folder. Paths start from the note's folder, as in assets/diagram.svg.
+  See: docs/writing.md#where-a-note-lives
 
 notes/net/charts/index.md:26:11 error file/missing
   File "widget/chart.html" does not exist in this note's folder. Did you mean "widgets/chart.html"?
+  See: docs/writing.md#where-a-note-lives
 
 notes/net/charts/index.md:32:11 error file/outside-note
-  File "../other/chart.html" is outside this note's folder, so the website does not publish it.
-  Copy the file into this note's folder and use a path from there.
+  File "../other/chart.html" is outside this note's folder, so the website does not publish it. Copy the file into this note's folder and use a path from there.
+  See: docs/writing.md#where-a-note-lives
 
 notes/net/charts/index.md:38:50 error file/missing
   Library "plt" is not in vendor/: there is no vendor/plt.js. Did you mean "plot"?
+  See: docs/writing.md#components
 
 notes/net/charts/index.md:44:36 error file/missing
-  File "data/none.csv" does not exist in this note's folder.
-  Paths start from the note's folder, as in assets/diagram.svg.
+  File "data/none.csv" does not exist in this note's folder. Paths start from the note's folder, as in assets/diagram.svg.
+  See: docs/writing.md#where-a-note-lives
 
 notes/net/charts/index.md:50:11 error component/invalid-attribute
   "src" of widget must be string matching \.html$.
@@ -32,17 +36,18 @@ notes/net/charts/index.md:50:11 error component/invalid-attribute
 
 notes/net/pictures/index.md:12:13 error file/missing
   Image file "asets/ok.svg" does not exist in this note's folder. Did you mean "assets/ok.svg"?
+  See: docs/writing.md#the-body
 
 notes/net/pictures/index.md:16:10 error file/missing
-  Image file "none.svg" does not exist in this note's folder.
-  Paths start from the note's folder, as in assets/diagram.svg.
+  Image file "none.svg" does not exist in this note's folder. Paths start from the note's folder, as in assets/diagram.svg.
+  See: docs/writing.md#the-body
 
 notes/net/pictures/index.md:20:16 error file/outside-note
-  Image "../other/shared.svg" is outside this note's folder, so the website does not publish it.
-  Copy the file into this note's folder, for example into assets/, and use a path from there.
+  Image "../other/shared.svg" is outside this note's folder, so the website does not publish it. Copy the file into this note's folder, for example into assets/, and use a path from there.
+  See: docs/writing.md#the-body
 
 notes/net/pictures/index.md:24:13 error file/outside-note
-  Image "https://example.org/x.png" is on another website, which the app blocks.
-  Save the image into this note's folder, for example into assets/, and use a path from there.
+  Image "https://example.org/x.png" is on another website, which the app blocks. Save the image into this note's folder, for example into assets/, and use a path from there.
+  See: docs/writing.md#the-body
 
 13 errors, 3 notes checked.

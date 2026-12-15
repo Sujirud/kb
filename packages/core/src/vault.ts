@@ -99,7 +99,7 @@ async function dataIssues(note: Note, existing: Set<string>, vault: Vault): Prom
       parseData(path, await vault.read(path));
     } catch (problem) {
       if (!(problem instanceof DataError)) throw problem;
-      issues.push(error(path, problem.line, problem.col, 'file/unreadable-data', problem.message));
+      issues.push(error(path, problem.line, problem.col, 'file/unreadable-data', problem.message, seeGuide('components')));
     }
   }
   return issues;
@@ -189,15 +189,15 @@ function nameIssues(files: string[]): Issue[] {
       if (seen.has(path) || (isFile ? FILE_NAME : FOLDER_NAME).test(name)) continue;
       seen.add(path);
       const suggestion = suggestName(name, isFile);
-      const message = isFile
+      const rule = isFile
         ? `File name "${name}" may only use a-z, 0-9 and "-" before the extension.`
         : `Folder name "${name}" may only use a-z, 0-9 and "-".`;
-      const hint = suggestion
+      const fix = suggestion
         ? `Rename it to "${suggestion}".`
         : isFile
           ? 'Use an English name; Thai text belongs in the note itself.'
           : "Use an English name; the Thai name belongs in the note's title.";
-      issues.push(error(path, 1, 1, 'path/invalid-name', message, hint));
+      issues.push(error(path, 1, 1, 'path/invalid-name', `${rule} ${fix}`, seeGuide('where-a-note-lives')));
     }
   }
   return issues;
@@ -272,15 +272,15 @@ function missingFileIssues(model: VaultModel): Issue[] {
     const folder = `${noteFolder(note.path)}/`;
     const inFolder = model.files.filter((file) => file.startsWith(folder)).map((file) => file.slice(folder.length));
     for (const reference of note.files) {
-      const report = (message: string, hint?: string) => issues.push(error(note.path, reference.line, reference.col, 'file/missing', message, hint));
+      const report = (message: string, hint: string) => issues.push(error(note.path, reference.line, reference.col, 'file/missing', message, hint));
       if (reference.kind === 'library') {
         const name = reference.name;
         if (model.libraries.includes(name)) continue;
         const message = `Library "${name}" is not in vendor/: there is no ${reference.path}.`;
         const suggestion = closest(name, model.libraries);
         const known = model.libraries.length === 0 ? 'There are no libraries in vendor/' : `The libraries in vendor/ are ${model.libraries.join(', ')}`;
-        if (suggestion) report(`${message} Did you mean "${suggestion}"?`);
-        else report(message, `${known}; adding one needs the owner's approval.`);
+        const fix = suggestion ? `Did you mean "${suggestion}"?` : `${known}; adding one needs the owner's approval.`;
+        report(`${message} ${fix}`, seeGuide('components'));
         continue;
       }
       if (files.has(reference.path)) continue;
@@ -288,8 +288,8 @@ function missingFileIssues(model: VaultModel): Issue[] {
       const name = written.slice(written.lastIndexOf('/') + 1);
       const sameName = inFolder.filter((file) => file.slice(file.lastIndexOf('/') + 1) === name);
       const message = `${reference.kind === 'image' ? 'Image file' : 'File'} "${written}" does not exist in this note's folder.`;
-      if (sameName.length === 1) report(`${message} Did you mean "${sameName[0]}"?`);
-      else report(message, 'Paths start from the note\'s folder, as in assets/diagram.svg.');
+      const fix = sameName.length === 1 ? `Did you mean "${sameName[0]}"?` : "Paths start from the note's folder, as in assets/diagram.svg.";
+      report(`${message} ${fix}`, seeGuide(reference.kind === 'image' ? 'the-body' : 'where-a-note-lives'));
     }
   }
   return issues;
@@ -304,10 +304,10 @@ function structureIssues(model: VaultModel): Issue[] {
     if (!file.endsWith('.md') || NOTE.test(file)) continue;
     const folder = folderOf(file);
     const owner = noteFolders.find((f) => folder === f || folder.startsWith(`${f}/`));
-    const hint = owner
+    const fix = owner
       ? `Merge it into ${owner}/index.md, or move it to a note folder of its own.`
       : `Move it to ${folder}/${file.slice(folder.length + 1, -'.md'.length)}/index.md.`;
-    issues.push(error(file, 1, 1, 'note/stray-markdown', 'Only index.md files are read as notes, so this file is ignored.', hint));
+    issues.push(error(file, 1, 1, 'note/stray-markdown', `Only index.md files are read as notes, so this file is ignored. ${fix}`, seeGuide('where-a-note-lives')));
   }
 
   const bySlug = new Map<string, Note[]>();
@@ -315,12 +315,13 @@ function structureIssues(model: VaultModel): Issue[] {
     const folder = folderOf(note.path);
     const outer = noteFolders.find((f) => folder.startsWith(`${f}/`));
     if (outer) {
-      issues.push(error(note.path, 1, 1, 'note/nested-note', `This note is inside the note ${outer}; a note cannot contain another note.`,
-        `Move the folder out, for example to ${folderOf(outer)}/${note.slug}.`));
+      issues.push(error(note.path, 1, 1, 'note/nested-note',
+        `This note is inside the note ${outer}; a note cannot contain another note. Move the folder out, for example to ${folderOf(outer)}/${note.slug}.`,
+        seeGuide('where-a-note-lives')));
     }
     if (RESERVED_SLUGS.includes(note.slug)) {
-      issues.push(error(note.path, 1, 1, 'note/reserved-slug', `Slug "${note.slug}" is reserved for a path of the app.`,
-        `Rename the folder; reserved slugs are ${RESERVED_LIST}.`));
+      issues.push(error(note.path, 1, 1, 'note/reserved-slug',
+        `Slug "${note.slug}" is reserved for a path of the app. Rename the folder; reserved slugs are ${RESERVED_LIST}.`, seeGuide('where-a-note-lives')));
     }
     bySlug.set(note.slug, [...(bySlug.get(note.slug) ?? []), note]);
   }
@@ -328,7 +329,8 @@ function structureIssues(model: VaultModel): Issue[] {
     if (notes.length < 2) continue;
     for (const note of notes) {
       const others = notes.filter((n) => n !== note).map((n) => n.path).join(', ');
-      issues.push(error(note.path, 1, 1, 'note/duplicate-slug', `Slug "${slug}" is also used by ${others}; note folder names must be unique.`, 'Rename one of the folders.'));
+      issues.push(error(note.path, 1, 1, 'note/duplicate-slug',
+        `Slug "${slug}" is also used by ${others}; note folder names must be unique. Rename one of the folders.`, seeGuide('where-a-note-lives')));
     }
   }
   return issues;
