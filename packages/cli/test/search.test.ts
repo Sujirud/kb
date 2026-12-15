@@ -61,8 +61,8 @@ describe('search ranking on fixtures/search', async () => {
     expect(misses('punctuated.json').missed).toEqual([]);
   });
 
-  // A tag in a note's header links to the search for it, which must list every note with that tag, even one whose
-  // text never says the word and so scores far below the best.
+  // A tag in a note's header links to the search for it, which must list every note with that tag. Core keeps such a
+  // note however low it scores; this checks that real tags, Thai and English, find their notes at all.
   test('the search for a tag finds every note with that tag', () => {
     const tags = new Set(notes.flatMap((note) => note.frontmatter.tags));
     const lost = [...tags].flatMap((tag) => {

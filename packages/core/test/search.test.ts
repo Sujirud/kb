@@ -115,6 +115,14 @@ describe('search', () => {
     expect(find([network, news], 'เครือข่าย')).toEqual(['network']);
   });
 
+  test('keeps every note tagged with the query, however far below the best one it scores', () => {
+    // A tag that every note has weighs next to nothing, so a note with the word in its names would leave the rest behind.
+    const basics = note('net/basics', 'Networking basics', 'Networking in one page.', { summary: 'What networking is', tags: ['Networking'] });
+    const tagged = ['tcp', 'udp', 'dns', 'ip'].map((slug) => note(`net/${slug}`, slug.toUpperCase(), '', { tags: ['networking', 'protocols'] }));
+    expect(find([basics, ...tagged], 'networking')).toEqual(['basics', 'tcp', 'udp', 'dns', 'ip']);
+    expect(find([basics, ...tagged], 'protocols')).toEqual(['tcp', 'udp', 'dns', 'ip']);
+  });
+
   test('indexes notes by path, so two notes with one slug, which kb check reports, are both found', () => {
     expect(find([note('a/tcp', 'TCP one'), note('b/tcp', 'TCP two')], 'tcp')).toEqual(['tcp', 'tcp']);
   });

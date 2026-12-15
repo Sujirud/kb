@@ -36,7 +36,10 @@ const WORD_FIELDS = ['title:w', 'aliases:w', 'tags:w', 'summary:w', 'body:w'];
 const BIGRAM_FIELDS = ['title:b', 'aliases:b', 'tags:b', 'summary:b', 'body:b'];
 /** A note's names outweigh its tags and summary, which outweigh its body, and a bigram weighs half a whole word. */
 const BOOST = { 'title:w': 8, 'aliases:w': 8, 'tags:w': 4, 'summary:w': 4, 'body:w': 1, 'title:b': 4, 'aliases:b': 4, 'tags:b': 2, 'summary:b': 2, 'body:b': 0.5 };
-/** Bigrams match a little of nearly every Thai note, so a hit far below the best is noise, not an answer. */
+/**
+ * Bigrams match a little of nearly every Thai note, so a hit far below the best is noise, not an answer, unless the
+ * note is tagged with the query (see search).
+ */
 const TAIL = 0.2;
 
 /** Text as it looks: NFC, sara am typed as nikhahit and sara aa made one sara am, and no zero-width characters. */
@@ -89,7 +92,7 @@ const OPTIONS: Options<SearchDoc> = {
   idField: 'path',
   fields: [...WORD_FIELDS, ...BIGRAM_FIELDS],
   // The body's text goes with the index, so the app can show where a hit's words are without loading the note.
-  storeFields: ['slug', 'title', 'summary', 'body'],
+  storeFields: ['slug', 'title', 'tags', 'summary', 'body'],
   extractField: (doc, field) => doc[field.split(':')[0] as keyof SearchDoc],
   tokenize: (text, field) => (field?.endsWith(':b') ? bigrams(normalize(text)) : words(normalize(text))),
 };
@@ -115,9 +118,14 @@ export function loadIndex(json: string): SearchIndex {
   return MiniSearch.loadJSON(json, OPTIONS);
 }
 
-/** The notes that match any word of the query, best first. */
+/**
+ * The notes that match any word of the query, best first. A tag links to the search for it, which lists every note
+ * with that tag, so a note tagged with the whole query stays however low it scores: a tag that many notes share
+ * weighs next to nothing, and one note with the word in its title would leave the rest under the tail.
+ */
 export function search(index: SearchIndex, query: string): SearchHit[] {
   const text = normalize(query);
+  const tagged = (tags: string) => tags.split('\n').some((tag) => normalize(tag) === text.trim());
   const results = index.search({
     combineWith: 'OR',
     queries: [
@@ -134,7 +142,7 @@ export function search(index: SearchIndex, query: string): SearchHit[] {
   });
   const best = results[0]?.score ?? 0;
   return results
-    .filter((result) => result.score >= best * TAIL)
+    .filter((result) => result.score >= best * TAIL || tagged(result.tags))
     .map((result) => ({ path: result.id, slug: result.slug, title: result.title, summary: result.summary }));
 }
 
