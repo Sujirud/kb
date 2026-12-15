@@ -43,7 +43,20 @@ export type DocBlock =
   | { type: 'quote'; blocks: DocBlock[] }
   /** Content set apart from the text around it, such as a callout, in one of the tones a callout has. */
   | { type: 'box'; tone: 'note' | 'tip' | 'warning'; title?: Inline[]; blocks: DocBlock[] }
+  /**
+   * Questions to answer by choosing, such as a quiz, each with its options, which of them are right, and what
+   * explains the answer. A question with one right option takes one answer, and one with more takes every right one.
+   * An exporter numbers the questions through the document and puts the answers where its format keeps them.
+   */
+  | { type: 'choices'; questions: Choice[] }
   | { type: 'rule' };
+
+/** One question of a `choices` block. */
+interface Choice {
+  prompt: DocBlock[];
+  options: { correct: boolean; blocks: DocBlock[] }[];
+  explain: DocBlock[];
+}
 
 const inline: z.ZodType<Inline> = z.lazy(() =>
   z.discriminatedUnion('type', [
@@ -74,6 +87,14 @@ const docBlock: z.ZodType<DocBlock> = z.lazy(() =>
     z.strictObject({ type: z.literal('widget'), blocks: z.array(docBlock) }),
     z.strictObject({ type: z.literal('quote'), blocks: z.array(docBlock) }),
     z.strictObject({ type: z.literal('box'), tone: z.enum(['note', 'tip', 'warning']), title: z.array(inline).optional(), blocks: z.array(docBlock) }),
+    z.strictObject({
+      type: z.literal('choices'),
+      questions: z.array(z.strictObject({
+        prompt: z.array(docBlock),
+        options: z.array(z.strictObject({ correct: z.boolean(), blocks: z.array(docBlock) })),
+        explain: z.array(docBlock),
+      })),
+    }),
     z.strictObject({ type: z.literal('rule') }),
   ]),
 );

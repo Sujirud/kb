@@ -15,6 +15,7 @@
 
   --paper: #FAF7F0;      /* page */
   --paper-2: #F3EEE4;    /* sidebar */
+  --tray: #F3EEE4;       /* quiz trays */
   --card: #FFFDF9;       /* cards, popovers, figures, the contents sheet */
   --ink: #2A2833;        /* text */
   --ink-2: #605B6A;      /* secondary text */
@@ -22,6 +23,7 @@
   --rule-2: #D5CCBA;     /* decorative lines: tree guides, dashed separators, button edges */
   --control-line: #8D867A; /* edges that show where a control is: 3:1 against every surface */
   --pen: #2950B0;        /* links, h3, focus */
+  --pen-hover: #213F8C;  /* a primary button under the pointer or pressed */
   --bar: #948D80;        /* chart bars in widgets, 3:1 on card; the chosen bar is pen */
   --on-pen: #FFFFFF;
   --marker: #FFE07A;     /* highlighter: h2, current item */
@@ -30,7 +32,8 @@
   --note-bg: #E3EBFA; --note-ink: #2950B0;   /* the three types of callout; warn also marks drafts */
   --tip-bg: #E5F1DC; --tip-ink: #2F6B1F;
   --warn-bg: #FCE5D8; --warn-ink: #A4401A;
-  --bad: #B3261E; --bad-bg: #FBE4E1;   /* error boxes */
+  --ok: #2B7530; --ok-bg: #E4F2E2;     /* a right answer */
+  --bad: #B3261E; --bad-bg: #FBE4E1;   /* a wrong answer, error boxes */
   --dg-node: #FFF4C7; --dg-node-line: #D9B84A; --dg-line: #2950B0;   /* Mermaid diagrams */
   --overlay: rgba(42, 40, 51, .35);
   --hover: rgba(42, 40, 51, .06);   /* tint under the pointer, on any surface */
@@ -52,10 +55,10 @@
 :root[data-text-size="120"] { --text-scale: 1.2; }
 [data-theme="dark"] {
   color-scheme: dark;
-  --paper: #1D1C21; --paper-2: #19181D; --card: #25242A;
+  --paper: #1D1C21; --paper-2: #19181D; --card: #25242A; --tray: #222127;
   --ink: #ECE6DA; --ink-2: #A8A1AF;
   --rule: #35333C; --rule-2: #4A4752; --control-line: #77747E;
-  --pen: #9DB8FF; --on-pen: #1D1C21;
+  --pen: #9DB8FF; --pen-hover: #B5C9FF; --on-pen: #1D1C21;
   --bar: #77747E;
   --marker: rgba(255, 208, 80, .30);
   --code-bg: #2E2D34; --code-ink: #F2B38F;
@@ -63,6 +66,7 @@
   --note-bg: #1E2538; --note-ink: #9DB8FF;
   --tip-bg: #1F2A1C; --tip-ink: #9BD585;
   --warn-bg: #33211A; --warn-ink: #F4A07A;
+  --ok: #7FCB83; --ok-bg: #1E2B1F;
   --bad: #F2877E; --bad-bg: #351F1D;
   --dg-node: #3A3424; --dg-node-line: #8E7A3A; --dg-line: #9DB8FF;
   --overlay: rgba(0, 0, 0, .55);

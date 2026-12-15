@@ -1,0 +1,78 @@
+---
+title: ข้อผิดพลาดใน quiz
+summary: s
+---
+
+{% quiz %}
+{% question id="aa0001" %}
+ตัวเลือกที่สองไม่มีเครื่องหมาย
+
+- [x] หนึ่ง
+- สอง
+{% /question %}
+{% /quiz %}
+
+{% quiz %}
+{% question id="aa0002" %}
+ไม่มีข้อที่ถูก
+
+- [ ] หนึ่ง
+- [ ] สอง
+{% /question %}
+{% /quiz %}
+
+{% quiz %}
+{% question id="aa0003" %}
+มีตัวเลือกเดียว
+
+- [x] หนึ่ง
+{% /question %}
+{% /quiz %}
+
+{% quiz %}
+{% question id="aa0004" %}
+ข้อความหลังตัวเลือก
+
+- [x] หนึ่ง
+- [ ] สอง
+
+ข้อความนี้ควรอยู่ใน explain
+{% /question %}
+{% /quiz %}
+
+{% quiz %}
+{% question id="aa0005" %}
+- [x] หนึ่ง
+- [ ] สอง
+{% /question %}
+{% /quiz %}
+
+{% quiz %}
+คำถามที่ไม่อยู่ใน question
+
+- [x] หนึ่ง
+- [ ] สอง
+{% /quiz %}
+
+{% quiz %}
+{% question id="aa0006" %}
+ตัวเลือกที่ไม่มีข้อความ
+
+- [x]
+- [ ] สอง
+{% /question %}
+{% /quiz %}
+
+{% quiz %}
+{% question id="aa0007" %}
+ตัวเลือกห่างกันและใช้ X ตัวใหญ่ ซึ่งถูกต้อง
+
+- [X] หนึ่ง
+
+- [ ] สอง
+
+{% explain %}
+คำอธิบาย
+{% /explain %}
+{% /question %}
+{% /quiz %}

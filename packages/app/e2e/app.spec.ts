@@ -85,7 +85,8 @@ async function loadWidgets(page: Page): Promise<void> {
   // The note shows whole, its widgets with it.
   await page.locator('.prose').waitFor();
   for (const frame of await page.locator('iframe').all()) await frame.scrollIntoViewIfNeeded();
-  await expect(page.getByRole('status')).toHaveCount(0);
+  // Only the widgets' loading boxes: a quiz keeps its result and score in statuses of its own.
+  await expect(page.getByRole('status').filter({ hasText: 'กำลังโหลด widget' })).toHaveCount(0);
 }
 
 /** An SVG as wide as width, so a test can tell which version of a picture is on screen. */

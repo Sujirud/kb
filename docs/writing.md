@@ -114,7 +114,7 @@ Components are Markdoc tags, such as `{% name %}` and `{% /name %}` around their
 - Attributes hold short values, such as a name from a list, a number or a path; sentences go inside the tag.
 - Markdoc variables and functions, such as `{% $name %}`, are not supported.
 - Tags inside inline code and code fences are plain text.
-- A tag whose page lists an `id` carries one that marks it for good across the knowledge base, so whatever is kept about it stays with it when its words change or its note moves. Leave `id` out of a tag you write: `npx --no kb fmt` writes one that no other tag has. Never change an id, and never copy one from an example or another tag; when two tags share an id, `npx --no kb check` reports it, and you delete it from the tag that did not have it first.
+- A tag whose page lists an `id`, such as a quiz's `{% question %}`, carries one that marks it for good across the knowledge base, so whatever is kept about it stays with it when its words change or its note moves. Leave `id` out of a tag you write: `npx --no kb fmt` writes one that no other tag has. Never change an id, and never copy one from an example or another tag; when two tags share an id, `npx --no kb check` reports it, and you delete it from the tag that did not have it first.
 
 ```markdoc
 {% outer %}

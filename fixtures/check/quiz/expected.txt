@@ -1,0 +1,29 @@
+notes/mistakes/index.md:11:1 error component/invalid-content
+  The content of {% quiz %} does not fit: every option starts with [ ] or [x], as in "- [x] the right answer".
+  See: npx --no kb catalog quiz
+
+notes/mistakes/index.md:16:1 error component/invalid-content
+  The content of {% quiz %} does not fit: each {% question %} needs at least one option marked [x], a right answer.
+  See: npx --no kb catalog quiz
+
+notes/mistakes/index.md:25:1 error component/invalid-content
+  The content of {% quiz %} does not fit: each {% question %} needs two options or more, as a list whose items start with [ ] or [x].
+  See: npx --no kb catalog quiz
+
+notes/mistakes/index.md:39:1 error component/invalid-content
+  The content of {% quiz %} does not fit: a {% question %} holds the question, then its list of options, then one {% explain %} at most.
+  See: npx --no kb catalog quiz
+
+notes/mistakes/index.md:44:1 error component/invalid-content
+  The content of {% quiz %} does not fit: each {% question %} starts with the question, before its options.
+  See: npx --no kb catalog quiz
+
+notes/mistakes/index.md:51:1 error component/invalid-content
+  The content of {% quiz %} does not fit: everything in a {% quiz %} goes inside a {% question %}.
+  See: npx --no kb catalog quiz
+
+notes/mistakes/index.md:61:1 error component/invalid-content
+  The content of {% quiz %} does not fit: every option has its text after the [ ] or [x].
+  See: npx --no kb catalog quiz
+
+7 errors, 1 note checked.

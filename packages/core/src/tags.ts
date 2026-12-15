@@ -1,9 +1,9 @@
 import { z } from './zod.ts';
 import { attributeInfo } from './attributes.ts';
-import { componentData, type Registry, type SomeComponent } from './component.ts';
+import type { Registry, SomeComponent } from './component.ts';
 import { idAttribute, idSchema, type IdReference } from './ids.ts';
 import { error, fixWithFmt, seeCatalog, seeGuide, type Issue } from './issue.ts';
-import type { KbNode } from './markdoc.ts';
+import type { KbNode, Range } from './markdoc.ts';
 import { attributeAt, escapeRegExp, locate, tagAt, type Position } from './position.ts';
 import { closest } from './suggest.ts';
 
@@ -66,13 +66,14 @@ export function tagIssues(path: string, text: string, body: KbNode, registry: Re
   };
 
   const checkContent = (node: KbNode, component: SomeComponent) => {
-    try {
-      componentData(component, node);
-    } catch (thrown) {
-      if (!(thrown instanceof z.ZodError)) throw thrown;
-      const message = `The content of {% ${component.name} %} does not fit: ${sentence(thrown.issues[0]?.message ?? 'invalid')}`;
-      report(tagAt(lines, node), 'component/invalid-content', message, seeCatalog(component.name));
-    }
+    if (component.children === undefined) return;
+    const content = component.children.extract(node);
+    const result = component.children.schema.safeParse(content);
+    if (result.success) return;
+    const [problem] = result.error.issues;
+    const message = `The content of {% ${component.name} %} does not fit: ${sentence(problem?.message ?? 'invalid')}`;
+    const place = placeOf(content, problem?.path ?? []);
+    report(place === undefined ? tagAt(lines, node) : lineStart(lines, place.start), 'component/invalid-content', message, seeCatalog(component.name));
   };
 
   const visit = (node: KbNode, inside: string[]): void => {
@@ -201,6 +202,27 @@ function describe(dynamic: Dynamic): string {
 
 function spelled(dynamic: Dynamic): string {
   return dynamic.kind === 'variable' ? `$${dynamic.name}` : `${dynamic.name}()`;
+}
+
+/**
+ * Where a problem in extracted content is written: the `loc` of the deepest part on the problem's path that has one,
+ * such as a question in a quiz, or undefined when none does.
+ */
+function placeOf(content: unknown, path: PropertyKey[]): Range | undefined {
+  let place: Range | undefined;
+  let value = content;
+  for (let i = 0; typeof value === 'object' && value !== null; i++) {
+    const loc = (value as { loc?: unknown }).loc;
+    if (typeof loc === 'object' && loc !== null && typeof (loc as Range).start === 'number') place = loc as Range;
+    if (i === path.length) break;
+    value = (value as Record<PropertyKey, unknown>)[path[i]];
+  }
+  return place;
+}
+
+/** The first character of a line that is not a space. */
+function lineStart(lines: string[], line: number): Position {
+  return { line, col: (/\S/.exec(lines[line - 1] ?? '')?.index ?? 0) + 1 };
 }
 
 /** Zod's message as the end of a sentence. */

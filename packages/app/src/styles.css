@@ -34,6 +34,13 @@ kbd { font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--ru
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: var(--r); border: 1px solid var(--rule-2); background: var(--card); font-size: var(--fs-small); font-weight: 500; line-height: 1; text-decoration: none; color: var(--ink); white-space: nowrap; }
 @media (hover: hover) { .btn:hover { background-image: linear-gradient(var(--hover), var(--hover)); border-color: var(--ink-2); } }
 .btn:active { background-image: linear-gradient(var(--press), var(--press)); transform: translateY(1px); }
+/* the main action of its part, one at most in each */
+.btn-primary { background: var(--pen); border-color: var(--pen); color: var(--on-pen); }
+@media (hover: hover) { .btn-primary:hover { background: var(--pen-hover); border-color: var(--pen-hover); } }
+.btn-primary:active { background: var(--pen-hover); border-color: var(--pen-hover); }
+/* aria-disabled keeps a button that has just become unavailable focused, as at the end of a range */
+.btn:disabled, .btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; transform: none; background-image: none; }
+@media (hover: hover) { .btn:disabled:hover, .btn[aria-disabled="true"]:hover { border-color: var(--rule-2); } .btn-primary:disabled:hover { background: var(--pen); border-color: var(--pen); } }
 .icon-btn { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--r); background: transparent; color: var(--ink-2); }
 @media (hover: hover) { .icon-btn:hover, .text-btn:hover { background: var(--hover); color: var(--ink); } }
 .icon-btn:active, .text-btn:active, .icon-btn[aria-expanded="true"] { background: var(--press); color: var(--ink); }
