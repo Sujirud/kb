@@ -24,6 +24,7 @@ export type { Footnote } from './footnotes.ts';
 export { editTagAttributes, format } from './format.ts';
 export type { Frontmatter } from './frontmatter.ts';
 export type { Heading } from './headings.ts';
+export { idSchema, type IdReference } from './ids.ts';
 export type { Issue } from './issue.ts';
 export {
   backlinks,

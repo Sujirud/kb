@@ -1,15 +1,16 @@
+import { idAttribute, newId } from './ids.ts';
 import { fixIndentation } from './layout.ts';
 import { findLinks, linkIndex, resolveLink, writeWithSlug, type LinkIndex } from './links.ts';
 import { parseBody, type KbNode, type Range } from './markdoc.ts';
-import { dynamicValue, tagSchema } from './tags.ts';
+import { dynamicValue, tagIds, walkTags } from './tags.ts';
 import { normalizeText } from './text.ts';
 import type { VaultModel } from './vault.ts';
 
 /**
  * kb fmt for one note's text as stored: LF without a byte order mark, links that name a note by its title or an
  * alias written with its slug, tags and their content indented as kb check expects, a blank line around each tag at
- * the top level, and attributes in the order of their schema. Every other line stays as it is, and a formatted note
- * formats to itself.
+ * the top level, attributes in the order of their schema, and a new id on each tag that has none, unused anywhere in
+ * the vault. Every other line stays as it is, and a formatted note formats to itself.
  */
 export function format(text: string, model: VaultModel): string {
   // A tag moved into place can let Markdoc pair it and find more to fix, so the steps run until nothing changes.
@@ -28,20 +29,16 @@ function formatOnce(normalized: string, model: VaultModel): string {
   // Links change only inside their lines, after any indentation, so the tree still fits the lines for what follows.
   const lines = fixIndentation(withSlugs(normalized.split('\n'), body, linkIndex(model.notes)), body);
 
+  const taken = new Set([...model.notes.flatMap((note) => note.ids), ...tagIds(normalized, body, model.registry)].map((ref) => ref.id));
   const rewrites = new Map<number, { end: number; lines: string[] }>();
-  const visit = (node: KbNode, inside: string[]): void => {
-    let within = inside;
-    if (node.type === 'tag' && node.name !== undefined && node.open !== undefined) {
-      const order = attributeOrder(node, tagSchema(model.registry, node.name, inside)?.schema.shape);
-      if (order !== undefined) {
-        const { start, end } = node.open;
-        rewrites.set(start, { end, lines: openingTag(lines.slice(start - 1, end), node.attributes, order) });
-      }
-      if (model.registry.tags.has(node.name)) within = [...inside, node.name];
-    }
-    for (const child of node.children) visit(child, within);
-  };
-  visit(body, []);
+  walkTags(body, model.registry, (node, { schema }) => {
+    if (node.open === undefined) return;
+    const attributes = withId(node.attributes, idAttribute(schema), taken);
+    const order = attributeOrder(attributes, Object.keys(schema.shape), Object.keys(node.attributes));
+    if (order === undefined) return;
+    const { start, end } = node.open;
+    rewrites.set(start, { end, lines: openingTag(lines.slice(start - 1, end), attributes, order) });
+  });
 
   // A blank line before and after each tag at the top level keeps it apart from the Markdown around it.
   const blankBefore = new Set<number>();
@@ -91,14 +88,20 @@ export function editTagAttributes(text: string, range: Range, attributes: Record
   return [...lines.slice(0, range.start - 1), ...tag, ...lines.slice(range.end)].join('\n');
 }
 
-/** The schema's order for the tag's attributes when it differs from the written one and every value can be written back. */
-function attributeOrder(node: KbNode, shape: Record<string, unknown> | undefined): string[] | undefined {
-  if (shape === undefined) return undefined;
-  const order = Object.keys(shape);
-  const written = Object.keys(node.attributes);
+/** The attributes with a new id in `key`, when the tag has an id attribute and no value in it yet. */
+function withId(attributes: Record<string, unknown>, key: string | undefined, taken: Set<string>): Record<string, unknown> {
+  return key === undefined || key in attributes ? attributes : { ...attributes, [key]: newId(taken) };
+}
+
+/**
+ * The attributes in the schema's order, when that differs from the order `written` and every value can be written
+ * back; an id kb fmt adds counts as written last.
+ */
+function attributeOrder(attributes: Record<string, unknown>, order: string[], written: string[]): string[] | undefined {
+  const keys = Object.keys(attributes);
   // An unknown attribute has no place in the order, and a variable or function no value to write; kb check reports both.
-  if (written.some((key) => !order.includes(key) || dynamicValue(node.attributes[key]) !== undefined)) return undefined;
-  const sorted = [...written].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  if (keys.some((key) => !order.includes(key) || dynamicValue(attributes[key]) !== undefined)) return undefined;
+  const sorted = [...keys].sort((a, b) => order.indexOf(a) - order.indexOf(b));
   return sorted.join(' ') === written.join(' ') ? undefined : sorted;
 }
 

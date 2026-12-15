@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'vitest';
-import { createRegistry, defineComponent, editTagAttributes, format, parse, z, type KbNode, type VaultModel } from '../src/index.ts';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { createRegistry, defineComponent, editTagAttributes, format, idSchema, parse, z, type KbNode, type VaultModel } from '../src/index.ts';
 
 const view = async () => ({ default: null });
 const callout = defineComponent({
@@ -24,6 +24,10 @@ const model: VaultModel = { files: [], libraries: [], notes: [], registry };
 const lines = (...all: string[]) => `${all.join('\n')}\n`;
 const front = ['---', 'title: T', 'summary: S', '---'];
 const issuesOf = (text: string) => parse('notes/t/index.md', text, registry).issues;
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('format', () => {
   test('makes the text LF without a byte order mark', () => {
@@ -188,6 +192,30 @@ describe('format', () => {
     expect(format(variable, model)).toBe(variable);
     const inOrder = lines(...front, '', '{% callout  type="tip"   title="x" %}', 'ข้อความ', '{% /callout %}');
     expect(format(inOrder, model)).toBe(inOrder);
+  });
+
+  test('writes on each tag without an id one that no tag in the vault or the note has, in schema order', () => {
+    const poll = defineComponent({
+      name: 'poll',
+      category: 'review',
+      summary: 'Questions.',
+      attributes: z.object({}),
+      childTags: { ask: z.object({ id: idSchema, weight: z.int().optional() }) },
+      toDocument: () => [],
+      render: view,
+    });
+    const withPoll = createRegistry({ poll });
+    const elsewhere = parse('notes/o/index.md', lines(...front, '', '{% poll %}', '{% ask id="aaaaaa" %}', 'x', '{% /ask %}', '{% /poll %}'), withPoll);
+    const vault: VaultModel = { ...model, registry: withPoll, notes: [elsewhere] };
+    // Draws aaaaaa, which another note has, then bbbbbb, which this note has, then cccccc twice, then dddddd.
+    const draws = ['a', 'b', 'c', 'c', 'd'].flatMap((letter) => Array<number>(6).fill((letter.charCodeAt(0) - 97 + 0.5) / 36));
+    vi.spyOn(Math, 'random').mockImplementation(() => draws.shift()!);
+    const poll3 = (first: string, third: string) =>
+      lines(...front, '', '{% poll %}', first, 'หนึ่ง', '{% /ask %}', '{% ask id="bbbbbb" %}', 'สอง', '{% /ask %}', third, 'สาม', '{% /ask %}', '{% /poll %}');
+    const formatted = format(poll3('{% ask weight=2 %}', '{% ask %}'), vault);
+    expect(formatted).toBe(poll3('{% ask id="cccccc" weight=2 %}', '{% ask id="dddddd" %}'));
+    expect(format(formatted, vault)).toBe(formatted);
+    expect(parse('notes/t/index.md', formatted, withPoll).issues).toEqual([]);
   });
 });
 

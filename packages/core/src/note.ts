@@ -3,11 +3,12 @@ import { resolveFiles, type FileReference } from './files.ts';
 import { footnotesOf, type Footnote } from './footnotes.ts';
 import { readFrontmatter, type Frontmatter } from './frontmatter.ts';
 import { resolveHeadings, type Heading } from './headings.ts';
+import type { IdReference } from './ids.ts';
 import type { Issue } from './issue.ts';
 import { indentIssues } from './layout.ts';
 import { findLinks, type LinkReference, type WikiLink } from './links.ts';
 import { parseBody, type KbNode } from './markdoc.ts';
-import { tagIssues } from './tags.ts';
+import { tagIds, tagIssues } from './tags.ts';
 import { normalizeText } from './text.ts';
 
 /** Enough to list, sort and find notes without parsing their bodies. */
@@ -30,6 +31,8 @@ export interface Note extends NoteSummary {
   links: LinkReference[];
   /** The footnotes readers see, in the order of their numbers. */
   footnotes: Footnote[];
+  /** The ids its tags carry, such as each question's, which kb check compares across the vault. */
+  ids: IdReference[];
   /** The problems kb check reports in the note, and those loadVault finds in the files it uses, at their own paths. */
   issues: Issue[];
 }
@@ -52,7 +55,7 @@ export function parse(path: string, stored: string, registry: Registry): Note {
   const { files, issues: fileIssues } = resolveFiles(path, body, text, registry);
   const links = findLinks(body, text.split('\n')).map(({ written, inTable, ...link }) => link);
   const issues = [...frontmatterIssues, ...bodyIssues, ...tagIssues(path, text, body, registry), ...indentIssues(path, text, body), ...fileIssues];
-  return { ...placeOf(path), frontmatter, body, headings, files, links, footnotes: footnotesOf(body), issues };
+  return { ...placeOf(path), frontmatter, body, headings, files, links, footnotes: footnotesOf(body), ids: tagIds(text, body, registry), issues };
 }
 
 /** Reads a note as UncheckedNote, which is faster than parse and needs no registry. */

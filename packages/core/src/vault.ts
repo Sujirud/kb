@@ -162,6 +162,7 @@ export function validate(model: VaultModel, paths?: string[]): Issue[] {
     ...structureIssues(model),
     ...missingFileIssues(model),
     ...linkIssues(model),
+    ...idIssues(model),
   ];
   return issues
     .filter((issue) => inScope(issue.path, paths))
@@ -260,6 +261,25 @@ function linkIssues(model: VaultModel): Issue[] {
       const mean = suggestion === undefined ? '' : ` Did you mean "${headings.find((h) => h.id === suggestion)!.text}"?`;
       const known = headings.length === 0 ? 'It has no headings.' : `Its headings are ${headings.map((h) => `"${h.text}"`).join(', ')}.`;
       report('missing-heading', `Note "${resolved.note.slug}" has no heading "${link.heading}".${mean || ` ${known}`}`, seeGuide('links'));
+    }
+  }
+  return issues;
+}
+
+/** Each id that more than one tag carries, in one note or in several, at each of its places. */
+function idIssues(model: VaultModel): Issue[] {
+  const places = new Map<string, { path: string; line: number; col: number }[]>();
+  for (const note of model.notes) {
+    for (const { id, line, col } of note.ids) places.set(id, [...(places.get(id) ?? []), { path: note.path, line, col }]);
+  }
+  const issues: Issue[] = [];
+  for (const [id, all] of places) {
+    if (all.length < 2) continue;
+    for (const place of all) {
+      const others = all.filter((other) => other !== place).map((other) => `${other.path}:${other.line}`).join(', ');
+      issues.push(error(place.path, place.line, place.col, 'id/duplicate',
+        `Id "${id}" is also used at ${others}. Keep it on the tag that had it first, and delete it from the others for kb fmt to write new ones.`,
+        seeGuide('components')));
     }
   }
   return issues;

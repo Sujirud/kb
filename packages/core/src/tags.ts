@@ -1,7 +1,8 @@
 import { z } from './zod.ts';
 import { attributeInfo } from './attributes.ts';
 import { componentData, type Registry, type SomeComponent } from './component.ts';
-import { error, seeCatalog, seeGuide, type Issue } from './issue.ts';
+import { idAttribute, idSchema, type IdReference } from './ids.ts';
+import { error, fixWithFmt, seeCatalog, seeGuide, type Issue } from './issue.ts';
 import type { KbNode } from './markdoc.ts';
 import { attributeAt, escapeRegExp, locate, tagAt, type Position } from './position.ts';
 import { closest } from './suggest.ts';
@@ -51,8 +52,16 @@ export function tagIssues(path: string, text: string, body: KbNode, registry: Re
       if (reported.has(key) || (key in node.attributes && !(key in written))) continue;
       reported.add(key);
       const type = info.find((a) => a.name === key)?.type ?? 'another value';
-      if (key in written) report(attributeAt(lines, node, key), 'component/invalid-attribute', `"${key}" of ${tag} must be ${type}.`, hint);
-      else report(tagAt(lines, node), 'component/missing-attribute', `${tag} needs "${key}" (${type}).`, hint);
+      const isId = schema.shape[key] === idSchema;
+      if (key in written && isId) {
+        report(attributeAt(lines, node, key), 'component/invalid-attribute', `"${key}" of ${tag} must be six lowercase letters and digits. Delete it for kb fmt to write one.`, hint);
+      } else if (key in written) {
+        report(attributeAt(lines, node, key), 'component/invalid-attribute', `"${key}" of ${tag} must be ${type}.`, hint);
+      } else if (isId) {
+        report(tagAt(lines, node), 'id/missing', `${tag} needs "${key}", which marks it for good; kb fmt writes one.`, fixWithFmt(path));
+      } else {
+        report(tagAt(lines, node), 'component/missing-attribute', `${tag} needs "${key}" (${type}).`, hint);
+      }
     }
   };
 
@@ -107,6 +116,36 @@ export function tagIssues(path: string, text: string, body: KbNode, registry: Re
   };
   visit(body, []);
   return issues;
+}
+
+/**
+ * Visits each tag whose attributes a schema describes, a component's or a child tag's inside its component, with that
+ * schema and the component whose catalog page explains it, from the top of the note down.
+ */
+export function walkTags(body: KbNode, registry: Registry, visit: (node: KbNode, found: { schema: z.ZodObject; page: string }) => void): void {
+  const walk = (node: KbNode, inside: string[]): void => {
+    let within = inside;
+    if (node.type === 'tag' && node.name !== undefined) {
+      const found = tagSchema(registry, node.name, inside);
+      if (found !== undefined) visit(node, found);
+      if (registry.tags.has(node.name)) within = [...inside, node.name];
+    }
+    for (const child of node.children) walk(child, within);
+  };
+  walk(body, []);
+}
+
+/** The ids written on the note's tags; one that does not fit idSchema is left out, since the check reports it as it is. */
+export function tagIds(text: string, body: KbNode, registry: Registry): IdReference[] {
+  const lines = text.split('\n');
+  const ids: IdReference[] = [];
+  walkTags(body, registry, (node, { schema }) => {
+    const key = idAttribute(schema);
+    const id = key === undefined ? undefined : node.attributes[key];
+    if (key === undefined || typeof id !== 'string' || !idSchema.safeParse(id).success) return;
+    ids.push({ id, ...attributeAt(lines, node, key) });
+  });
+  return ids;
 }
 
 /**

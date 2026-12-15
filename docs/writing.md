@@ -114,6 +114,7 @@ Components are Markdoc tags, such as `{% name %}` and `{% /name %}` around their
 - Attributes hold short values, such as a name from a list, a number or a path; sentences go inside the tag.
 - Markdoc variables and functions, such as `{% $name %}`, are not supported.
 - Tags inside inline code and code fences are plain text.
+- A tag whose page lists an `id` carries one that marks it for good across the knowledge base, so whatever is kept about it stays with it when its words change or its note moves. Leave `id` out of a tag you write: `npx --no kb fmt` writes one that no other tag has. Never change an id, and never copy one from an example or another tag; when two tags share an id, `npx --no kb check` reports it, and you delete it from the tag that did not have it first.
 
 ```markdoc
 {% outer %}
@@ -139,7 +140,7 @@ npx --no kb usages callout
 
 ## After you write
 
-Format the notes you touched. `npx --no kb fmt` makes line endings LF, writes the slug into links that name a note by its title or an alias, takes the indentation off tags and their content, puts a blank line around each top-level tag and orders attributes as the component's page lists them, and changes nothing else. It names each file it changed.
+Format the notes you touched. `npx --no kb fmt` makes line endings LF, writes the slug into links that name a note by its title or an alias, takes the indentation off tags and their content, puts a blank line around each top-level tag, orders attributes as the component's page lists them and writes an id on each tag that needs one, and changes nothing else. It names each file it changed.
 
 ```bash
 npx --no kb fmt notes/programming/git-merge-conflict
