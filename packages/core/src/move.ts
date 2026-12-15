@@ -1,7 +1,8 @@
 import { findLinks, nameKey, writeWithNewSlug } from './links.ts';
 import { parseBody } from './markdoc.ts';
+import { RESERVED_LIST, RESERVED_SLUGS } from './routes.ts';
 import { normalizeText } from './text.ts';
-import { FOLDER_NAME, RESERVED_LIST, RESERVED_SLUGS, suggestName, type Vault, type VaultModel } from './vault.ts';
+import { FOLDER_NAME, suggestName, type Vault, type VaultModel } from './vault.ts';
 
 export interface MovePlan {
   /** Folders to move, each from its vault path to one where nothing is yet. */

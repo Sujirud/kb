@@ -2,6 +2,7 @@ import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { buildSite } from '@kb/app/node';
+import { API, MISSING_PAGE } from '@kb/core';
 import type { Output } from './output.ts';
 import { openVault } from './vault.ts';
 
@@ -47,7 +48,7 @@ function basePath(value: string): string | undefined {
 async function holdsOnlyASite(dir: string): Promise<boolean> {
   try {
     const entries = await readdir(dir);
-    return entries.length === 0 || (entries.includes('404.html') && entries.includes('api'));
+    return entries.length === 0 || (entries.includes(MISSING_PAGE) && entries.includes(API));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return true;
     throw error;

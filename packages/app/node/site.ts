@@ -1,8 +1,23 @@
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { backlinks, componentUses, isHidden, listLinkedNotes, parse, type NoteSummary, type Registry } from '@kb/core';
+import {
+  backlinks,
+  backlinksPath,
+  componentUses,
+  filePath,
+  isHidden,
+  libraryName,
+  listLinkedNotes,
+  MISSING_PAGE,
+  NOTE_LIST,
+  parse,
+  VENDOR,
+  widgetPath,
+  type NoteSummary,
+  type Registry,
+} from '@kb/core';
 import { HOME_TITLE, MISSING_TITLE, noteTitle } from '../src/titles.ts';
-import { widgetFiles, widgetLibraries, widgetPath } from '../src/widgets.ts';
+import { widgetFiles, widgetLibraries } from '../src/widgets.ts';
 import { buildApp, REPO_ROOT } from './build.ts';
 import { loadRegistry } from './components.ts';
 import { escapeHtml } from './html.ts';
@@ -23,8 +38,8 @@ export interface SiteOptions {
  *
  * Each note gets <base><slug>/index.html, the app with that note's title and summary in the head, so a shared
  * link opens on the note and shows its title before any script runs. 404.html is what GitHub Pages serves for
- * every other path. Under api/, widgets/ and vendor/ go the note list, each note's backlinks, note files, widget
- * documents and widget libraries at the paths the local server answers.
+ * every other path. The note list, each note's backlinks, note files, widget documents and widget libraries go at
+ * the paths the local server answers, which core spells.
  */
 export async function buildSite({ vault, outDir, base }: SiteOptions): Promise<NoteSummary[]> {
   await buildApp({ outDir, base });
@@ -34,31 +49,35 @@ export async function buildSite({ vault, outDir, base }: SiteOptions): Promise<N
   const linked = (await listLinkedNotes(vault)).filter((note) => !note.frontmatter.draft);
   const notes: NoteSummary[] = linked.map(({ links, ...note }) => note);
 
-  await writeFile(path.join(outDir, 'index.html'), page(shell, HOME_TITLE));
-  await writeFile(path.join(outDir, '404.html'), page(shell, MISSING_TITLE));
-  await mkdir(path.join(outDir, 'api', 'backlinks'), { recursive: true });
-  await writeFile(path.join(outDir, 'api', 'notes.json'), JSON.stringify(notes));
+  /** The file at a path of the site, in a folder made for it. */
+  const target = async (sitePath: string) => {
+    const file = path.join(outDir, ...sitePath.split('/'));
+    await mkdir(path.dirname(file), { recursive: true });
+    return file;
+  };
+
+  await writeFile(await target('index.html'), page(shell, HOME_TITLE));
+  await writeFile(await target(MISSING_PAGE), page(shell, MISSING_TITLE));
+  await writeFile(await target(NOTE_LIST), JSON.stringify(notes));
   for (const note of linked) {
     // Only published notes link here, so a draft's links never show on the website.
     const paths = backlinks(note, linked).map((n) => n.path);
-    await writeFile(path.join(outDir, 'api', 'backlinks', `${note.slug}.json`), JSON.stringify(paths));
+    await writeFile(await target(backlinksPath(note.slug)), JSON.stringify(paths));
   }
   for (const note of notes) {
-    // kb check reserves the names the site uses itself, so a slug never lands on assets/ or api/.
+    // kb check reserves the names the site uses itself, so a slug never lands on another path of the app.
     await mkdir(path.join(outDir, note.slug));
     await writeFile(path.join(outDir, note.slug, 'index.html'), page(shell, noteTitle(note), note.frontmatter.summary));
     const folder = path.posix.dirname(note.path);
     for (const file of await vault.list(folder)) {
-      if (isHidden(file)) continue;
-      const target = path.join(outDir, 'api', 'files', ...file.split('/'));
-      await mkdir(path.dirname(target), { recursive: true });
-      await copyFile(vault.toOsPath(file), target);
+      if (!isHidden(file)) await copyFile(vault.toOsPath(file), await target(filePath(file)));
     }
     await writeWidgets(vault, registry, note, outDir, base);
   }
-  const libraries = (await vault.list('vendor')).filter((file) => /^vendor\/[^/]+\.js$/.test(file));
-  if (libraries.length > 0) await mkdir(path.join(outDir, 'vendor'));
-  for (const file of libraries) await copyFile(vault.toOsPath(file), path.join(outDir, file));
+  // A library is at the same path in the vault and on the site.
+  for (const file of await vault.list(VENDOR)) {
+    if (libraryName(file) !== undefined) await copyFile(vault.toOsPath(file), await target(file));
+  }
   return notes;
 }
 

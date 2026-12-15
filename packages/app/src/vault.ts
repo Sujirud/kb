@@ -1,12 +1,11 @@
-import { parse, type Note, type NoteSummary } from '@kb/core';
+import { backlinksPath, CHANGES, filePath, NOTE_LIST, parse, widgetPath, type Note, type NoteSummary } from '@kb/core';
 import { useSyncExternalStore } from 'react';
 import { loadViews, registry } from './components.tsx';
-import { widgetPath } from './widgets.ts';
 
 const base = import.meta.env.BASE_URL;
 
 /**
- * The local server and the website answer the same paths below; the website is files written by kb site.
+ * The local server and the website answer the same paths, which core spells; the website is files written by kb site.
  * Only the local server sends change events, since the website changes only when it is built again.
  */
 export const live = import.meta.env.MODE !== 'site';
@@ -17,27 +16,30 @@ async function get(url: string): Promise<Response> {
   return res;
 }
 
+/** Each segment of a vault path as a URL holds it. */
+const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/');
+
 /** The URL of a file under notes/. A changed file gets its revision in the URL, so the browser fetches it again. */
 export function fileUrl(path: string, revision: number): string {
-  const url = `${base}api/files/${path.split('/').map(encodeURIComponent).join('/')}`;
+  const url = `${base}${filePath(encodePath(path))}`;
   return revision === 0 ? url : `${url}?v=${revision}`;
 }
 
 /** The URL of the document of a widget; see widgetPath. It changes with the revision of the HTML file, as fileUrl does. */
 export function widgetUrl(file: string, libraries: string[], revision: number): string {
   // Library names are only letters, digits, dots and dashes, which a URL holds as they are.
-  const url = `${base}${widgetPath(file.split('/').map(encodeURIComponent).join('/'), libraries)}`;
+  const url = `${base}${widgetPath(encodePath(file), libraries)}`;
   return revision === 0 ? url : `${url}?v=${revision}`;
 }
 
 /** Every note with its frontmatter, sorted by path. */
 export async function loadNoteList(): Promise<NoteSummary[]> {
-  return (await get(`${base}api/notes.json`)).json();
+  return (await get(`${base}${NOTE_LIST}`)).json();
 }
 
 /** The paths of the notes that link to the note, in the order a list shows them. */
 export async function loadBacklinks(slug: string): Promise<string[]> {
-  return (await get(`${base}api/backlinks/${encodeURIComponent(slug)}.json`)).json();
+  return (await get(`${base}${backlinksPath(encodeURIComponent(slug))}`)).json();
 }
 
 /** A note, ready to show: parsed, and with the views of the components it uses loaded. */
@@ -103,7 +105,7 @@ export function watchNotes(): () => void {
   const stop = new AbortController();
   navigator.locks
     .request('kb-changes', { signal: stop.signal }, () => new Promise<void>((release) => {
-      const events = new EventSource(`${base}api/events`);
+      const events = new EventSource(`${base}${CHANGES}`);
       events.addEventListener('change', (event) => {
         const paths = JSON.parse(event.data) as string[];
         record(paths);

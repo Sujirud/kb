@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { FONTS, libraryPath } from '@kb/core';
 import { escapeHtml } from './html.ts';
 
 /**
@@ -18,14 +19,14 @@ const read = (file: string) => readFile(new URL(file, import.meta.url), 'utf8');
  */
 export async function widgetDocument(base: string, libraries: string[], file: string, text: string | undefined): Promise<string> {
   // The app's stylesheet names its fonts from the root, which Vite moves under the base path for the app only.
-  const tokens = (await read('../src/tokens.css')).replaceAll('url("/assets/fonts/', `url("${base}assets/fonts/`);
+  const tokens = (await read('../src/tokens.css')).replaceAll(`url("/${FONTS}`, `url("${base}${FONTS}`);
   const head = [
     '<head>',
     '<meta charset="utf-8">',
     `<meta http-equiv="Content-Security-Policy" content="${escapeHtml(WIDGET_CSP)}">`,
     `<style>\n${tokens}\n${await read('../widget/widget.css')}</style>`,
     `<script>\n${await read('../widget/helper.js')}</script>`,
-    ...libraries.map((name) => `<script src="${escapeHtml(`${base}vendor/${name}.js`)}"></script>`),
+    ...libraries.map((name) => `<script src="${escapeHtml(`${base}${libraryPath(name)}`)}"></script>`),
     '</head>',
     '<body>',
   ].join('\n');

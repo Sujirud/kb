@@ -5,6 +5,7 @@ import { error, fixWithFmt, seeCatalog, seeGuide, warning, type Issue } from './
 import { linkAnchor, linkIndex, nameKey, resolveLink } from './links.ts';
 import { parse, readLinks, summarize, type LinkedNote, type Note, type NoteSummary } from './note.ts';
 import { escapeRegExp, locate, tagAt } from './position.ts';
+import { libraryName, RESERVED_LIST, RESERVED_SLUGS, VENDOR } from './routes.ts';
 import { closest } from './suggest.ts';
 import { normalizeText } from './text.ts';
 
@@ -32,11 +33,6 @@ export interface VaultModel {
   registry: Registry;
 }
 
-/** Slugs that would collide with other paths of the app, on the website or on the local server. */
-export const RESERVED_SLUGS = ['404', 'api', 'assets', 'search', 'vendor', 'widgets'];
-/** The reserved slugs as a sentence names them. */
-export const RESERVED_LIST = `${RESERVED_SLUGS.slice(0, -1).join(', ')} and ${RESERVED_SLUGS.at(-1)}`;
-
 const NOTE = /^notes\/(?:.+\/)?[^/]+\/index\.md$/;
 export const FOLDER_NAME = /^[a-z0-9-]+$/;
 const FILE_NAME = /^[a-z0-9-]+(\.[a-z0-9]+)*$/;
@@ -45,8 +41,6 @@ const FILE_NAME = /^[a-z0-9-]+(\.[a-z0-9]+)*$/;
 export function isHidden(path: string): boolean {
   return path.split('/').some((s) => s.startsWith('.'));
 }
-
-const LIBRARY = /^vendor\/([^/]+)\.js$/;
 
 export async function loadVault(vault: Vault, registry: Registry): Promise<VaultModel> {
   const files = (await vault.list('notes')).filter((path) => !isHidden(path)).sort();
@@ -61,7 +55,7 @@ export async function loadVault(vault: Vault, registry: Registry): Promise<Vault
     return note;
   }));
   for (const note of notes) note.issues.push(...aliasIssues(note, notes, texts.get(note.path)!));
-  const libraries = (await vault.list('vendor')).flatMap((path) => LIBRARY.exec(path)?.[1] ?? []).sort();
+  const libraries = (await vault.list(VENDOR)).flatMap((path) => libraryName(path) ?? []).sort();
   return { files, libraries, notes, registry };
 }
 
@@ -279,7 +273,7 @@ function missingFileIssues(model: VaultModel): Issue[] {
     for (const reference of note.files) {
       const report = (message: string, hint?: string) => issues.push(error(note.path, reference.line, reference.col, 'file/missing', message, hint));
       if (reference.kind === 'library') {
-        const name = reference.path.slice('vendor/'.length, -'.js'.length);
+        const name = reference.name;
         if (model.libraries.includes(name)) continue;
         const message = `Library "${name}" is not in vendor/: there is no ${reference.path}.`;
         const suggestion = closest(name, model.libraries);

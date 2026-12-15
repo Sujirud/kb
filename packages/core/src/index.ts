@@ -37,6 +37,24 @@ export {
 export type { KbNode, Range } from './markdoc.ts';
 export { applyMove, MoveError, planMove, type MovePlan } from './move.ts';
 export { byTitle, parse, titleOf, type Note, type NoteSummary } from './note.ts';
+export {
+  API,
+  ASSETS,
+  backlinksPath,
+  CHANGES,
+  filePath,
+  FONTS,
+  libraryName,
+  libraryPath,
+  MISSING_PAGE,
+  NOTE_LIST,
+  readBacklinksPath,
+  readFilePath,
+  readWidgetPath,
+  VENDOR,
+  WIDGETS,
+  widgetPath,
+} from './routes.ts';
 export { buildIndex, search, type SearchableNote, type SearchHit, type SearchIndex } from './search.ts';
 export { closest } from './suggest.ts';
 export { inScope, isHidden, listLinkedNotes, listNotes, loadVault, validate, type LinkCache, type Vault, type VaultModel } from './vault.ts';

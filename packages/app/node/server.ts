@@ -4,8 +4,24 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { backlinks, isHidden, listLinkedNotes, listNotes, type LinkCache } from '@kb/core';
-import { readWidgetPath } from '../src/widgets.ts';
+import {
+  API,
+  ASSETS,
+  backlinks,
+  CHANGES,
+  FONTS,
+  isHidden,
+  libraryName,
+  listLinkedNotes,
+  listNotes,
+  NOTE_LIST,
+  readBacklinksPath,
+  readFilePath,
+  readWidgetPath,
+  VENDOR,
+  WIDGETS,
+  type LinkCache,
+} from '@kb/core';
 import type { NodeVault } from './node-vault.ts';
 import { WIDGET_CSP, widgetDocument } from './widget.ts';
 
@@ -31,12 +47,6 @@ const NOTE_FILE_CSP = 'sandbox';
 /** A widget document opened on its own, outside the app's frame, is sandboxed all the same. */
 const WIDGET_DOCUMENT_CSP = `${WIDGET_CSP}; sandbox allow-scripts`;
 
-/**
- * Fonts answer every origin, because widget documents have an opaque origin and the same files are public
- * on the website anyway.
- */
-const FONTS = '/assets/fonts/';
-
 /** A burst of changes, such as an agent writing several files or an editor deleting and recreating one, becomes one event and so one reload. */
 const QUIET_MS = 200;
 
@@ -58,13 +68,9 @@ const TYPES: Record<string, string> = {
 };
 
 /**
- * Serves the built app, read-only access to notes/ and vendor/, and change events, on 127.0.0.1 only.
- *
- * Routes: /api/notes.json lists every note with its frontmatter, /api/backlinks/<slug>.json the paths of the notes
- * that link to a note, /api/files/notes/… returns one file as it is on disk, /api/events streams batches of
- * changed vault paths as server-sent events, /widgets/notes/… is the
- * document of a widget made from its HTML file, /vendor/<name>.js is a library for widgets, and every other path
- * is the app.
+ * Serves the built app, read-only access to notes/ and vendor/, and change events, on 127.0.0.1 only, at the paths
+ * core spells: the note list, each note's backlinks, note files as they are on disk, the stream of changes, the
+ * document of a widget made from its HTML file, and the libraries for widgets; every other path is the app.
  */
 export async function startServer({ vault, port, appDir = fileURLToPath(new URL('../dist/', import.meta.url)) }: ServerOptions): Promise<RunningServer> {
   const clients = new Set<ServerResponse>();
@@ -78,7 +84,10 @@ export async function startServer({ vault, port, appDir = fileURLToPath(new URL(
     // A site can point its own name at 127.0.0.1 (DNS rebinding); its requests then still carry that name.
     if (!origins.includes(`http://${req.headers.host}`)) return send(res, 403, 'This server only answers requests for 127.0.0.1 or localhost.');
     const url = new URL(req.url ?? '/', 'http://localhost');
-    const font = url.pathname.startsWith(FONTS);
+    const route = url.pathname.slice(1);
+    // Fonts answer every origin, because widget documents have an opaque origin and the same files are public on the
+    // website anyway.
+    const font = route.startsWith(FONTS);
     const origin = req.headers.origin;
     if (!font && origin !== undefined && !origins.includes(origin)) return send(res, 403, 'Requests from other sites are refused.');
     if (req.method !== 'GET') {
@@ -86,15 +95,17 @@ export async function startServer({ vault, port, appDir = fileURLToPath(new URL(
       return send(res, 405, 'This server only reads files.');
     }
 
-    if (url.pathname === '/api/events') return subscribe(req, res);
-    if (url.pathname === '/api/notes.json') return noteList(res);
-    if (url.pathname.startsWith('/api/backlinks/')) return backlinkList(url.pathname.slice('/api/backlinks/'.length), res);
-    if (url.pathname.startsWith('/api/files/')) return noteFile(url.pathname.slice('/api/files/'.length), res);
-    if (url.pathname.startsWith('/api/')) return send(res, 404, 'Not found.');
-    if (url.pathname.startsWith('/widgets/')) return widget(url.pathname.slice(1), res);
-    if (url.pathname.startsWith('/vendor/')) return library(url.pathname.slice(1), res);
+    if (route === CHANGES) return subscribe(req, res);
+    if (route === NOTE_LIST) return noteList(res);
+    const slug = readBacklinksPath(route);
+    if (slug !== undefined) return backlinkList(slug, res);
+    const file = readFilePath(route);
+    if (file !== undefined) return noteFile(file, res);
+    if (route.startsWith(`${API}/`)) return send(res, 404, 'Not found.');
+    if (route.startsWith(`${WIDGETS}/`)) return widget(route, res);
+    if (route.startsWith(`${VENDOR}/`)) return library(route, res);
     if (font) res.setHeader('Access-Control-Allow-Origin', '*');
-    return appFile(url.pathname, res);
+    return appFile(route, res);
   }
 
   function subscribe(req: IncomingMessage, res: ServerResponse): void {
@@ -110,9 +121,9 @@ export async function startServer({ vault, port, appDir = fileURLToPath(new URL(
     res.end(JSON.stringify(await listNotes(vault)));
   }
 
-  async function backlinkList(name: string, res: ServerResponse): Promise<void> {
+  async function backlinkList(slug: string, res: ServerResponse): Promise<void> {
     const notes = await listLinkedNotes(vault, links);
-    const note = name.endsWith('.json') ? notes.find((n) => n.slug === name.slice(0, -'.json'.length)) : undefined;
+    const note = notes.find((n) => n.slug === slug);
     if (note === undefined) return send(res, 404, 'Not found.');
     res.writeHead(200, { 'Content-Type': TYPES['.json'] });
     res.end(JSON.stringify(backlinks(note, notes).map((n) => n.path)));
@@ -138,20 +149,20 @@ export async function startServer({ vault, port, appDir = fileURLToPath(new URL(
   }
 
   async function library(urlPath: string, res: ServerResponse): Promise<void> {
-    const segments = urlSegments(urlPath);
-    const name = segments?.length === 2 ? segments[1] : '';
-    const data = name.endsWith('.js') ? await readIfFile(vault.toOsPath(`vendor/${name}`)) : undefined;
+    const file = urlSegments(urlPath)?.join('/');
+    if (file === undefined || libraryName(file) === undefined) return send(res, 404, 'Not found.');
+    const data = await readIfFile(vault.toOsPath(file));
     if (data === undefined) return send(res, 404, 'Not found.');
-    sendFile(res, name, data);
+    sendFile(res, file, data);
   }
 
   async function appFile(urlPath: string, res: ServerResponse): Promise<void> {
-    const segments = urlSegments(urlPath.slice(1).replace(/\/$/, ''));
+    const segments = urlSegments(urlPath.replace(/\/$/, ''));
     if (segments === undefined) return send(res, 400, 'Invalid path.');
     let name = segments[segments.length - 1] ?? '';
     let data = await readIfFile(path.join(appDir, ...segments));
     // Other paths without an extension are pages of the app, which routes in the browser; assets/ holds only files.
-    if (data === undefined && segments[0] !== 'assets' && !name.includes('.')) {
+    if (data === undefined && segments[0] !== ASSETS && !name.includes('.')) {
       name = 'index.html';
       data = await readIfFile(path.join(appDir, name));
     }

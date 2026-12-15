@@ -10,7 +10,7 @@ components/<name>/      one folder per component a note can use as a tag or a co
 vendor/<name>.js        a library that widgets can load, one file each (see Widgets), as published, under a comment with its version, source and licence;
                         adding one needs the owner's approval
 packages/core/          parse, check, format, move and search notes: frontmatter, Markdoc, headings, tags, links, footnotes, the vault model,
-                        document blocks, the search index
+                        document blocks, the search index, the paths of the app
 packages/app/src/       the React app, built by Vite into packages/app/dist/
 packages/app/node/      the app's Node side: NodeVault, the registry and each component's guide and examples for Node, the local server, widget documents,
                         the app build, the public site build
@@ -23,6 +23,7 @@ fixtures/search/        a sample vault and the queries whose ranking the tests c
 
 - **One core for everything.** The app in the browser, the local server, `kb site` and `kb check` all read notes through `@kb/core`, so what the app shows and what the check accepts cannot drift apart. Core also settles what every reader sees of a note: its topics (the folders above it), its name (`titleOf`: the title, or the slug while the title is missing) each heading's level and id, where a `#` in the body is level 2 because the title is the page's only first-level heading, the note a link reaches and the text it shows (see Links), the number of each footnote (see Footnotes), the order of every list of notes (`byTitle`, by title in Thai order), and the vault path of each file the note uses (`files` on the node, by attribute, such as an image's `src`, and `files` on the note), given only to a file in the note's own folder because the website publishes only that folder. Code outside core takes these from core and never works them out from the path or the frontmatter itself. Core has no Node APIs; it reads, writes and moves files through a `Vault` adapter, and `NodeVault` in `packages/app/node/` is the one for the file system.
 - **The CLI depends on the app, never the reverse.** `kb serve` and `kb site` import `@kb/app/node`, so the server and the site build live in the app package; putting them in the CLI would make the two packages import each other.
+- **The app's Node side imports two modules from `src/`**, which Node can run because they hold no JSX and use no browser API: `titles.ts`, the page titles the app sets and kb site writes into each page's head, and `widgets.ts`, the files of a component's use that are widget documents and the libraries it asks for. Anything else both sides need lives in core; `widgetDocument` also reads `src/tokens.css` as text.
 - **No build step for tools.** Node runs the CLI, core and each `component.ts` straight from TypeScript through type stripping. Only the browser app is built, and `kb serve` rebuilds it whenever its sources, core, `components/` or `package-lock.json` are newer than the build.
 - **The vault root** is the nearest folder, from the current directory upwards, that holds `notes/`; the CLI reads components from `components/` in the same folder. That is why every case in `fixtures/check/` works as a vault of its own, with components of its own where it needs them.
 
@@ -59,7 +60,7 @@ A widget is an HTML file in a note's folder that runs in a document of its own, 
 - `packages/app/src/tokens.css`, the app's fonts and colour tokens, with the font URLs under the base path, then `packages/app/widget/widget.css`, which styles plain controls like the app's own;
 - `packages/app/widget/helper.js`, then a `<script src>` for each library from `vendor/`, then the file.
 
-Its path, from the base, is `widgets/` and the vault path of the file, with each library after a `+` before `.html`, as in `widgets/notes/net/tcp/widgets/loss+d3.html` (`widgetPath` in `packages/app/src/widgets.ts`): names under `notes/` and names of libraries hold no `+`, so the path says both without a query, which a static website could not answer. `kb serve` makes the document at each request and sends the CSP as a header too, with `sandbox allow-scripts`, so a document opened on its own is still sandboxed; `kb site` writes one for every widget in a published note. A frame does not use `srcdoc`, because a `srcdoc` document takes the CSP of the page around it, and the app's pages allow no inline script.
+Its path, from the base, is `widgets/` and the vault path of the file, with each library after a `+` before `.html`, as in `widgets/notes/net/tcp/widgets/loss+d3.html` (`widgetPath` in `packages/core/src/routes.ts`): names under `notes/` and names of libraries hold no `+`, so the path says both without a query, which a static website could not answer. `kb serve` makes the document at each request and sends the CSP as a header too, with `sandbox allow-scripts`, so a document opened on its own is still sandboxed; `kb site` writes one for every widget in a published note. A frame does not use `srcdoc`, because a `srcdoc` document takes the CSP of the page around it, and the app's pages allow no inline script.
 
 The helper gives the widget's script `kb`, and talks with the view in messages of the shape `{ kb: 1, type, … }`, which the view takes only from its own frame's `contentWindow` and in the shapes it knows, and the helper only from `parent`:
 
@@ -100,7 +101,7 @@ Markdoc has no syntax for footnotes either, so core adds two markdown-it rules t
 
 ## How the app reads notes
 
-The app reads the same paths whether `kb serve` or the public website serves it:
+The app reads the same paths whether `kb serve` or the public website serves it. `packages/core/src/routes.ts` spells every path of the app but a note's page, `<slug>/`, so the first segment of each is a slug no note can take (`RESERVED_SLUGS`):
 
 - `api/notes.json`: every note's path, slug, topics and frontmatter, loaded once for the home page, the sidebar and finding a note by slug.
 - `api/files/<vault path>`: a note's file, fetched and parsed only when the note is opened.

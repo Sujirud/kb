@@ -2,16 +2,20 @@ import { inNoteFolder, type Registry } from './component.ts';
 import { error, type Issue } from './issue.ts';
 import type { KbNode } from './markdoc.ts';
 import { attributeAt, escapeRegExp, locate, type Position } from './position.ts';
+import { libraryPath } from './routes.ts';
 
 /** A file the note uses, and where the note names it. */
-export interface FileReference {
-  /** The vault path of the file: one in the note's folder, or vendor/<name>.js for a library. */
+export type FileReference = {
+  /** The vault path of the file: one in the note's folder, or the file of a library in vendor/. */
   path: string;
-  /** What names it: a picture, an attribute of a tag, one that names a data file, or a name in a tag's list of libraries. */
-  kind: 'image' | 'file' | 'data' | 'library';
   line: number;
   col: number;
-}
+} & (
+  /** What names it: a picture, an attribute of a tag, or one that names a data file. */
+  | { kind: 'image' | 'file' | 'data' }
+  /** A name in a tag's list of libraries. */
+  | { kind: 'library'; name: string }
+);
 
 const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
@@ -63,7 +67,7 @@ export function resolveFiles(notePath: string, body: KbNode, text: string, regis
       } else if (kind === 'libraries' && Array.isArray(value)) {
         for (const name of value.filter((item) => typeof item === 'string')) {
           const at = locate(lines, node.loc.start, node.open?.end ?? node.loc.start, new RegExp(`"${escapeRegExp(name)}"`)) ?? attributeAt(lines, node, attribute);
-          files.push({ path: `vendor/${name}.js`, kind: 'library', ...at });
+          files.push({ path: libraryPath(name), kind: 'library', name, ...at });
         }
       }
     }
