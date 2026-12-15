@@ -23,6 +23,7 @@ main:focus { outline: none; }
 svg { display: block; max-width: 100%; height: auto; }
 .hl { background: linear-gradient(transparent 55%, var(--marker) 55%, var(--marker) 92%, transparent 92%); box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 0 4px; margin: 0 -4px; }
 .kicker { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .06em; color: var(--ink-2); }
+.note .kicker { font-size: calc(13px * var(--text-scale)); }
 /* the words a search found */
 mark { background: var(--marker); color: inherit; border-radius: 2px; padding: 0 1px; }
 kbd { font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--rule-2); border-radius: 5px; padding: 0 5px; color: var(--ink-2); line-height: 1.6; }
@@ -248,7 +249,6 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 .fn-ref:target a { background: var(--marker); color: var(--ink); }
 .footnotes { margin-top: 56px; }
 .footnotes::before { content: ""; display: block; width: 64px; border-top: 1px solid var(--rule-2); margin-bottom: 16px; }
-.footnotes h2 { font-size: calc(13px * var(--text-scale)); }
 .footnotes ol { list-style: none; margin: 8px 0 0; padding: 0; font-size: calc(var(--fs-small) * var(--text-scale)); line-height: 1.7; }
 .footnotes li { display: grid; grid-template-columns: 2em minmax(0, 1fr); }
 .footnotes li + li { margin-top: 8px; }

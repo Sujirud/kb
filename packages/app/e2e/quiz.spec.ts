@@ -50,10 +50,28 @@ summary: s
 {% /quiz %}
 `;
 
+/** A quiz whose question about odd numbers comes after what `before` adds, for a note edited while it is open. */
+const editing = (before: string) => `---
+title: แก้ระหว่างเปิด
+summary: s
+---
+
+{% quiz %}
+${before}{% question id="odd003" %}
+ข้อใดเป็นเลขคี่?
+
+- [x] 7
+- [ ] 8
+{% /question %}
+{% /quiz %}
+`;
+
 test.beforeAll(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'kb-quiz-'));
   await mkdir(path.join(root, 'notes/quiz'), { recursive: true });
   await writeFile(path.join(root, 'notes/quiz/index.md'), note);
+  await mkdir(path.join(root, 'notes/editing'), { recursive: true });
+  await writeFile(path.join(root, 'notes/editing/index.md'), editing(''));
   server = await startServer({ vault: new NodeVault(root), port: 0 });
 });
 
@@ -178,4 +196,19 @@ test('a quiz can be done from the keyboard alone, and the focus stays where the 
   await page.keyboard.press('Enter');
   // The button gives way to the result, which takes the focus and reads it out.
   await expect(several.getByText('ถูกต้อง')).toBeFocused();
+});
+
+test('an answer stays with its question when the note changes while it is open', async ({ page }) => {
+  await page.goto(`${server.url}editing/`);
+  const quiz = page.getByRole('region', { name: 'แบบทดสอบ' });
+  await quiz.getByRole('button', { name: '8' }).click();
+  await expect(quiz.getByText('ยังไม่ถูก')).toBeVisible();
+
+  await writeFile(path.join(root, 'notes/editing/index.md'), editing('{% question id="even04" %}\nข้อใดเป็นเลขคู่?\n\n- [x] 2\n- [ ] 3\n{% /question %}\n\n'));
+  await expect(quiz.getByText('1 / 2')).toBeVisible();
+  await expect(quiz.getByText('ข้อใดเป็นเลขคู่?')).toBeVisible();
+  await expect(quiz.getByRole('button', { name: '3' })).toBeEnabled();
+  await expect(quiz.getByText('ยังไม่ถูก')).toHaveCount(0);
+  await quiz.getByRole('button', { name: 'ถัดไป' }).click();
+  await expect(quiz.getByRole('button', { name: '8' })).toContainText('ผิด');
 });

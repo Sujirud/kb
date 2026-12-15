@@ -3,9 +3,8 @@
 .quiz > * { margin: 0; }
 .quiz > * + * { margin-top: 12px; }
 .quiz-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.quiz-kicker { margin: 0; font-size: calc(13px * var(--text-scale)); font-weight: 600; letter-spacing: .06em; color: var(--ink-2); }
 .quiz-count { font-family: var(--font-mono); font-size: calc(var(--fs-caption) * var(--text-scale)); color: var(--ink-2); }
-.quiz .quiz-prompt { margin-top: 4px; font-size: calc(19px * var(--text-scale)); font-weight: 700; line-height: 1.6; }
+.quiz .quiz-prompt { margin-top: 4px; font-size: calc(19px * var(--text-scale)); font-weight: 700; line-height: 1.7; }
 .quiz-prompt > *, .quiz-explain > * { margin: 0; }
 .quiz-prompt > * + *, .quiz-explain > * + * { margin-top: .6em; }
 .quiz .quiz-hint { margin-top: 4px; font-size: calc(var(--fs-caption) * var(--text-scale)); color: var(--ink-2); }

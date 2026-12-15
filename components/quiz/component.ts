@@ -8,6 +8,8 @@ export interface Option {
 }
 
 export interface Question {
+  /** Missing only until kb fmt writes it, which kb check asks for. */
+  id?: string;
   /** The question itself: what comes before its list of options. */
   prompt: KbNode[];
   options: Option[];
@@ -46,7 +48,9 @@ function readQuestion(question: KbNode) {
   const explains = question.children.filter((node) => isTag(node, 'explain'));
   const rest = question.children.filter((node) => !isTag(node, 'explain'));
   const at = rest.findLastIndex((node) => node.type === 'list' && node.children.some((item) => markOf(item) !== null));
+  const { id } = question.attributes;
   return {
+    id: typeof id === 'string' ? id : undefined,
     prompt: at === -1 ? rest : rest.slice(0, at),
     options: at === -1 ? [] : rest[at].children.map(readOption),
     explain: explains[0]?.children,
@@ -69,6 +73,7 @@ const optionSchema = z.object({
 const questionSchema = z
   .object({
     stray: stray('a {% question %} holds the question, then its list of options, then one {% explain %} at most'),
+    id: z.string().optional(),
     prompt: nodes.min(1, 'each {% question %} starts with the question, before its options'),
     options: z
       .array(optionSchema)

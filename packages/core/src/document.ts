@@ -46,7 +46,6 @@ export type DocBlock =
   /**
    * Questions to answer by choosing, such as a quiz, each with its options, which of them are right, and what
    * explains the answer. A question with one right option takes one answer, and one with more takes every right one.
-   * An exporter numbers the questions through the document and puts the answers where its format keeps them.
    */
   | { type: 'choices'; questions: Choice[] }
   | { type: 'rule' };

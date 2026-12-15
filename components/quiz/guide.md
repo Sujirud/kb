@@ -20,7 +20,7 @@
 
 ## On paper
 
-An exported document has nothing to tap, so the quiz goes there as every question with its options, which of them are right and its explanation. Write each question to read on its own there: no "tap", "the next question" or "the one above".
+Nothing responds to a tap on paper, so write each question to read on its own there: no "tap", "the next question" or "the one above".
 
 ## Common mistakes
 

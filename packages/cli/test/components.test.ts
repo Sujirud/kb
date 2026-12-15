@@ -9,7 +9,8 @@ import { describe, expect, test } from 'vitest';
 
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
 
-// The components of the knowledge base, and the fixture ones, which use forms the real ones lack, such as child tags.
+// The components of the knowledge base, and the fixture ones, which use forms the real ones lack, such as a rule over
+// several attributes and child tags with attributes an author writes.
 describe.each([
   ['this repository', repo],
   ['fixtures/check/components', path.join(repo, 'fixtures/check/components')],

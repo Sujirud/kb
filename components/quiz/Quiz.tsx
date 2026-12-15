@@ -17,27 +17,32 @@ const isRight = (question: Question, answer: Answer) => {
   return answer.picked.length === right.length && right.every((i) => answer.picked.includes(i));
 };
 
+// Answers go by the question's id, so each stays with its question when the note changes while it is open; a
+// question kb fmt has not given an id yet goes by its place.
+const keyOf = (question: Question, at: number) => question.id ?? String(at);
+
 // An option's text sits in a button or a label, so a lone paragraph gives up its own box.
 const inline = (content: KbNode[]) => (content.length === 1 && content[0].type === 'paragraph' ? content[0].children : content);
 
 export default function Quiz({ data: { children: questions }, markdown }: ViewProps<Record<string, never>, Question[], ReactNode>) {
-  const [state, setState] = useState<{ at: number; answers: Answer[] }>({ at: 0, answers: [] });
+  const [state, setState] = useState<{ at: number; answers: Record<string, Answer> }>({ at: 0, answers: {} });
   const first = useRef<HTMLElement | null>(null);
   const result = useRef<HTMLParagraphElement>(null);
-  // A note that changes while it is open may have fewer questions or options than the reader's answers name.
+  // A note that changes while it is open may have fewer questions than before.
   const at = Math.min(state.at, questions.length - 1);
   const question = questions[at];
-  const answer = state.answers[at] ?? unanswered;
+  const key = keyOf(question, at);
+  const answer = state.answers[key] ?? unanswered;
   const several = rightOnes(question).length > 1;
   const count = questions.length;
-  const done = questions.every((_, i) => state.answers[i]?.shown);
-  const score = questions.filter((q, i) => state.answers[i]?.shown && isRight(q, state.answers[i])).length;
+  const answerOf = (q: Question, i: number) => state.answers[keyOf(q, i)];
+  const done = questions.every((q, i) => answerOf(q, i)?.shown);
+  const score = questions.filter((q, i) => {
+    const given = answerOf(q, i);
+    return given?.shown === true && isRight(q, given);
+  }).length;
 
-  const answerWith = (next: Answer) => setState(({ answers }) => {
-    const all = [...answers];
-    all[at] = next;
-    return { at, answers: all };
-  });
+  const answerWith = (next: Answer) => setState(({ answers }) => ({ at, answers: { ...answers, [key]: next } }));
   const go = (to: number) => setState(({ answers }) => ({ at: to, answers }));
   const choose = (i: number) => {
     if (!answer.shown) answerWith({ picked: [i], shown: true });
@@ -52,7 +57,7 @@ export default function Quiz({ data: { children: questions }, markdown }: ViewPr
     requestAnimationFrame(() => result.current?.focus());
   };
   const again = () => {
-    setState({ at: 0, answers: [] });
+    setState({ at: 0, answers: {} });
     requestAnimationFrame(() => first.current?.focus());
   };
 
@@ -66,7 +71,7 @@ export default function Quiz({ data: { children: questions }, markdown }: ViewPr
   return (
     <section className="quiz" aria-label="แบบทดสอบ">
       <div className="quiz-head">
-        <p className="quiz-kicker">แบบทดสอบ</p>
+        <p className="kicker">แบบทดสอบ</p>
         {count > 1 && <span className="quiz-count">{at + 1} / {count}</span>}
       </div>
       {/* Moving to another question reads it out, as turning a card does. */}
@@ -80,7 +85,7 @@ export default function Quiz({ data: { children: questions }, markdown }: ViewPr
           const ref = i === 0 ? (element: HTMLElement | null) => { first.current = element; } : undefined;
           // A locked option keeps the focus, so the reader stays where they answered.
           return (
-            <li key={`${at}-${i}`}>
+            <li key={`${key}-${i}`}>
               {several ? (
                 <label className={`quiz-option ${mark}`}>
                   <input
