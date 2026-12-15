@@ -53,12 +53,17 @@ function normalize(text: string): string {
 }
 
 const segmenter = new Intl.Segmenter('th', { granularity: 'word' });
+/** The Thai block up to the digits: letters, vowels, tone marks and the signs ฯ, ๆ and ฿. */
+const THAI = '\u0E01-\u0E4E';
+const THAI_CHAR = new RegExp(`[${THAI}]`);
+/** A letter or digit that words() puts in the same word as its neighbour: any but Thai, which it splits apart. */
+const WORD_CHAR = new RegExp(`(?![${THAI}])[\\p{L}\\p{N}]`, 'u');
 /**
  * A run of Thai, or a run of other letters and digits. Only Thai goes through Intl.Segmenter, because ICU splits
  * other text differently in each browser: Chromium splits "node.js" and "พ.ศ." at the dot, Node and WebKit do not.
  * Thai letters are \p{L} too, so the second branch stops where Thai starts.
  */
-const THAI_OR_OTHER = /([\u0E01-\u0E4E]+)|(?:(?![\u0E01-\u0E4E])[\p{L}\p{N}])+/gu;
+const THAI_OR_OTHER = new RegExp(`([${THAI}]+)|(?:${WORD_CHAR.source})+`, 'gu');
 
 function words(text: string): string[] {
   const out: string[] = [];
@@ -118,6 +123,11 @@ export function loadIndex(json: string): SearchIndex {
   return MiniSearch.loadJSON(json, OPTIONS);
 }
 
+/** The last word of a query from two characters on, which may be one the reader is still typing. */
+function typing(term: string, i: number, terms: string[]): boolean {
+  return i === terms.length - 1 && term.length >= 2;
+}
+
 /**
  * The notes that match any word of the query, best first. A tag links to the search for it, which lists every note
  * with that tag, so a note tagged with the whole query stays however low it scores: a tag that many notes share
@@ -134,8 +144,7 @@ export function search(index: SearchIndex, query: string): SearchHit[] {
         fields: WORD_FIELDS,
         tokenize: words,
         boost: BOOST,
-        // The last word may be one the reader is still typing.
-        prefix: (term, i, terms) => i === terms.length - 1 && term.length >= 2,
+        prefix: typing,
       },
       { queries: [text], fields: BIGRAM_FIELDS, tokenize: bigrams, boost: BOOST },
     ],
@@ -184,10 +193,6 @@ export function excerpt(index: SearchIndex, path: string, query: string): TextPi
   ];
 }
 
-const THAI = /[\u0E01-\u0E4E]/;
-/** A letter or digit that words() puts in the same word as its neighbour: any but Thai, which it splits apart. */
-const WORD_CHAR = /(?![\u0E01-\u0E4E])[\p{L}\p{N}]/u;
-
 /**
  * Where the text has each word of the query, as sorted ranges that do not overlap. A Thai word matches anywhere,
  * since Thai has no spaces, but only from two characters, as one is in nearly every word; another word matches only
@@ -210,9 +215,9 @@ function matches(shown: string, query: string): [number, number][] {
   const terms = words(normalize(query));
   const found: [number, number][] = [];
   terms.forEach((term, i) => {
-    const thai = THAI.test(term);
+    const thai = THAI_CHAR.test(term);
     if (thai && term.length < 2) return;
-    const prefix = i === terms.length - 1 && term.length >= 2;
+    const prefix = typing(term, i, terms);
     for (let at = lower.indexOf(term); at !== -1; at = lower.indexOf(term, at + 1)) {
       if (thai) {
         found.push([from[at], from[at + term.length]]);
