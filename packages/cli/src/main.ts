@@ -7,6 +7,8 @@ import type { Output } from './output.ts';
 import { search } from './search.ts';
 import { serve } from './serve.ts';
 import { site } from './site.ts';
+import { usages } from './usages.ts';
+import { widgets } from './widgets.ts';
 
 interface Command {
   usage: string;
@@ -39,6 +41,16 @@ const commands: Record<string, Command> = {
     usage: 'backlinks <slug>',
     summary: 'List the notes that link to a note',
     run: backlinks,
+  },
+  widgets: {
+    usage: 'widgets',
+    summary: 'List the widgets each note shows, with their sizes and the libraries they load',
+    run: widgets,
+  },
+  usages: {
+    usage: 'usages <component>',
+    summary: 'List every use of a component, by note and line',
+    run: usages,
   },
   catalog: {
     usage: 'catalog [name]',

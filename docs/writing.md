@@ -127,6 +127,16 @@ Text inside the inner tag, not indented.
 
 Paper cannot run a widget's script, so every widget also has a form for paper: text inside its tag that says what the widget shows, with its numbers, a picture of it that its script draws with `kb.onExport`, or both. `npx --no kb check` reports a widget with neither, and `npx --no kb catalog widget` shows how to write each. It also reads each widget's data file as the widget gets it, and reports the line where a CSV or JSON file cannot be read. A widget's `libs` name libraries in `vendor/`, and kb check lists them when one is missing; adding a library needs the owner's approval.
 
+Before writing a widget, look for one like it in other notes, and build on how it is made: the first command lists every note's widgets with their sizes and libraries. The second lists where notes use a component, by note and line, to see how real notes write it.
+
+```bash
+npx --no kb widgets
+```
+
+```bash
+npx --no kb usages callout
+```
+
 ## After you write
 
 Format the notes you touched. `npx --no kb fmt` makes line endings LF, writes the slug into links that name a note by its title or an alias, takes the indentation off tags and their content, puts a blank line around each top-level tag and orders attributes as the component's page lists them, and changes nothing else. It names each file it changed.
