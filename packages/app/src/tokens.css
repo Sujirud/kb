@@ -15,8 +15,9 @@
 
   --paper: #FAF7F0;      /* page */
   --paper-2: #F3EEE4;    /* sidebar */
-  --tray: #F3EEE4;       /* quiz trays */
+  --tray: #F3EEE4;       /* quiz and flashcard trays */
   --card: #FFFDF9;       /* cards, popovers, figures, the contents sheet */
+  --card-rule: #E9A0A0; --card-line: #DCE6F2;   /* the red line and the ruled lines of a flashcard */
   --ink: #2A2833;        /* text */
   --ink-2: #605B6A;      /* secondary text */
   --rule: #E7E0D2;       /* hairlines */
@@ -56,6 +57,7 @@
 [data-theme="dark"] {
   color-scheme: dark;
   --paper: #1D1C21; --paper-2: #19181D; --card: #25242A; --tray: #222127;
+  --card-rule: #7A4040; --card-line: #2F3440;
   --ink: #ECE6DA; --ink-2: #A8A1AF;
   --rule: #35333C; --rule-2: #4A4752; --control-line: #77747E;
   --pen: #9DB8FF; --pen-hover: #B5C9FF; --on-pen: #1D1C21;

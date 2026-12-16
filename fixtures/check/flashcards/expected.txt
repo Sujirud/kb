@@ -1,0 +1,33 @@
+notes/mistakes/index.md:7:1 error component/invalid-content
+  The content of {% flashcards %} does not fit: each {% card %} ends with a {% back %} that holds one paragraph of text, the answer to its front.
+  See: npx --no kb catalog flashcards
+
+notes/mistakes/index.md:13:1 error component/invalid-content
+  The content of {% flashcards %} does not fit: each {% card %} ends with a {% back %} that holds one paragraph of text, the answer to its front.
+  See: npx --no kb catalog flashcards
+
+notes/mistakes/index.md:21:1 error component/invalid-content
+  The content of {% flashcards %} does not fit: each {% card %} starts with its front, one paragraph of text before its {% back %}.
+  See: npx --no kb catalog flashcards
+
+notes/mistakes/index.md:29:1 error component/invalid-content
+  The content of {% flashcards %} does not fit: each {% card %} starts with its front, one paragraph of text before its {% back %}.
+  See: npx --no kb catalog flashcards
+
+notes/mistakes/index.md:40:1 error component/invalid-content
+  The content of {% flashcards %} does not fit: each {% card %} ends with a {% back %} that holds one paragraph of text, the answer to its front.
+  See: npx --no kb catalog flashcards
+
+notes/mistakes/index.md:56:1 error component/invalid-content
+  The content of {% flashcards %} does not fit: a {% card %} holds its front, then one {% back %}, and nothing after it.
+  See: npx --no kb catalog flashcards
+
+notes/mistakes/index.md:61:1 error component/invalid-content
+  The content of {% flashcards %} does not fit: everything in a {% flashcards %} goes inside a {% card %}.
+  See: npx --no kb catalog flashcards
+
+notes/mistakes/index.md:71:1 error component/invalid-content
+  The content of {% flashcards %} does not fit: it needs at least one {% card %}.
+  See: npx --no kb catalog flashcards
+
+8 errors, 1 note checked.

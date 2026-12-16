@@ -24,15 +24,17 @@ describe('kb search', () => {
   });
 });
 
-describe('search with the components of this repository', () => {
-  test('finds a quiz by its questions and options, shows none of the marks of the right ones, and finds nothing by its explanations', async () => {
-    const path = 'notes/protocols/index.md';
-    const text = `---
-title: โปรโตคอล
-summary: s
----
+describe('search with the components of this repository', async () => {
+  const registry = await loadRegistry(fileURLToPath(new URL('../../../', import.meta.url)));
+  const path = 'notes/protocols/index.md';
+  const indexOf = async (body: string) => {
+    const text = `---\ntitle: โปรโตคอล\nsummary: s\n---\n\n${body}`;
+    const vault: Vault = { list: async () => [path], read: async () => text };
+    return buildIndex(await listUncheckedNotes(vault), registry);
+  };
 
-{% quiz %}
+  test('finds a quiz by its questions and options, shows none of the marks of the right ones, and finds nothing by its explanations', async () => {
+    const index = await indexOf(`{% quiz %}
 {% question id="proto1" %}
 โปรโตคอลใดส่งข้อมูลโดยไม่ต้องเชื่อมต่อก่อน?
 
@@ -44,12 +46,24 @@ summary: s
 {% /explain %}
 {% /question %}
 {% /quiz %}
-`;
-    const vault: Vault = { list: async () => [path], read: async () => text };
-    const index = buildIndex(await listUncheckedNotes(vault), await loadRegistry(fileURLToPath(new URL('../../../', import.meta.url))));
+`);
     expect(search(index, 'udp').map((hit) => hit.path)).toEqual([path]);
     expect(excerpt(index, path, 'udp').map((piece) => piece.text).join('')).toMatch(/ต่อก่อน\? TCP UDP$/);
     expect(search(index, 'datagram')).toEqual([]);
+  });
+
+  test('finds flashcards by the front of each card and never by a back, which answers it', async () => {
+    const index = await indexOf(`{% flashcards %}
+{% card id="proto2" %}
+SYN ย่อมาจากอะไร
+{% back %}
+Synchronize
+{% /back %}
+{% /card %}
+{% /flashcards %}
+`);
+    expect(search(index, 'syn').map((hit) => hit.path)).toEqual([path]);
+    expect(search(index, 'synchronize')).toEqual([]);
   });
 });
 

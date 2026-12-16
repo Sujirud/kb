@@ -1,0 +1,40 @@
+/* One card at a time, in a tray (see styles.css). */
+
+/*
+ * An index card: the side's label sits in a strip above the red line, and each line of text below rests on a
+ * ruled line, as it would on paper. Every length is a size times --text-scale, so the text stays on its lines at any
+ * size. --base is where the baseline of 20px text falls in a 32px line, and --nudge moves the 13px hint down onto
+ * the same line: Bai Jamjuree's ascent is 1em and its descent .25em in every weight, so in a 32px line the baseline
+ * of 20px text is 23.5px down and that of 13px text 20.875px. Another font needs both worked out again.
+ */
+.flashcard {
+  --row: calc(32px * var(--text-scale));
+  --head: calc(44px * var(--text-scale));
+  --base: calc(23.5px * var(--text-scale));
+  --nudge: calc(2.625px * var(--text-scale));
+  --tint: transparent;
+  --red: var(--card-rule);
+  --line: var(--card-line);
+  display: grid; align-content: start; justify-items: start; width: 100%;
+  min-height: calc(212px * var(--text-scale)); padding: 0 24px 16px;
+  border: 1px solid var(--rule-2); border-radius: var(--r-sm); box-shadow: var(--shadow);
+  background:
+    linear-gradient(var(--tint), var(--tint)),
+    linear-gradient(var(--red), var(--red)) 0 var(--head) / 100% 1.5px no-repeat,
+    repeating-linear-gradient(transparent 0 calc(var(--row) - 1px), var(--line) 0 var(--row)) 0 calc(var(--head) + 1px) / 100% calc(100% - var(--head) - 1px) no-repeat,
+    var(--card);
+  color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+/* The back is a blank card: the text stays where it was, without the lines. */
+.flashcard.is-turned { --red: transparent; --line: transparent; }
+@media (hover: hover) { .flashcard:hover { --tint: var(--hover); border-color: var(--ink-2); } }
+.flashcard:active { --tint: var(--press); transform: translateY(1px); }
+
+.flashcard-side { display: flex; align-items: center; height: var(--head); font-size: calc(13px * var(--text-scale)); line-height: 1.2; color: var(--ink-2); }
+.flashcard-text { margin-top: calc(var(--row) - var(--base)); font-size: calc(20px * var(--text-scale)); font-weight: 700; line-height: var(--row); }
+.flashcard.is-turned .flashcard-text { font-weight: 500; }
+/* Inline code has a font of its own, whose taller line would push the lines below it off the ruled ones. */
+.flashcard-text code { line-height: 1; }
+.flashcard-hint { position: relative; top: var(--nudge); margin-top: var(--row); font-size: calc(13px * var(--text-scale)); line-height: var(--row); color: var(--ink-2); }
+
+.flashcards-foot { display: flex; justify-content: space-between; gap: 12px; }
