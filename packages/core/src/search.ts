@@ -273,7 +273,8 @@ function pieces(text: string, ranges: [number, number][]): TextPiece[] {
  * options without the marks of the right ones. Inline pieces join without a space, so a Thai word split by emphasis
  * stays one word, and blocks end with a line break. Text that readers do not see as written goes apart, in `unseen`:
  * search finds its words, but an excerpt never shows it. That is the source of a component written as a code fence,
- * such as a diagram, as readers see its labels in what it draws, but not its syntax.
+ * such as a diagram, as readers see its labels in what it draws, but not its syntax, and the alt text of a picture,
+ * which shows only to a screen reader or in place of a picture that does not load.
  */
 function bodyText(body: KbNode, links: LinkIndex, registry: Registry): { body: string; unseen: string } {
   const unseen: string[] = [];
@@ -299,7 +300,8 @@ function bodyText(body: KbNode, links: LinkIndex, registry: Registry): { body: s
         unseen.push(String(a.content ?? ''));
         return '';
       case 'image':
-        return String(a.alt ?? '');
+        unseen.push(String(a.alt ?? ''));
+        return '';
       case 'tag': {
         const parts = searchParts(node);
         // A part may be inline text, such as an option of a list, so each ends its own line.

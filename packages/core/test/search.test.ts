@@ -91,7 +91,7 @@ describe('search', () => {
     expect(find(notes, 'h')).toEqual([]);
   });
 
-  test('reads the text readers see: emphasis, code, links, pictures, footnotes and the content of tags', () => {
+  test('reads the text in a body: emphasis, code, links, the alt text of pictures, footnotes and the content of tags', () => {
     const body = [
       'ก่อน**ส่ง**ข้อมูล **hand**shake `SYN` ดู [[udp|ดาตาแกรม]][^isn]',
       '',
@@ -183,10 +183,13 @@ describe('excerpt', () => {
     expect(marked(excerpt(index, 'notes/net/udp/index.md', 'udp'))).toBe('สั้น');
   });
 
-  test('leaves out the source of a component written as a fence, as readers see what it draws, but search finds it', () => {
-    const drawn = buildIndex([note('net/tcp', 'TCP', 'เปิดการเชื่อมต่อสามขั้น\n\n```chart\nC->>S: SYN\n```\n\nแล้วจึงส่งข้อมูล')], registry);
-    expect(search(drawn, 'syn').map((hit) => hit.slug)).toEqual(['tcp']);
-    expect(marked(excerpt(drawn, 'notes/net/tcp/index.md', 'syn'))).toBe('เปิดการเชื่อมต่อสามขั้น แล้วจึงส่งข้อมูล');
+  test('leaves out what readers do not see as written, which search finds: a fenced component\'s source and a picture\'s alt text', () => {
+    const body = 'เปิดการเชื่อมต่อสามขั้น\n\n```chart\nC->>S: SYN\n```\n\n![ลำดับของ ACK](assets/ack.svg)\n\nแล้วจึงส่งข้อมูล';
+    const drawn = buildIndex([note('net/tcp', 'TCP', body)], registry);
+    for (const query of ['syn', 'ack']) {
+      expect(search(drawn, query).map((hit) => hit.slug), query).toEqual(['tcp']);
+      expect(marked(excerpt(drawn, 'notes/net/tcp/index.md', query)), query).toBe('เปิดการเชื่อมต่อสามขั้น แล้วจึงส่งข้อมูล');
+    }
   });
 
   test('reads only the parts of a component\'s content that its searchText gives, such as a question without its answer', () => {
