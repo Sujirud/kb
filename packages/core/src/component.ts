@@ -53,15 +53,24 @@ export function inNoteFolder(kind: FileKind): boolean {
   return kind !== 'libraries';
 }
 
-export interface ComponentDefinition<A extends z.ZodObject = z.ZodObject, C = KbNode[]> {
-  /** The tag name, which is also the name of the component's folder. */
+/** What every component has, whether a note writes it as a tag or as a code fence; A and C are what toDocument gets. */
+interface Definition<A, C> {
+  /** The tag name, or the fence's language, which is also the name of the component's folder. */
   name: string;
   /** The catalog lists components of one category together. */
   category: string;
   /** One English sentence on what the component is for, shown in the catalog. */
   summary: string;
-  /** Written as a code fence in the language of its name, such as ```mermaid, instead of as a tag. */
-  fence?: boolean;
+  /** The component in an exported document, such as a PDF, as blocks that no file format is tied to. */
+  toDocument(data: ComponentData<A, C>, context: DocumentContext): DocBlock[];
+  /** Loads the view the app shows. Only the app calls it: Node cannot load the .tsx file it imports. */
+  render(): Promise<{ default: unknown }>;
+}
+
+/** A component written as a tag, {% name %}...{% /name %}, which defineComponent defines. */
+export interface ComponentDefinition<A extends z.ZodObject = z.ZodObject, C = KbNode[]> extends Definition<z.output<A>, C> {
+  /** A tag is no code fence: defineFence defines those. */
+  fence?: undefined;
   /** The tag's attributes; the catalog builds its attribute table from this schema and each `describe`. */
   attributes: A;
   /** Tags used only inside this component, each with the schema of its attributes. */
@@ -82,8 +91,6 @@ export interface ComponentDefinition<A extends z.ZodObject = z.ZodObject, C = Kb
    * "<component>/<rule>"; the message says what is wrong and how to fix it.
    */
   checkFiles?(data: ComponentData<z.output<A>, C>, texts: Record<string, string>): { rule: string; message: string }[];
-  /** The component in an exported document, such as a PDF, as blocks that no file format is tied to. */
-  toDocument(data: ComponentData<z.output<A>, C>, context: DocumentContext): DocBlock[];
   /**
    * The parts of the content that search reads, each as a block of its own, for content that holds syntax readers
    * never see or answers they see only once they answer. Without it, or for content that does not fit the schema,
@@ -97,8 +104,14 @@ export interface ComponentDefinition<A extends z.ZodObject = z.ZodObject, C = Kb
    * one, such as the name of a callout's type.
    */
   searchAttributes?: (keyof A['shape'] & string)[];
-  /** Loads the view the app shows. Only the app calls it: Node cannot load the .tsx file it imports. */
-  render(): Promise<{ default: unknown }>;
+}
+
+/**
+ * A component written as a code fence in the language of its name, such as ```mermaid, which defineFence defines.
+ * A fence has no attributes, and its content is the fence's text, so it has none of a tag's other parts.
+ */
+export interface FenceDefinition extends Definition<Record<string, never>, string> {
+  fence: true;
 }
 
 /** Gives a component's definition its types; the registry finds it as the default export of components/<name>/component.ts. */
@@ -106,29 +119,31 @@ export function defineComponent<A extends z.ZodObject, C = KbNode[]>(definition:
   return definition;
 }
 
-type FenceDefinition = Omit<ComponentDefinition<z.ZodObject<{}>, string>, 'fence' | 'attributes' | 'childTags' | 'children' | 'files' | 'checkFiles' | 'searchText' | 'searchAttributes'>;
-
-/**
- * Defines a component written as a code fence in the language of its name, such as ```mermaid: a fence has no
- * attributes, and the component's content is the fence's text.
- */
-export function defineFence(definition: FenceDefinition): ComponentDefinition<z.ZodObject<{}>, string> {
-  return { ...definition, fence: true, attributes: z.object({}) };
+/** Defines a component written as a code fence; the registry finds it as defineComponent's are found. */
+export function defineFence(definition: Omit<FenceDefinition, 'fence'>): FenceDefinition {
+  return { ...definition, fence: true };
 }
 
-/** Any component, whatever its attributes and content, as the registry holds it. */
-export type SomeComponent = ComponentDefinition<z.ZodObject, unknown>;
+/** Any component written as a tag, whatever its attributes and content, as the registry holds it. */
+export type SomeTag = ComponentDefinition<z.ZodObject, unknown>;
+/** Any component written as a code fence, as the registry holds it. */
+export type SomeFence = Definition<Record<string, unknown>, unknown> & { fence: true };
+/** Any component, as the registry holds it. */
+export type SomeComponent = SomeTag | SomeFence;
 
 export interface Registry {
   /** Every component by name, sorted by name. */
   components: ReadonlyMap<string, SomeComponent>;
   /** The components written as tags, by tag name. */
-  tags: ReadonlyMap<string, SomeComponent>;
+  tags: ReadonlyMap<string, SomeTag>;
   /** The components written as code fences, by the fence's language. */
-  fences: ReadonlyMap<string, SomeComponent>;
+  fences: ReadonlyMap<string, SomeFence>;
   /** For each child tag, the components it may be used inside. */
   parents: ReadonlyMap<string, string[]>;
 }
+
+/** The parts only a tag has, which a fence's definition must leave out. */
+const TAG_ONLY = ['attributes', 'childTags', 'children', 'files', 'checkFiles', 'searchText', 'searchAttributes'] as const;
 
 const NAME = /^[a-z0-9-]+$/;
 
@@ -145,45 +160,61 @@ export function createRegistry(byFolder: Record<string, unknown>): Registry {
     if (typeof definition !== 'object' || definition === null) {
       throw new Error(`${file} must export its component as the default: export default defineComponent({ ... }).`);
     }
-    const d = definition as Partial<SomeComponent>;
+    const d = definition as Omit<Partial<SomeTag>, 'fence'> & { fence?: unknown };
     if (d.name !== folder) throw new Error(`${file}: name must be "${folder}", the name of its folder.`);
     for (const key of ['category', 'summary'] as const) {
       if (typeof d[key] !== 'string' || d[key].trim() === '') throw new Error(`${file}: ${key} must be non-empty text.`);
     }
-    if (!(d.attributes instanceof z.ZodObject)) throw new Error(`${file}: attributes must be a z.object({ ... }), even an empty one.`);
     for (const key of ['toDocument', 'render'] as const) {
       if (typeof d[key] !== 'function') throw new Error(`${file}: ${key} must be a function.`);
     }
-    for (const [attribute, kind] of Object.entries(d.files ?? {})) {
-      if (!(attribute in d.attributes.shape)) throw new Error(`${file}: files names "${attribute}", which is not one of its attributes.`);
-      if (!['file', 'document', 'data', 'libraries'].includes(kind)) {
-        throw new Error(`${file}: files.${attribute} must be "file", "document", "data" or "libraries".`);
-      }
-    }
-    for (const key of ['checkFiles', 'searchText'] as const) {
-      if (d[key] !== undefined && typeof d[key] !== 'function') throw new Error(`${file}: ${key} must be a function.`);
-    }
-    if (d.searchAttributes !== undefined && !Array.isArray(d.searchAttributes)) throw new Error(`${file}: searchAttributes must be a list of attribute names.`);
-    for (const attribute of d.searchAttributes ?? []) {
-      if (!(attribute in d.attributes.shape)) throw new Error(`${file}: searchAttributes names "${attribute}", which is not one of its attributes.`);
-    }
-    for (const [tag, schema] of Object.entries(d.childTags ?? {})) {
-      if (!NAME.test(tag)) throw new Error(`${file}: child tag "${tag}" may only use a-z, 0-9 and "-".`);
-      if (!(schema instanceof z.ZodObject)) throw new Error(`${file}: child tag "${tag}" must have a z.object({ ... }) for its attributes.`);
+    if (d.fence === undefined) checkTag(d, file);
+    else if (d.fence !== true) throw new Error(`${file}: fence must be true; define a component written as a code fence with defineFence.`);
+    else {
+      const extra = TAG_ONLY.find((key) => key in d);
+      if (extra !== undefined) throw new Error(`${file}: a code fence has no ${extra}: that is for a component written as a tag.`);
     }
     components.set(folder, definition as SomeComponent);
   }
 
   const parents = new Map<string, string[]>();
   for (const definition of components.values()) {
+    if (definition.fence) continue;
     for (const tag of Object.keys(definition.childTags ?? {})) {
       // A tag must mean one thing wherever it appears, or the check could not tell which rules apply.
       if (components.has(tag)) throw new Error(`components/${definition.name}/component.ts: child tag "${tag}" has the name of a component.`);
       parents.set(tag, [...(parents.get(tag) ?? []), definition.name]);
     }
   }
-  const written = (fence: boolean) => new Map([...components].filter(([, definition]) => Boolean(definition.fence) === fence));
-  return { components, tags: written(false), fences: written(true), parents };
+  const tags = new Map<string, SomeTag>();
+  const fences = new Map<string, SomeFence>();
+  for (const definition of components.values()) {
+    if (definition.fence) fences.set(definition.name, definition);
+    else tags.set(definition.name, definition);
+  }
+  return { components, tags, fences, parents };
+}
+
+/** Checks the parts of a component written as a tag. */
+function checkTag(d: Omit<Partial<SomeTag>, 'fence'>, file: string): void {
+  if (!(d.attributes instanceof z.ZodObject)) throw new Error(`${file}: attributes must be a z.object({ ... }), even an empty one.`);
+  for (const [attribute, kind] of Object.entries(d.files ?? {})) {
+    if (!(attribute in d.attributes.shape)) throw new Error(`${file}: files names "${attribute}", which is not one of its attributes.`);
+    if (!['file', 'document', 'data', 'libraries'].includes(kind)) {
+      throw new Error(`${file}: files.${attribute} must be "file", "document", "data" or "libraries".`);
+    }
+  }
+  for (const key of ['checkFiles', 'searchText'] as const) {
+    if (d[key] !== undefined && typeof d[key] !== 'function') throw new Error(`${file}: ${key} must be a function.`);
+  }
+  if (d.searchAttributes !== undefined && !Array.isArray(d.searchAttributes)) throw new Error(`${file}: searchAttributes must be a list of attribute names.`);
+  for (const attribute of d.searchAttributes ?? []) {
+    if (!(attribute in d.attributes.shape)) throw new Error(`${file}: searchAttributes names "${attribute}", which is not one of its attributes.`);
+  }
+  for (const [tag, schema] of Object.entries(d.childTags ?? {})) {
+    if (!NAME.test(tag)) throw new Error(`${file}: child tag "${tag}" may only use a-z, 0-9 and "-".`);
+    if (!(schema instanceof z.ZodObject)) throw new Error(`${file}: child tag "${tag}" must have a z.object({ ... }) for its attributes.`);
+  }
 }
 
 /** The component that shows a node of a note body: a tag's component, or a code fence's; undefined for any other node. */

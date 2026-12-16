@@ -134,7 +134,7 @@ function VaultComponent({ component, node }: { component: SomeComponent; node: K
     return { path: files[at][1], revision: revisions[at] };
   };
   const documentUrl = (attribute: string) => {
-    if (component.files?.[attribute] !== 'document') throw new Error(`The ${attribute} attribute names no document.`);
+    if (component.fence || component.files?.[attribute] !== 'document') throw new Error(`The ${attribute} attribute names no document.`);
     const { path, revision } = file(attribute);
     return widgetUrl(path, node.libraries ?? [], revision);
   };

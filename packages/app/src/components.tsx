@@ -122,8 +122,8 @@ function ComponentView({ component, node, markdown, documentUrl, fileUrl }: TagP
   } catch (error) {
     return reported(error);
   }
-  // Core gives a file only when it is in the note's folder, which is all the app can serve.
-  const outside = Object.entries(component.files ?? {}).find(([attribute, kind]) => inNoteFolder(kind) && node.attributes[attribute] !== undefined && node.files?.[attribute] === undefined);
+  // Core gives a file only when it is in the note's folder, which is all the app can serve. A fence names no file.
+  const outside = component.fence ? undefined : Object.entries(component.files ?? {}).find(([attribute, kind]) => inNoteFolder(kind) && node.attributes[attribute] !== undefined && node.files?.[attribute] === undefined);
   if (outside) return reported(new Error(`The ${outside[0]} attribute names a file outside the note's folder.`));
   if (unloaded.has(component)) throw unloaded.get(component);
   const View = views.get(component)?.default;

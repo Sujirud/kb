@@ -1,6 +1,6 @@
 import { z } from './zod.ts';
 import { attributeInfo } from './attributes.ts';
-import type { Registry, SomeComponent } from './component.ts';
+import type { Registry, SomeTag } from './component.ts';
 import { idAttribute, idSchema, type IdReference } from './ids.ts';
 import { error, fixWithFmt, seeCatalog, seeGuide, type Issue } from './issue.ts';
 import type { KbNode, Range } from './markdoc.ts';
@@ -66,7 +66,7 @@ export function tagIssues(path: string, text: string, body: KbNode, registry: Re
     }
   };
 
-  const checkContent = (node: KbNode, component: SomeComponent) => {
+  const checkContent = (node: KbNode, component: SomeTag) => {
     if (component.children === undefined) return;
     const content = component.children.extract(node);
     const result = component.children.schema.safeParse(content);
@@ -88,7 +88,7 @@ export function tagIssues(path: string, text: string, body: KbNode, registry: Re
       return;
     }
     let within = inside;
-    let component: SomeComponent | undefined;
+    let component: SomeTag | undefined;
     const before = issues.length;
     if (node.type === 'tag' && node.name !== undefined) {
       const name = node.name;

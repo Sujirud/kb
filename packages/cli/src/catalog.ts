@@ -53,7 +53,7 @@ function page(component: SomeComponent, guide: string | undefined, examples: Exa
   const sections = [`# ${component.name}`, component.summary];
   if (component.fence) sections.push('## Writing it', `Write it as a code fence in the language ${component.name}, \`\`\`${component.name}, which takes no attributes.`);
   else sections.push('## Attributes', attributeTable(component.name, component.attributes));
-  const childTags = Object.entries(component.childTags ?? {});
+  const childTags = component.fence ? [] : Object.entries(component.childTags ?? {});
   if (childTags.length > 0) {
     sections.push('## Child tags', `These tags are used only inside {% ${component.name} %}.`);
     for (const [tag, schema] of childTags) sections.push(`### ${tag}`, attributeTable(tag, schema));

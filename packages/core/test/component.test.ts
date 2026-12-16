@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { createRegistry, z } from '../src/index.ts';
+import { createRegistry, defineFence, z } from '../src/index.ts';
 
 const box = { name: 'box', category: 'text', summary: 'A box.', attributes: z.object({}), toDocument: () => [], render: async () => ({ default: null }) };
 
@@ -16,6 +16,22 @@ describe('createRegistry', () => {
     expect(() => createRegistry({ box: { ...box, files: { src: 'note' } } })).toThrow('components/box/component.ts: files names "src", which is not one of its attributes.');
     expect(() => createRegistry({ box: { ...box, searchAttributes: ['title'] } })).toThrow(
       'components/box/component.ts: searchAttributes names "title", which is not one of its attributes.',
+    );
+  });
+
+  test('keeps a code fence apart from tags, and stops at one that has a part only a tag has', () => {
+    const chart = defineFence({ name: 'chart', category: 'diagram', summary: 'A chart.', toDocument: () => [], render: async () => ({ default: null }) });
+    const registry = createRegistry({ box, chart });
+    expect([...registry.tags.keys()]).toEqual(['box']);
+    expect([...registry.fences.keys()]).toEqual(['chart']);
+    expect(() => createRegistry({ chart: { ...chart, searchText: () => [] } })).toThrow(
+      'components/chart/component.ts: a code fence has no searchText: that is for a component written as a tag.',
+    );
+    expect(() => createRegistry({ chart: { ...chart, attributes: z.object({}) } })).toThrow(
+      'components/chart/component.ts: a code fence has no attributes: that is for a component written as a tag.',
+    );
+    expect(() => createRegistry({ box: { ...box, fence: 'yes' } })).toThrow(
+      'components/box/component.ts: fence must be true; define a component written as a code fence with defineFence.',
     );
   });
 });

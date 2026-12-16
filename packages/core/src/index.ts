@@ -11,9 +11,12 @@ export {
   type ComponentData,
   type ComponentDefinition,
   type DocumentContext,
+  type FenceDefinition,
   type FileKind,
   type Registry,
   type SomeComponent,
+  type SomeFence,
+  type SomeTag,
   type Theme,
   type ViewProps,
 } from './component.ts';

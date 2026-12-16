@@ -3,7 +3,7 @@
  * MiniSearch only when the reader searches: the app imports this module on its own, as @kb/core/search.
  */
 import MiniSearch, { type Options } from 'minisearch';
-import { componentOf, type Registry, type SomeComponent } from './component.ts';
+import { componentOf, type Registry, type SomeTag } from './component.ts';
 import { linkIndex, linkText, resolveLink, type LinkIndex, type WikiLink } from './links.ts';
 import { INLINE, type KbNode } from './markdoc.ts';
 import { titleOf, type NoteSummary } from './note.ts';
@@ -281,7 +281,7 @@ function bodyText(body: KbNode, links: LinkIndex, registry: Registry): { seen: s
   const unseen: string[] = [];
   // A tag whose content does not fit its schemas, which kb check reports, is read as written. Only the content
   // decides, so an attribute kb check reports never lets an answer through.
-  const searchParts = (component: SomeComponent | undefined, node: KbNode): KbNode[][] | undefined => {
+  const searchParts = (component: SomeTag | undefined, node: KbNode): KbNode[][] | undefined => {
     if (component?.searchText === undefined) return undefined;
     if (component.children === undefined) return component.searchText(node.children);
     const content = component.children.schema.safeParse(component.children.extract(node));
@@ -301,7 +301,7 @@ function bodyText(body: KbNode, links: LinkIndex, registry: Registry): { seen: s
         unseen.push(String(a.alt ?? ''));
         return '';
       case 'tag': {
-        const component = componentOf(registry, node);
+        const component = node.name === undefined ? undefined : registry.tags.get(node.name);
         // Read as written, as is the content of a tag kb check reports; a value that is not text, such as a
         // variable, gives none.
         const headings = (component?.searchAttributes ?? []).map((name) => a[name]).filter((value) => typeof value === 'string');

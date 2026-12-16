@@ -68,7 +68,7 @@ async function fileTextIssues(note: Note, text: string, registry: Registry, exis
   const issues: Issue[] = [];
   const lines = text.split('\n');
   for (const { node, component } of componentUses(note.body, registry)) {
-    if (component.checkFiles === undefined) continue;
+    if (component.fence || component.checkFiles === undefined) continue;
     let data;
     try {
       data = componentData(component, node);
