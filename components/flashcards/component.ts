@@ -22,12 +22,19 @@ function readCard(card: KbNode) {
   };
 }
 
+// The text a side may hold: a paragraph, with emphasis, inline code and line breaks.
+const TEXT = new Set(['paragraph', 'text', 'softbreak', 'hardbreak', 'strong', 'em', 's', 'code']);
+const onlyText = (node: KbNode): boolean => TEXT.has(node.type) && node.children.every(onlyText);
+
 /**
- * A side of a card is one paragraph, read as its text: a card is ruled for lines of text, and an exported document
- * puts each side in a cell of a table.
+ * A side of a card is one paragraph of text, read as its inline content: a card is ruled for lines of text, an
+ * exported document puts each side in a cell of a table, and the whole card is a button, which can hold no link.
  */
 const side = (message: string) =>
-  nodesSchema.refine((nodes) => nodes.length === 1 && nodes[0].type === 'paragraph', message).transform(([paragraph]) => paragraph.children);
+  nodesSchema
+    .refine((nodes) => nodes.length === 1 && nodes[0].type === 'paragraph', message)
+    .refine((nodes) => nodes.every(onlyText), 'a side of a {% card %} holds only text, with emphasis or inline code: the whole card turns at a tap, so it holds no link, picture or footnote')
+    .transform(([paragraph]) => paragraph.children);
 
 const cardSchema = z
   .object({
@@ -60,12 +67,7 @@ export default defineComponent({
       .transform(({ cards }) => cards),
   },
   toDocument: ({ children }, context) => [
-    {
-      type: 'table',
-      align: [null, null],
-      head: [[{ type: 'text', text: 'ด้านหน้า' }], [{ type: 'text', text: 'ด้านหลัง' }]],
-      rows: children.map((card) => [context.inline(card.front), context.inline(card.back)]),
-    },
+    { type: 'cards', cards: children.map((card) => ({ front: context.inline(card.front), back: context.inline(card.back) })) },
   ],
   // Search finds a card by its front, and never by its back, which answers it.
   searchText: ({ children }) => children.map((card) => card.front),

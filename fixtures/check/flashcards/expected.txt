@@ -23,11 +23,15 @@ notes/mistakes/index.md:56:1 error component/invalid-content
   See: npx --no kb catalog flashcards
 
 notes/mistakes/index.md:61:1 error component/invalid-content
+  The content of {% flashcards %} does not fit: a side of a {% card %} holds only text, with emphasis or inline code: the whole card turns at a tap, so it holds no link, picture or footnote.
+  See: npx --no kb catalog flashcards
+
+notes/mistakes/index.md:70:1 error component/invalid-content
   The content of {% flashcards %} does not fit: everything in a {% flashcards %} goes inside a {% card %}.
   See: npx --no kb catalog flashcards
 
-notes/mistakes/index.md:71:1 error component/invalid-content
+notes/mistakes/index.md:80:1 error component/invalid-content
   The content of {% flashcards %} does not fit: it needs at least one {% card %}.
   See: npx --no kb catalog flashcards
 
-8 errors, 1 note checked.
+9 errors, 1 note checked.

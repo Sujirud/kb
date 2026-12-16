@@ -58,6 +58,15 @@ summary: s
 {% /flashcards %}
 
 {% flashcards %}
+{% card id="bb0008" %}
+ด้านหน้ามี[ลิงก์](https://example.com)
+{% back %}
+ด้านหลัง
+{% /back %}
+{% /card %}
+{% /flashcards %}
+
+{% flashcards %}
 ข้อความนอกการ์ด
 
 {% card id="bb0007" %}

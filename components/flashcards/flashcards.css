@@ -2,20 +2,21 @@
 
 /*
  * An index card: the side's label sits in a strip above the red line, and each line of text below rests on a
- * ruled line, as it would on paper. Every length is a size times --text-scale, so the text stays on its lines at any
- * size. --base is where the baseline of 20px text falls in a 32px line, and --nudge moves the 13px hint down onto
- * the same line: Bai Jamjuree's ascent is 1em and its descent .25em in every weight, so in a 32px line the baseline
- * of 20px text is 23.5px down and that of 13px text 20.875px. Another font needs both worked out again.
+ * ruled line, as it would on paper. A row is 34px, for 20px text at the line height of 1.7 that all note text has,
+ * and every length is a size times --text-scale, so the text stays on its lines at any size. --base is where the
+ * baseline of 20px text falls in a row, and --nudge moves the 13px hint down onto the same line: Bai Jamjuree's
+ * ascent is 1em and its descent .25em in every weight, so in a 34px line the baseline of 20px text is 24.5px down
+ * and that of 13px text 21.875px. Another font needs both worked out again.
  */
 .flashcard {
-  --row: calc(32px * var(--text-scale));
+  --row: calc(34px * var(--text-scale));
   --head: calc(44px * var(--text-scale));
-  --base: calc(23.5px * var(--text-scale));
+  --base: calc(24.5px * var(--text-scale));
   --nudge: calc(2.625px * var(--text-scale));
   --tint: transparent;
   --red: var(--card-rule);
   --line: var(--card-line);
-  display: grid; align-content: start; justify-items: start; width: 100%;
+  display: grid; grid-template-areas: "side" "face"; align-content: start; justify-items: start; width: 100%;
   min-height: calc(212px * var(--text-scale)); padding: 0 24px 16px;
   border: 1px solid var(--rule-2); border-radius: var(--r-sm); box-shadow: var(--shadow);
   background:
@@ -30,9 +31,13 @@
 @media (hover: hover) { .flashcard:hover { --tint: var(--hover); border-color: var(--ink-2); } }
 .flashcard:active { --tint: var(--press); transform: translateY(1px); }
 
-.flashcard-side { display: flex; align-items: center; height: var(--head); font-size: calc(13px * var(--text-scale)); line-height: 1.2; color: var(--ink-2); }
-.flashcard-text { margin-top: calc(var(--row) - var(--base)); font-size: calc(20px * var(--text-scale)); font-weight: 700; line-height: var(--row); }
-.flashcard.is-turned .flashcard-text { font-weight: 500; }
+.flashcard-side { grid-area: side; display: flex; align-items: center; height: var(--head); font-size: calc(13px * var(--text-scale)); line-height: 1.2; color: var(--ink-2); }
+/* Both sides sit in one cell, each with its hint, and the one that does not show only takes its room. */
+.flashcard-face { grid-area: face; display: grid; align-content: start; justify-items: start; }
+.flashcard-face[aria-hidden="true"] { visibility: hidden; }
+.flashcard-text { margin-top: calc(var(--row) - var(--base)); font-size: calc(20px * var(--text-scale)); line-height: var(--row); }
+.flashcard-text.is-front { font-weight: 700; }
+.flashcard-text.is-back { font-weight: 500; }
 /* Inline code has a font of its own, whose taller line would push the lines below it off the ruled ones. */
 .flashcard-text code { line-height: 1; }
 .flashcard-hint { position: relative; top: var(--nudge); margin-top: var(--row); font-size: calc(13px * var(--text-scale)); line-height: var(--row); color: var(--ink-2); }

@@ -48,6 +48,8 @@ export type DocBlock =
    * explains the answer. A question with one right option takes one answer, and one with more takes every right one.
    */
   | { type: 'choices'; questions: Choice[] }
+  /** Cards to recall, such as flashcards, each with the text of its front and of its back. */
+  | { type: 'cards'; cards: { front: Inline[]; back: Inline[] }[] }
   | { type: 'rule' };
 
 /** One question of a `choices` block. */
@@ -94,6 +96,7 @@ const docBlock: z.ZodType<DocBlock> = z.lazy(() =>
         explain: z.array(docBlock),
       })),
     }),
+    z.strictObject({ type: z.literal('cards'), cards: z.array(z.strictObject({ front: z.array(inline), back: z.array(inline) })) }),
     z.strictObject({ type: z.literal('rule') }),
   ]),
 );
