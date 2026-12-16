@@ -31,21 +31,21 @@ interface SearchDoc {
   summary: string;
   /** The text readers see in the body, which excerpt shows. */
   body: string;
-  /** The source of each component in the body written as a code fence, such as a diagram (see bodyText). */
-  sources: string;
+  /** The text in the body that search finds but readers do not see as written, which excerpt never shows (see bodyText). */
+  unseen: string;
 }
 
 export type SearchIndex = MiniSearch<SearchDoc>;
 
-const WORD_FIELDS = ['title:w', 'aliases:w', 'tags:w', 'summary:w', 'body:w', 'sources:w'];
-const BIGRAM_FIELDS = ['title:b', 'aliases:b', 'tags:b', 'summary:b', 'body:b', 'sources:b'];
+const WORD_FIELDS = ['title:w', 'aliases:w', 'tags:w', 'summary:w', 'body:w', 'unseen:w'];
+const BIGRAM_FIELDS = ['title:b', 'aliases:b', 'tags:b', 'summary:b', 'body:b', 'unseen:b'];
 /**
- * A note's names outweigh its tags and summary, which outweigh its body, the sources in it included, and a bigram
+ * A note's names outweigh its tags and summary, which outweigh its body, its unseen text included, and a bigram
  * weighs half a whole word.
  */
 const BOOST = {
-  'title:w': 8, 'aliases:w': 8, 'tags:w': 4, 'summary:w': 4, 'body:w': 1, 'sources:w': 1,
-  'title:b': 4, 'aliases:b': 4, 'tags:b': 2, 'summary:b': 2, 'body:b': 0.5, 'sources:b': 0.5,
+  'title:w': 8, 'aliases:w': 8, 'tags:w': 4, 'summary:w': 4, 'body:w': 1, 'unseen:w': 1,
+  'title:b': 4, 'aliases:b': 4, 'tags:b': 2, 'summary:b': 2, 'body:b': 0.5, 'unseen:b': 0.5,
 };
 /**
  * Bigrams match a little of nearly every Thai note, so a hit far below the best is noise, not an answer, unless the
@@ -189,7 +189,7 @@ const EXCERPT = 140;
 
 /**
  * The part of a hit's body where the query's words first appear, or its start when only its names, its summary or
- * the sources in its body match, marked as highlight marks it, with "…" where the body goes on before or after.
+ * the unseen text in its body match, marked as highlight marks it, with "…" where the body goes on before or after.
  */
 export function excerpt(index: SearchIndex, path: string, query: string): TextPiece[] {
   const body = canonical(String(index.getStoredFields(path)?.body ?? '')).replace(/\s+/g, ' ').trim();
@@ -271,12 +271,12 @@ function pieces(text: string, ranges: [number, number][]): TextPiece[] {
  * The text readers see in a body, footnotes and the content of tags included; sentences never sit in a tag's
  * attributes. A component's `searchText` gives the parts of its content that count, such as a quiz's questions and
  * options without the marks of the right ones. Inline pieces join without a space, so a Thai word split by emphasis
- * stays one word, and blocks end with a line break. The source of a component written as a code fence, such as a
- * diagram, goes apart, in `sources`: search finds its words, as readers see its labels, but an excerpt never shows
- * it, as readers see what it draws and not its syntax.
+ * stays one word, and blocks end with a line break. Text that readers do not see as written goes apart, in `unseen`:
+ * search finds its words, but an excerpt never shows it. That is the source of a component written as a code fence,
+ * such as a diagram, as readers see its labels in what it draws, but not its syntax.
  */
-function bodyText(body: KbNode, links: LinkIndex, registry: Registry): { body: string; sources: string } {
-  const sources: string[] = [];
+function bodyText(body: KbNode, links: LinkIndex, registry: Registry): { body: string; unseen: string } {
+  const unseen: string[] = [];
   // A tag whose content does not fit its schemas, which kb check reports, is read as written.
   const searchParts = (node: KbNode): KbNode[][] | undefined => {
     const component = componentOf(registry, node);
@@ -296,7 +296,7 @@ function bodyText(body: KbNode, links: LinkIndex, registry: Registry): { body: s
         return String(a.content ?? '');
       case 'fence':
         if (componentOf(registry, node) === undefined) return `${a.content ?? ''}\n`;
-        sources.push(String(a.content ?? ''));
+        unseen.push(String(a.content ?? ''));
         return '';
       case 'image':
         return String(a.alt ?? '');
@@ -318,5 +318,5 @@ function bodyText(body: KbNode, links: LinkIndex, registry: Registry): { body: s
     const inner = node.children.map(read).join('');
     return INLINE.has(node.type) ? inner : `${inner}\n`;
   };
-  return { body: read(body), sources: sources.join('\n') };
+  return { body: read(body), unseen: unseen.join('\n') };
 }
