@@ -20,6 +20,16 @@ const steps = defineComponent({
   render: view,
 });
 const registry = createRegistry({ callout, steps });
+const poll = defineComponent({
+  name: 'poll',
+  category: 'review',
+  summary: 'Questions.',
+  attributes: z.object({}),
+  childTags: { ask: z.object({ id: idSchema, weight: z.int().optional() }) },
+  toDocument: () => [],
+  render: view,
+});
+const withPoll = createRegistry({ poll });
 const model: VaultModel = { files: [], libraries: [], notes: [], registry };
 const lines = (...all: string[]) => `${all.join('\n')}\n`;
 const front = ['---', 'title: T', 'summary: S', '---'];
@@ -195,16 +205,6 @@ describe('format', () => {
   });
 
   test('writes on each tag without an id one that no tag in the vault or the note has, in schema order', () => {
-    const poll = defineComponent({
-      name: 'poll',
-      category: 'review',
-      summary: 'Questions.',
-      attributes: z.object({}),
-      childTags: { ask: z.object({ id: idSchema, weight: z.int().optional() }) },
-      toDocument: () => [],
-      render: view,
-    });
-    const withPoll = createRegistry({ poll });
     const elsewhere = parse('notes/o/index.md', lines(...front, '', '{% poll %}', '{% ask id="aaaaaa" %}', 'x', '{% /ask %}', '{% /poll %}'), withPoll);
     const vault: VaultModel = { ...model, registry: withPoll, notes: [elsewhere] };
     // Draws aaaaaa, which another note has, then bbbbbb, which this note has, then cccccc twice, then dddddd.
@@ -216,6 +216,18 @@ describe('format', () => {
     expect(formatted).toBe(poll3('{% ask id="cccccc" weight=2 %}', '{% ask id="dddddd" %}'));
     expect(format(formatted, vault)).toBe(formatted);
     expect(parse('notes/t/index.md', formatted, withPoll).issues).toEqual([]);
+  });
+
+  test('writes a missing id after the name of a tag whose other attributes it cannot rewrite, which stay as written', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5 / 36);
+    const poll1 = (ask: string) => lines(...front, '', '{% poll %}', ask, 'หนึ่ง', '{% /ask %}', '{% /poll %}');
+    const vault: VaultModel = { ...model, registry: withPoll };
+    for (const ask of ['{% ask hint="x" weight=2 %}', '{% ask weight=$w %}']) {
+      const formatted = format(poll1(ask), vault);
+      expect(formatted).toBe(poll1(ask.replace('{% ask', '{% ask id="aaaaaa"')));
+      expect(format(formatted, vault)).toBe(formatted);
+      expect(parse('notes/t/index.md', formatted, withPoll).issues.map((issue) => issue.rule)).not.toContain('id/missing');
+    }
   });
 });
 

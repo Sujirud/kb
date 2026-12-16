@@ -33,11 +33,18 @@ function formatOnce(normalized: string, model: VaultModel): string {
   const rewrites = new Map<number, { end: number; lines: string[] }>();
   walkTags(body, model.registry, (node, { schema }) => {
     if (node.open === undefined) return;
-    const attributes = withId(node.attributes, idAttribute(schema), taken);
-    const order = attributeOrder(attributes, Object.keys(schema.shape), Object.keys(node.attributes));
-    if (order === undefined) return;
     const { start, end } = node.open;
-    rewrites.set(start, { end, lines: openingTag(lines.slice(start - 1, end), attributes, order) });
+    const written = lines.slice(start - 1, end);
+    const key = idAttribute(schema);
+    const attributes = key === undefined || key in node.attributes ? node.attributes : { ...node.attributes, [key]: newId(taken) };
+    const order = attributeOrder(attributes, Object.keys(schema.shape), Object.keys(node.attributes));
+    if (order !== undefined) {
+      rewrites.set(start, { end, lines: openingTag(written, attributes, order) });
+    } else if (key !== undefined && attributes !== node.attributes) {
+      // An attribute that cannot be written back keeps the tag as written, so the id goes in after its name.
+      const [first, ...rest] = written;
+      rewrites.set(start, { end, lines: [first.replace(/\{%\s*[\w-]+/, (open) => `${open} ${key}=${markdocValue(attributes[key])}`), ...rest] });
+    }
   });
 
   // A blank line before and after each tag at the top level keeps it apart from the Markdown around it.
@@ -86,11 +93,6 @@ export function editTagAttributes(text: string, range: Range, attributes: Record
   const lines = text.split('\n');
   const tag = openingTag(lines.slice(range.start - 1, range.end), attributes, order);
   return [...lines.slice(0, range.start - 1), ...tag, ...lines.slice(range.end)].join('\n');
-}
-
-/** The attributes with a new id in `key`, when the tag has an id attribute and no value in it yet. */
-function withId(attributes: Record<string, unknown>, key: string | undefined, taken: Set<string>): Record<string, unknown> {
-  return key === undefined || key in attributes ? attributes : { ...attributes, [key]: newId(taken) };
 }
 
 /**
