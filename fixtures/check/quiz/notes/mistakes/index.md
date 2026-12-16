@@ -107,4 +107,31 @@ summary: s
 {% /question %}
 {% /quiz %}
 
+{% quiz %}
+{% question id="aa0010" %}
+คำอธิบายที่ว่าง
+
+- [x] หนึ่ง
+- [ ] สอง
+
+{% explain %}
+{% /explain %}
+{% /question %}
+{% /quiz %}
+
+{% quiz %}
+{% question id="aa0011" %}
+คำอธิบายที่มีหัวข้อ
+
+- [x] หนึ่ง
+- [ ] สอง
+
+{% explain %}
+### ขั้นตอน
+
+หนึ่งมาก่อน
+{% /explain %}
+{% /question %}
+{% /quiz %}
+
 [^order]: เชิงอรรถที่ quiz ใส่ไม่ได้

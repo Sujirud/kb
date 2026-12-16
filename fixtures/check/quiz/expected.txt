@@ -27,11 +27,11 @@ notes/mistakes/index.md:61:1 error component/invalid-content
   See: npx --no kb catalog quiz
 
 notes/mistakes/index.md:85:1 error component/invalid-content
-  The content of {% quiz %} does not fit: an option holds no link or footnote, as the whole option is what the reader taps to answer.
+  The content of {% quiz %} does not fit: an option holds no link, as the whole option is what the reader taps to answer.
   See: npx --no kb catalog quiz
 
 notes/mistakes/index.md:90:1 error component/invalid-content
-  The content of {% quiz %} does not fit: a {% quiz %} holds no footnote, as readers see its questions and explanations one at a time: put it in the text before the quiz.
+  The content of {% quiz %} does not fit: a {% quiz %} holds no heading or footnote, as readers see its questions and explanations one at a time: put them in the text before the quiz.
   See: npx --no kb catalog quiz
 
 notes/mistakes/index.md:103:1 error id/missing
@@ -42,4 +42,12 @@ notes/mistakes/index.md:103:1 error component/invalid-content
   The content of {% quiz %} does not fit: each {% question %} needs two options or more, as a list whose items start with [ ] or [x].
   See: npx --no kb catalog quiz
 
-11 errors, 1 note checked.
+notes/mistakes/index.md:111:1 error component/invalid-content
+  The content of {% quiz %} does not fit: each {% explain %} says why the right answer is right; leave it out when there is nothing to say.
+  See: npx --no kb catalog quiz
+
+notes/mistakes/index.md:123:1 error component/invalid-content
+  The content of {% quiz %} does not fit: a {% quiz %} holds no heading or footnote, as readers see its questions and explanations one at a time: put them in the text before the quiz.
+  See: npx --no kb catalog quiz
+
+13 errors, 1 note checked.
