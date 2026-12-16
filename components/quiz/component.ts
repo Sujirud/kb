@@ -1,4 +1,4 @@
-import { defineComponent, idSchema, isTag, nodesSchema, strayParts, straySchema, z, type KbNode, type Range } from '@kb/core';
+import { defineComponent, idSchema, isTag, nodesSchema, someNode, strayParts, straySchema, z, type KbNode, type Range } from '@kb/core';
 
 /** An answer to choose, from an item of the question's list; `correct` when it starts with [x]. */
 export interface Option {
@@ -56,21 +56,29 @@ function readQuestion(question: KbNode) {
   };
 }
 
+// An option is what the reader taps to answer, so a link in it could not be reached on its own. A footnote would be
+// numbered where the reader may not see it yet, as a quiz shows its questions and explanations one at a time.
+const isLinkOrFootnote = (node: KbNode) => node.type === 'link' || node.type === 'wikilink' || node.type === 'footnote-ref';
+const isFootnote = (node: KbNode) => node.type === 'footnote-ref';
+const NO_FOOTNOTE = 'a {% quiz %} holds no footnote, as readers see its questions and explanations one at a time: put it in the text before the quiz';
+
 const optionSchema = z.object({
   correct: z.boolean({ error: 'every option starts with [ ] or [x], as in "- [x] the right answer"' }),
-  content: nodesSchema.min(1, 'every option has its text after the [ ] or [x]'),
+  content: nodesSchema
+    .min(1, 'every option has its text after the [ ] or [x]')
+    .refine((content) => !someNode(content, isLinkOrFootnote), 'an option holds no link or footnote, as the whole option is what the reader taps to answer'),
 });
 
 const questionSchema = z
   .object({
     stray: straySchema('a {% question %} holds the question, then its list of options, then one {% explain %} at most'),
     id: z.string().optional(),
-    prompt: nodesSchema.min(1, 'each {% question %} starts with the question, before its options'),
+    prompt: nodesSchema.min(1, 'each {% question %} starts with the question, before its options').refine((prompt) => !someNode(prompt, isFootnote), NO_FOOTNOTE),
     options: z
       .array(optionSchema)
       .min(2, 'each {% question %} needs two options or more, as a list whose items start with [ ] or [x]')
       .refine((options) => options.some((option) => option.correct), 'each {% question %} needs at least one option marked [x], a right answer'),
-    explain: nodesSchema.optional(),
+    explain: nodesSchema.refine((explain) => !someNode(explain, isFootnote), NO_FOOTNOTE).optional(),
   })
   .transform(({ stray, ...question }): Question => question);
 

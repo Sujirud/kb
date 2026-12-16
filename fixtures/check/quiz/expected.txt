@@ -26,4 +26,12 @@ notes/mistakes/index.md:61:1 error component/invalid-content
   The content of {% quiz %} does not fit: every option has its text after the [ ] or [x].
   See: npx --no kb catalog quiz
 
-7 errors, 1 note checked.
+notes/mistakes/index.md:85:1 error component/invalid-content
+  The content of {% quiz %} does not fit: an option holds no link or footnote, as the whole option is what the reader taps to answer.
+  See: npx --no kb catalog quiz
+
+notes/mistakes/index.md:90:1 error component/invalid-content
+  The content of {% quiz %} does not fit: a {% quiz %} holds no footnote, as readers see its questions and explanations one at a time: put it in the text before the quiz.
+  See: npx --no kb catalog quiz
+
+9 errors, 1 note checked.

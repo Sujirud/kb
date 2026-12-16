@@ -15,7 +15,8 @@
 - With one `[x]`, the reader answers with one tap and sees the answer at once. With two or more, the reader ticks every option they think is right and then checks, and the page says "เลือกทุกข้อที่ถูก" under the question. An answer counts as right only when it ticks every right option and no other.
 - `{% explain %}` says why the right answer is right, in a sentence or two. Readers see it after they answer, right or wrong, so it can also say why a tempting wrong option is wrong. Search never finds a note by it, since it gives the answer away, so anything the reader should be able to look up belongs in the note's text.
 - The reader sees one question at a time and moves between them, and at the end sees how many were right. Keep a quiz to about five questions; a longer one belongs in parts, each after the section it asks about.
-- A question and its options may have emphasis, inline code and `[[...]]` links. A question may hold a code block or a picture before its options.
+- A question may have emphasis, inline code and `[[...]]` links, and may hold a code block or a picture before its options. An option has emphasis and inline code but no link, since the whole option is what the reader taps to answer.
+- A quiz holds no footnote, since readers see its questions and explanations one at a time: put the footnote in the text before the quiz.
 - Leave `id` out of a new question: `npx --no kb fmt` writes one. Keep the id of a question you edit, however much its words change, and never copy an id from an example or another question.
 
 ## On paper
@@ -26,6 +27,7 @@ Nothing responds to a tap on paper, so write each question to read on its own th
 
 - An option without `[ ]` or `[x]`, or a list of options with no `[x]` at all.
 - Text after the list of options that is not inside `{% explain %}`, or two `{% explain %}` in one question.
+- A link in an option, or a footnote anywhere in a quiz.
 - A question, a paragraph or a list written straight inside `{% quiz %}`, outside a `{% question %}`.
 - A question with only one option.
 - Options that give the answer away: one much longer or more exact than the rest, or "all of the above".

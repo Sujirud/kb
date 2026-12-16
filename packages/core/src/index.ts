@@ -17,7 +17,7 @@ export {
   type Theme,
   type ViewProps,
 } from './component.ts';
-export { isTag, nodesSchema, strayParts, straySchema } from './content.ts';
+export { isTag, nodesSchema, someNode, strayParts, straySchema } from './content.ts';
 export { DataError, parseData } from './data.ts';
 export { toDocBlocks, type DocBlock, type Inline } from './document.ts';
 export { noteFolder, type FileReference } from './files.ts';

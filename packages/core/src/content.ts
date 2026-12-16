@@ -8,6 +8,11 @@ export function isTag(node: KbNode, name: string): boolean {
   return node.type === 'tag' && node.name === name;
 }
 
+/** Whether any of the nodes, or any node inside one, passes the test, such as a link inside an option. */
+export function someNode(nodes: KbNode[], test: (node: KbNode) => boolean): boolean {
+  return nodes.some((node) => test(node) || someNode(node.children, test));
+}
+
 /** Nodes of the note that the content passes on as they are, for the view to render. */
 export const nodesSchema = z.array(z.custom<KbNode>());
 

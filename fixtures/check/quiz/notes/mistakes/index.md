@@ -76,3 +76,27 @@ summary: s
 {% /explain %}
 {% /question %}
 {% /quiz %}
+
+{% quiz %}
+{% question id="aa0008" %}
+ตัวเลือกที่มีลิงก์
+
+- [x] หนึ่ง
+- [ ] [สอง](https://example.com)
+{% /question %}
+{% /quiz %}
+
+{% quiz %}
+{% question id="aa0009" %}
+คำอธิบายที่มีเชิงอรรถ
+
+- [x] หนึ่ง
+- [ ] สอง
+
+{% explain %}
+เพราะหนึ่งมาก่อน[^order]
+{% /explain %}
+{% /question %}
+{% /quiz %}
+
+[^order]: เชิงอรรถที่ quiz ใส่ไม่ได้

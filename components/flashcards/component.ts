@@ -1,4 +1,4 @@
-import { defineComponent, idSchema, isTag, nodesSchema, strayParts, straySchema, z, type KbNode } from '@kb/core';
+import { defineComponent, idSchema, isTag, nodesSchema, someNode, strayParts, straySchema, z, type KbNode } from '@kb/core';
 
 export interface Card {
   /** Missing only until kb fmt writes it, which kb check asks for. */
@@ -24,7 +24,6 @@ function readCard(card: KbNode) {
 
 // The text a side may hold: a paragraph, with emphasis, inline code and line breaks.
 const TEXT = new Set(['paragraph', 'text', 'softbreak', 'hardbreak', 'strong', 'em', 's', 'code']);
-const onlyText = (node: KbNode): boolean => TEXT.has(node.type) && node.children.every(onlyText);
 
 /**
  * A side of a card is one paragraph of text, read as its inline content: a card is ruled for lines of text, an
@@ -33,7 +32,7 @@ const onlyText = (node: KbNode): boolean => TEXT.has(node.type) && node.children
 const side = (message: string) =>
   nodesSchema
     .refine((nodes) => nodes.length === 1 && nodes[0].type === 'paragraph', message)
-    .refine((nodes) => nodes.every(onlyText), 'a side of a {% card %} holds only text, with emphasis or inline code: the whole card turns at a tap, so it holds no link, picture or footnote')
+    .refine((nodes) => !someNode(nodes, (node) => !TEXT.has(node.type)), 'a side of a {% card %} holds only text, with emphasis or inline code: the whole card turns at a tap, so it holds no link, picture or footnote')
     .transform(([paragraph]) => paragraph.children);
 
 const cardSchema = z
