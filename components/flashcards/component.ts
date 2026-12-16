@@ -69,6 +69,6 @@ export default defineComponent({
     { type: 'cards', cards: children.map((card) => ({ front: context.inline(card.front), back: context.inline(card.back) })) },
   ],
   // Search finds a card by its front, and never by its back, which answers it.
-  searchText: ({ children }) => children.map((card) => card.front),
+  searchText: (cards) => cards.map((card) => card.front),
   render: () => import('./Flashcards.tsx'),
 });

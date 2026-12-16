@@ -3,13 +3,12 @@
  * MiniSearch only when the reader searches: the app imports this module on its own, as @kb/core/search.
  */
 import MiniSearch, { type Options } from 'minisearch';
-import { componentData, componentOf, type Registry } from './component.ts';
+import { componentOf, type Registry } from './component.ts';
 import { linkIndex, linkText, resolveLink, type LinkIndex, type WikiLink } from './links.ts';
 import { INLINE, type KbNode } from './markdoc.ts';
 import { titleOf, type NoteSummary } from './note.ts';
-import { z } from './zod.ts';
 
-/** A note as the index reads it: its frontmatter and the body readers see. */
+/** A note as the index reads it: its frontmatter and its body. */
 export type SearchableNote = NoteSummary & { body: KbNode };
 
 /** A note that a search finds. */
@@ -29,23 +28,23 @@ interface SearchDoc {
   aliases: string;
   tags: string;
   summary: string;
-  /** The text readers see in the body, which excerpt shows. */
-  body: string;
-  /** The text in the body that search finds but readers do not see as written, which excerpt never shows (see bodyText). */
+  /** The text in the body that readers see, which excerpt shows (see bodyText). */
+  seen: string;
+  /** The text in the body that search finds but readers do not see as written, which excerpt never shows. */
   unseen: string;
 }
 
 export type SearchIndex = MiniSearch<SearchDoc>;
 
-const WORD_FIELDS = ['title:w', 'aliases:w', 'tags:w', 'summary:w', 'body:w', 'unseen:w'];
-const BIGRAM_FIELDS = ['title:b', 'aliases:b', 'tags:b', 'summary:b', 'body:b', 'unseen:b'];
+const WORD_FIELDS = ['title:w', 'aliases:w', 'tags:w', 'summary:w', 'seen:w', 'unseen:w'];
+const BIGRAM_FIELDS = ['title:b', 'aliases:b', 'tags:b', 'summary:b', 'seen:b', 'unseen:b'];
 /**
- * A note's names outweigh its tags and summary, which outweigh its body, its unseen text included, and a bigram
+ * A note's names outweigh its tags and summary, which outweigh the text in its body, seen or unseen, and a bigram
  * weighs half a whole word.
  */
 const BOOST = {
-  'title:w': 8, 'aliases:w': 8, 'tags:w': 4, 'summary:w': 4, 'body:w': 1, 'unseen:w': 1,
-  'title:b': 4, 'aliases:b': 4, 'tags:b': 2, 'summary:b': 2, 'body:b': 0.5, 'unseen:b': 0.5,
+  'title:w': 8, 'aliases:w': 8, 'tags:w': 4, 'summary:w': 4, 'seen:w': 1, 'unseen:w': 1,
+  'title:b': 4, 'aliases:b': 4, 'tags:b': 2, 'summary:b': 2, 'seen:b': 0.5, 'unseen:b': 0.5,
 };
 /**
  * Bigrams match a little of nearly every Thai note, so a hit far below the best is noise, not an answer, unless the
@@ -107,16 +106,16 @@ function bigrams(text: string): string[] {
 const OPTIONS: Options<SearchDoc> = {
   idField: 'path',
   fields: [...WORD_FIELDS, ...BIGRAM_FIELDS],
-  // The body's text goes with the index, so the app can show where a hit's words are without loading the note.
-  storeFields: ['slug', 'title', 'tags', 'summary', 'body'],
+  // The text readers see goes with the index, so the app can show where a hit's words are without loading the note.
+  storeFields: ['slug', 'title', 'tags', 'summary', 'seen'],
   extractField: (doc, field) => doc[field.split(':')[0] as keyof SearchDoc],
   tokenize: (text, field) => (field?.endsWith(':b') ? bigrams(normalize(text)) : words(normalize(text))),
 };
 
 /**
  * The index of the notes, which JSON.stringify writes as the text loadIndex reads. The registry says which code
- * fences are components, whose source the index keeps apart from the body, and which tags read only the parts of
- * their content that their component's searchText gives (see bodyText).
+ * fences are components, whose source the index keeps apart from the text readers see, and which tags read only
+ * the parts of their content that their component's searchText gives (see bodyText).
  */
 export function buildIndex(notes: SearchableNote[], registry: Registry): SearchIndex {
   const links = linkIndex(notes);
@@ -188,23 +187,23 @@ const LEAD = 30;
 const EXCERPT = 140;
 
 /**
- * The part of a hit's body where the query's words first appear, or its start when only its names, its summary or
- * the unseen text in its body match, marked as highlight marks it, with "…" where the body goes on before or after.
+ * The part of the text a hit's readers see where the query's words first appear, or its start when only its
+ * names, its summary or its unseen text match, marked as highlight marks it, with "…" where the text goes on.
  */
 export function excerpt(index: SearchIndex, path: string, query: string): TextPiece[] {
-  const body = canonical(String(index.getStoredFields(path)?.body ?? '')).replace(/\s+/g, ' ').trim();
+  const seen = canonical(String(index.getStoredFields(path)?.seen ?? '')).replace(/\s+/g, ' ').trim();
   // Cuts fall where a word starts, which in Thai only the segmenter knows, as Thai has no spaces between words.
-  const segments = segmenter.segment(body);
-  const first = matches(body, query)[0]?.[0] ?? 0;
+  const segments = segmenter.segment(seen);
+  const first = matches(seen, query)[0]?.[0] ?? 0;
   const start = first > LEAD ? segments.containing(first - LEAD)!.index : 0;
-  const cut = start + EXCERPT < body.length ? segments.containing(start + EXCERPT)!.index : body.length;
+  const cut = start + EXCERPT < seen.length ? segments.containing(start + EXCERPT)!.index : seen.length;
   // One word longer than an excerpt, such as a long URL, is cut where it must be.
   const end = cut > start ? cut : start + EXCERPT;
-  const part = body.slice(start, end).trim();
+  const part = seen.slice(start, end).trim();
   return [
     ...(start > 0 ? [{ text: '…', match: false }] : []),
     ...pieces(part, matches(part, query)),
-    ...(end < body.length ? [{ text: '…', match: false }] : []),
+    ...(end < seen.length ? [{ text: '…', match: false }] : []),
   ];
 }
 
@@ -268,26 +267,25 @@ function pieces(text: string, ranges: [number, number][]): TextPiece[] {
 }
 
 /**
- * The text readers see in a body, footnotes and the content of tags included; sentences never sit in a tag's
- * attributes. A component's `searchText` gives the parts of its content that count, such as a quiz's questions and
- * options without the marks of the right ones. Inline pieces join without a space, so a Thai word split by emphasis
- * stays one word, and blocks end with a line break. Text that readers do not see as written goes apart, in `unseen`:
- * search finds its words, but an excerpt never shows it. That is the source of a component written as a code fence,
- * such as a diagram, as readers see its labels in what it draws, but not its syntax, and the alt text of a picture,
- * which shows only to a screen reader or in place of a picture that does not load.
+ * The text in a body, apart as readers see it or not. `seen` holds text, footnotes and the content of tags, as
+ * sentences never sit in a tag's attributes. A component's `searchText` gives the parts of its content that count,
+ * such as a quiz's questions and options without the marks of the right ones. Inline pieces join without a space,
+ * so a Thai word split by emphasis stays one word, and blocks end with a line break. Text that readers do not see
+ * as written goes apart, in `unseen`: search finds its words, but an excerpt never shows it. That is the source of a
+ * component written as a code fence, such as a diagram, as readers see its labels in what it draws, but not its
+ * syntax, and the alt text of a picture, which shows only to a screen reader or in place of a picture that does not
+ * load.
  */
-function bodyText(body: KbNode, links: LinkIndex, registry: Registry): { body: string; unseen: string } {
+function bodyText(body: KbNode, links: LinkIndex, registry: Registry): { seen: string; unseen: string } {
   const unseen: string[] = [];
-  // A tag whose content does not fit its schemas, which kb check reports, is read as written.
+  // A tag whose content does not fit its schemas, which kb check reports, is read as written. Only the content
+  // decides, so an attribute kb check reports never lets an answer through.
   const searchParts = (node: KbNode): KbNode[][] | undefined => {
     const component = componentOf(registry, node);
     if (component?.searchText === undefined) return undefined;
-    try {
-      return component.searchText(componentData(component, node));
-    } catch (thrown) {
-      if (thrown instanceof z.ZodError) return undefined;
-      throw thrown;
-    }
+    if (component.children === undefined) return component.searchText(node.children);
+    const content = component.children.schema.safeParse(component.children.extract(node));
+    return content.success ? component.searchText(content.data) : undefined;
   };
   const read = (node: KbNode): string => {
     const a = node.attributes;
@@ -320,5 +318,5 @@ function bodyText(body: KbNode, links: LinkIndex, registry: Registry): { body: s
     const inner = node.children.map(read).join('');
     return INLINE.has(node.type) ? inner : `${inner}\n`;
   };
-  return { body: read(body), unseen: unseen.join('\n') };
+  return { seen: read(body), unseen: unseen.join('\n') };
 }

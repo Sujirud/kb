@@ -9,9 +9,9 @@ const reveal = defineComponent({
   name: 'reveal',
   category: 'review',
   summary: 'A question and its answer.',
-  attributes: z.object({}),
+  attributes: z.object({ level: z.int().optional() }),
   children: { extract: (node) => node.children, schema: z.array(z.custom<KbNode>()).min(2, 'it needs a question and an answer') },
-  searchText: ({ children }) => [children.slice(0, 1)],
+  searchText: (content) => [content.slice(0, 1)],
   toDocument: () => [],
   render: async () => ({ default: null }),
 });
@@ -198,9 +198,13 @@ describe('excerpt', () => {
     expect(search(asked, 'ยืนยัน')).toEqual([]);
   });
 
-  test('reads a component whose content does not fit its schemas as written', () => {
+  test('reads a component whose content does not fit its schemas as written, judging by its content alone', () => {
     const unfinished = buildIndex([note('net/tcp', 'TCP', '{% reveal %}\nเพื่อยืนยันเลขลำดับ\n{% /reveal %}')], registry);
     expect(search(unfinished, 'ยืนยัน').map((hit) => hit.slug)).toEqual(['tcp']);
+    // Only the content decides: a wrong attribute, which kb check reports, never lets the answer through.
+    const misnamed = buildIndex([note('net/tcp', 'TCP', '{% reveal level="สอง" %}\nทำไมต้องมี ACK\n\nเพื่อยืนยันเลขลำดับ\n{% /reveal %}')], registry);
+    expect(search(misnamed, 'ack').map((hit) => hit.slug)).toEqual(['tcp']);
+    expect(search(misnamed, 'ยืนยัน')).toEqual([]);
   });
 
   test('shows code that readers see as code', () => {

@@ -61,29 +61,29 @@ function readQuestion(question: KbNode) {
 // and explanations one at a time.
 const isLink = (node: KbNode) => node.type === 'link' || node.type === 'wikilink';
 const isHeadingOrFootnote = (node: KbNode) => node.type === 'heading' || node.type === 'footnote-ref';
-const unseen = (nodes: KbNode[]) => !someNode(nodes, isHeadingOrFootnote);
-const UNSEEN = 'a {% quiz %} holds no heading or footnote, as readers see its questions and explanations one at a time: put them in the text before the quiz';
+const noHeadingOrFootnote = (nodes: KbNode[]) => !someNode(nodes, isHeadingOrFootnote);
+const NO_HEADING_OR_FOOTNOTE = 'a {% quiz %} holds no heading or footnote, as readers see its questions and explanations one at a time: put them in the text before the quiz';
 
 const optionSchema = z.object({
   correct: z.boolean({ error: 'every option starts with [ ] or [x], as in "- [x] the right answer"' }),
   content: nodesSchema
     .min(1, 'every option has its text after the [ ] or [x]')
     .refine((content) => !someNode(content, isLink), 'an option holds no link, as the whole option is what the reader taps to answer')
-    .refine(unseen, UNSEEN),
+    .refine(noHeadingOrFootnote, NO_HEADING_OR_FOOTNOTE),
 });
 
 const questionSchema = z
   .object({
     stray: straySchema('a {% question %} holds the question, then its list of options, then one {% explain %} at most'),
     id: z.string().optional(),
-    prompt: nodesSchema.min(1, 'each {% question %} starts with the question, before its options').refine(unseen, UNSEEN),
+    prompt: nodesSchema.min(1, 'each {% question %} starts with the question, before its options').refine(noHeadingOrFootnote, NO_HEADING_OR_FOOTNOTE),
     options: z
       .array(optionSchema)
       .min(2, 'each {% question %} needs two options or more, as a list whose items start with [ ] or [x]')
       .refine((options) => options.some((option) => option.correct), 'each {% question %} needs at least one option marked [x], a right answer'),
     explain: nodesSchema
       .min(1, 'each {% explain %} says why the right answer is right; leave it out when there is nothing to say')
-      .refine(unseen, UNSEEN)
+      .refine(noHeadingOrFootnote, NO_HEADING_OR_FOOTNOTE)
       .optional(),
   })
   .transform(({ stray, ...question }): Question => question);
@@ -121,6 +121,6 @@ export default defineComponent({
   ],
   // Search finds a quiz by its questions and options, without the marks of the right ones, and never by its
   // explanations, which give the answers away.
-  searchText: ({ children }) => children.flatMap((question) => [question.prompt, ...question.options.map((option) => option.content)]),
+  searchText: (questions) => questions.flatMap((question) => [question.prompt, ...question.options.map((option) => option.content)]),
   render: () => import('./Quiz.tsx'),
 });

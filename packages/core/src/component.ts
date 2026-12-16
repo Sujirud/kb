@@ -86,9 +86,10 @@ export interface ComponentDefinition<A extends z.ZodObject = z.ZodObject, C = Kb
   toDocument(data: ComponentData<z.output<A>, C>, context: DocumentContext): DocBlock[];
   /**
    * The parts of the content that search reads, each as a block of its own, for content that holds syntax readers
-   * never see or answers they see only once they answer. Without it, search reads the tag's content as written.
+   * never see or answers they see only once they answer. Without it, or for content that does not fit the schema,
+   * search reads the tag's content as written. It gets the content alone, as attributes hold no text to search.
    */
-  searchText?(data: ComponentData<z.output<A>, C>): KbNode[][];
+  searchText?(content: C): KbNode[][];
   /** Loads the view the app shows. Only the app calls it: Node cannot load the .tsx file it imports. */
   render(): Promise<{ default: unknown }>;
 }
