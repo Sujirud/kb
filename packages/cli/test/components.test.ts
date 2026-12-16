@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadRegistry, NodeVault, readExamples, readGuide, type Example } from '@kb/app/node';
 import { linkIndex, loadVault, toDocBlocks, validate, type Issue, type Vault } from '@kb/core';
+import { buildIndex } from '@kb/core/search';
 import { describe, expect, test } from 'vitest';
 
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
@@ -15,7 +16,7 @@ describe.each([
   ['this repository', repo],
   ['fixtures/check/components', path.join(repo, 'fixtures/check/components')],
 ])('the components of %s', (_label, root) => {
-  test('each has a guide and two examples or more, and each example passes kb check and gives document blocks', async () => {
+  test('each has a guide and two examples or more, and each example passes kb check and gives document blocks and search text', async () => {
     const registry = await loadRegistry(root);
     for (const name of registry.components.keys()) {
       expect(await readGuide(root, name), `components/${name}/guide.md`).toBeDefined();
@@ -27,6 +28,8 @@ describe.each([
         expect(validate(model).map((issue) => reported(issue, name, example)), where).toEqual([]);
         const [note] = model.notes;
         expect(() => toDocBlocks(note.body.children, registry, linkIndex([note]), note.footnotes), where).not.toThrow();
+        // A component's search hooks run for every note in the index, so one that throws would break search everywhere.
+        expect(() => buildIndex(model.notes, registry), where).not.toThrow();
       }
     }
   });
