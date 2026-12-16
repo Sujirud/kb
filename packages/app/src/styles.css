@@ -196,6 +196,14 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 /* a figure, such as a diagram, in a frame */
 .figure-box { margin-inline: 0; border-radius: var(--r); background: var(--card); border: 1px solid var(--rule); box-shadow: var(--shadow); padding: 20px; }
 
+/* a tray for something the reader works through one part at a time, such as a quiz: a kicker and a count on top */
+.tray { border-radius: var(--r-lg); background: var(--tray); padding: 20px; }
+.tray > * { margin: 0; }
+.tray > * + * { margin-top: 12px; }
+.tray-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.tray-count { font-family: var(--font-mono); font-size: calc(var(--fs-caption) * var(--text-scale)); color: var(--ink-2); }
+.tray .btn { font-size: calc(var(--fs-small) * var(--text-scale)); }
+
 /* something loading, always with words for what it is */
 .spin { display: inline-block; flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--rule-2); border-top-color: var(--pen); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -310,7 +318,7 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
   .note-grid { padding: 8px 20px 96px; }
   /* Only a code block that spans the column can reach the screen's edges; one in a list or a box stays inside it. */
   .prose > pre { margin-inline: -20px; border-radius: 0; }
-  .figure-box { padding: 16px; }
+  .figure-box, .tray { padding: 16px; }
   .home { padding: 16px 20px 96px; }
   .home-title { font-size: 32px; }
   .topic { margin-top: 44px; }

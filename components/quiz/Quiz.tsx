@@ -69,10 +69,10 @@ export default function Quiz({ data: { children: questions }, markdown }: ViewPr
   const right = answer.shown && isRight(question, answer);
 
   return (
-    <section className="quiz" aria-label="แบบทดสอบ">
-      <div className="quiz-head">
+    <section className="quiz tray" aria-label="แบบทดสอบ">
+      <div className="tray-head">
         <p className="kicker">แบบทดสอบ</p>
-        {count > 1 && <span className="quiz-count">{at + 1} / {count}</span>}
+        {count > 1 && <span className="tray-count">{at + 1} / {count}</span>}
       </div>
       {/* Moving to another question reads it out, as turning a card does. */}
       <div className="quiz-prompt" aria-live="polite">{markdown(question.prompt)}</div>

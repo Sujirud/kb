@@ -1,9 +1,4 @@
-/* A tray that shows one question at a time. */
-.quiz { border-radius: var(--r-lg); background: var(--tray); padding: 20px; }
-.quiz > * { margin: 0; }
-.quiz > * + * { margin-top: 12px; }
-.quiz-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.quiz-count { font-family: var(--font-mono); font-size: calc(var(--fs-caption) * var(--text-scale)); color: var(--ink-2); }
+/* One question at a time, in a tray (see styles.css). */
 .quiz .quiz-prompt { margin-top: 4px; font-size: calc(19px * var(--text-scale)); font-weight: 700; line-height: 1.7; }
 .quiz-prompt > *, .quiz-explain > * { margin: 0; }
 .quiz-prompt > * + *, .quiz-explain > * + * { margin-top: .6em; }
@@ -48,7 +43,6 @@
 .is-correct .quiz-verdict, .is-missed .quiz-verdict { color: var(--ok); }
 .is-wrong .quiz-verdict { color: var(--bad); }
 
-.quiz .btn { font-size: calc(var(--fs-small) * var(--text-scale)); }
 .quiz-result { font-weight: 700; }
 .quiz-result:focus { outline: none; }
 .quiz .quiz-result:empty { margin: 0; }
@@ -59,7 +53,3 @@
 .quiz .quiz-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; }
 .quiz-end { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 .quiz-score { font-weight: 700; }
-
-@media (max-width: 640px) {
-  .quiz { padding: 16px; }
-}

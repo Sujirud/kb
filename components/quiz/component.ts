@@ -1,10 +1,9 @@
-import { defineComponent, idSchema, z, type KbNode, type Range } from '@kb/core';
+import { defineComponent, idSchema, isTag, nodesSchema, strayParts, straySchema, z, type KbNode, type Range } from '@kb/core';
 
 /** An answer to choose, from an item of the question's list; `correct` when it starts with [x]. */
 export interface Option {
   correct: boolean;
   content: KbNode[];
-  loc: Range;
 }
 
 export interface Question {
@@ -14,10 +13,8 @@ export interface Question {
   prompt: KbNode[];
   options: Option[];
   explain?: KbNode[];
-  loc: Range;
 }
 
-const isTag = (node: KbNode, name: string) => node.type === 'tag' && node.name === name;
 const MARK = /^\[([ xX])\](?:[ \t]+|$)/;
 
 /** The [ ] or [x] at the start of a list item, as written, if it has one. */
@@ -55,32 +52,25 @@ function readQuestion(question: KbNode) {
     options: at === -1 ? [] : rest[at].children.map(readOption),
     explain: explains[0]?.children,
     loc: question.loc,
-    stray: [...(at === -1 ? [] : rest.slice(at + 1)), ...explains.slice(1)].map(({ loc }) => ({ loc })),
+    stray: strayParts([...(at === -1 ? [] : rest.slice(at + 1)), ...explains.slice(1)]),
   };
 }
 
-const nodes = z.array(z.custom<KbNode>());
-const range = z.object({ start: z.number(), end: z.number() });
-/** Content where none belongs, each part reported at its own line; checked first, since the rest is read around it. */
-const stray = (message: string) => z.array(z.never({ error: message }));
-
 const optionSchema = z.object({
   correct: z.boolean({ error: 'every option starts with [ ] or [x], as in "- [x] the right answer"' }),
-  content: nodes.min(1, 'every option has its text after the [ ] or [x]'),
-  loc: range,
+  content: nodesSchema.min(1, 'every option has its text after the [ ] or [x]'),
 });
 
 const questionSchema = z
   .object({
-    stray: stray('a {% question %} holds the question, then its list of options, then one {% explain %} at most'),
+    stray: straySchema('a {% question %} holds the question, then its list of options, then one {% explain %} at most'),
     id: z.string().optional(),
-    prompt: nodes.min(1, 'each {% question %} starts with the question, before its options'),
+    prompt: nodesSchema.min(1, 'each {% question %} starts with the question, before its options'),
     options: z
       .array(optionSchema)
       .min(2, 'each {% question %} needs two options or more, as a list whose items start with [ ] or [x]')
       .refine((options) => options.some((option) => option.correct), 'each {% question %} needs at least one option marked [x], a right answer'),
-    explain: nodes.optional(),
-    loc: range,
+    explain: nodesSchema.optional(),
   })
   .transform(({ stray, ...question }): Question => question);
 
@@ -96,11 +86,11 @@ export default defineComponent({
   children: {
     extract: (quiz) => ({
       questions: quiz.children.filter((node) => isTag(node, 'question')).map(readQuestion),
-      stray: quiz.children.filter((node) => !isTag(node, 'question')).map(({ loc }) => ({ loc })),
+      stray: strayParts(quiz.children.filter((node) => !isTag(node, 'question'))),
     }),
     schema: z
       .object({
-        stray: stray('everything in a {% quiz %} goes inside a {% question %}'),
+        stray: straySchema('everything in a {% quiz %} goes inside a {% question %}'),
         questions: z.array(questionSchema).min(1, 'it needs at least one {% question %}'),
       })
       .transform(({ questions }) => questions),
