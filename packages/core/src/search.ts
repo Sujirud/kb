@@ -3,7 +3,7 @@
  * MiniSearch only when the reader searches: the app imports this module on its own, as @kb/core/search.
  */
 import MiniSearch, { type Options } from 'minisearch';
-import { componentOf, type Registry, type SomeTag } from './component.ts';
+import { componentOf, tagContent, type Registry, type SomeTag } from './component.ts';
 import { linkIndex, linkText, resolveLink, type LinkIndex, type WikiLink } from './links.ts';
 import { INLINE, type KbNode } from './markdoc.ts';
 import { titleOf, type NoteSummary } from './note.ts';
@@ -283,8 +283,7 @@ function bodyText(body: KbNode, links: LinkIndex, registry: Registry): { seen: s
   // decides, so an attribute kb check reports never lets an answer through.
   const searchParts = (component: SomeTag | undefined, node: KbNode): KbNode[][] | undefined => {
     if (component?.searchText === undefined) return undefined;
-    if (component.children === undefined) return component.searchText(node.children);
-    const content = component.children.schema.safeParse(component.children.extract(node));
+    const content = tagContent(component, node);
     return content.success ? component.searchText(content.data) : undefined;
   };
   const read = (node: KbNode): string => {

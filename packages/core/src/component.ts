@@ -236,10 +236,22 @@ export function componentUses(body: KbNode, registry: Registry): { node: KbNode;
   return uses;
 }
 
-/** Reads a component's tag or fence with its schemas; throws when the attributes or the extracted content do not fit them. */
+/** Reads a component's tag or fence with its schemas; throws when the attributes or the content do not fit them. */
 export function componentData(definition: SomeComponent, node: KbNode): ComponentData<Record<string, unknown>, unknown> {
   if (definition.fence) return { attributes: {}, children: String(node.attributes.content ?? '').replace(/\n$/, '') };
   const attributes = definition.attributes.parse(node.attributes);
-  const children = definition.children ? definition.children.schema.parse(definition.children.extract(node)) : node.children;
-  return { attributes, children };
+  const content = tagContent(definition, node);
+  if (!content.success) throw content.error;
+  return { attributes, children: content.data };
+}
+
+/**
+ * A tag's content as its component reads it, whatever its attributes: what `children.extract` gives, checked
+ * against `children.schema`, or the tag's child nodes when the component reads no structure from them. `extracted`
+ * is what the schema checked, which the path of a problem leads into.
+ */
+export function tagContent(definition: SomeTag, node: KbNode): z.ZodSafeParseResult<unknown> & { extracted: unknown } {
+  if (definition.children === undefined) return { success: true, data: node.children, extracted: node.children };
+  const extracted = definition.children.extract(node);
+  return { ...definition.children.schema.safeParse(extracted), extracted };
 }

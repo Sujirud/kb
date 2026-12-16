@@ -1,6 +1,6 @@
 import { z } from './zod.ts';
 import { attributeInfo } from './attributes.ts';
-import type { Registry, SomeTag } from './component.ts';
+import { tagContent, type Registry, type SomeTag } from './component.ts';
 import { idAttribute, idSchema, type IdReference } from './ids.ts';
 import { error, fixWithFmt, seeCatalog, seeGuide, type Issue } from './issue.ts';
 import type { KbNode, Range } from './markdoc.ts';
@@ -67,13 +67,11 @@ export function tagIssues(path: string, text: string, body: KbNode, registry: Re
   };
 
   const checkContent = (node: KbNode, component: SomeTag) => {
-    if (component.children === undefined) return;
-    const content = component.children.extract(node);
-    const result = component.children.schema.safeParse(content);
-    if (result.success) return;
-    const [problem] = result.error.issues;
+    const content = tagContent(component, node);
+    if (content.success) return;
+    const [problem] = content.error.issues;
     const message = `The content of {% ${component.name} %} does not fit: ${sentence(problem?.message ?? 'invalid')}`;
-    const place = placeOf(content, problem?.path ?? []);
+    const place = placeOf(content.extracted, problem?.path ?? []);
     report(place === undefined ? tagAt(lines, node) : lineStart(lines, place.start), 'component/invalid-content', message, seeCatalog(component.name));
   };
 
