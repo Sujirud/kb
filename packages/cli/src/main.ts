@@ -24,7 +24,7 @@ const commands: Record<string, Command> = {
   },
   fmt: {
     usage: 'fmt [paths]',
-    summary: 'Write links with slugs, and fix line endings and the layout of tags, in every note or the given files and folders',
+    summary: 'Write links with slugs and ids that tags lack, and fix line endings and the layout of tags, in every note or the given files and folders',
     run: fmt,
   },
   mv: {
