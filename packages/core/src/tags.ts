@@ -113,8 +113,9 @@ export function tagIssues(path: string, text: string, body: KbNode, registry: Re
       }
     }
     for (const child of node.children) visit(child, within);
-    // The content is read only from a tag that is right in itself, so one mistake gives one error.
-    if (component !== undefined && issues.length === before) checkContent(node, component);
+    // The content is read only from a tag that is right in itself, so one mistake gives one error. An id marks a tag
+    // without changing how its content reads, so a missing or malformed one does not hide a mistake in the content.
+    if (component !== undefined && issues.slice(before).every((issue) => issue.rule.startsWith('id/'))) checkContent(node, component);
   };
   visit(body, []);
   return issues;

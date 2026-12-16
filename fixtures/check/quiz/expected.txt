@@ -34,4 +34,12 @@ notes/mistakes/index.md:90:1 error component/invalid-content
   The content of {% quiz %} does not fit: a {% quiz %} holds no footnote, as readers see its questions and explanations one at a time: put it in the text before the quiz.
   See: npx --no kb catalog quiz
 
-9 errors, 1 note checked.
+notes/mistakes/index.md:103:1 error id/missing
+  question needs "id", which marks it for good; kb fmt writes one.
+  Fix: npx --no kb fmt notes/mistakes/index.md
+
+notes/mistakes/index.md:103:1 error component/invalid-content
+  The content of {% quiz %} does not fit: each {% question %} needs two options or more, as a list whose items start with [ ] or [x].
+  See: npx --no kb catalog quiz
+
+11 errors, 1 note checked.

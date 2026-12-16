@@ -99,4 +99,12 @@ summary: s
 {% /question %}
 {% /quiz %}
 
+{% quiz %}
+{% question %}
+คำถามใหม่ที่ยังไม่มี id และมีตัวเลือกเดียว
+
+- [x] หนึ่ง
+{% /question %}
+{% /quiz %}
+
 [^order]: เชิงอรรถที่ quiz ใส่ไม่ได้
