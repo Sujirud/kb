@@ -15,10 +15,10 @@ describe('kb usages', () => {
   });
 
   test('names the component meant by a near name, or the one a child tag goes inside', async () => {
-    expect(await kb(fixture('components'), 'usages', 'calout')).toEqual({
+    expect(await kb(fixture('components'), 'usages', 'infbox')).toEqual({
       code: 2,
       stdout: '',
-      stderr: 'Unknown component "calout". Did you mean "callout"?\n  See: npx --no kb catalog\n',
+      stderr: 'Unknown component "infbox". Did you mean "infobox"?\n  See: npx --no kb catalog\n',
     });
     expect((await kb(fixture('components'), 'usages', 'step')).stderr).toBe('"step" is a child tag of steps.\n  See: npx --no kb usages steps\n');
     expect(await kb(fixture('components'), 'usages')).toEqual({ code: 2, stdout: '', stderr: 'Give one component, as in: npx --no kb usages callout\n' });

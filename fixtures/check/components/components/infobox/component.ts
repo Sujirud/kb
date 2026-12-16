@@ -1,7 +1,9 @@
 import { defineComponent, z } from '@kb/core';
 
+// A box of the fixture's own, whose rule over two attributes, that a warning needs a title, shows how kb check words
+// a refine over several attributes.
 export default defineComponent({
-  name: 'callout',
+  name: 'infobox',
   category: 'text',
   summary: 'A boxed note, tip or warning set apart from the text around it.',
   attributes: z

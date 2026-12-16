@@ -8,7 +8,7 @@ const vault = fixture('components');
 describe('kb catalog', () => {
   test.each([
     ['expected-catalog.txt', []],
-    ['expected-catalog-callout.txt', ['callout']],
+    ['expected-catalog-infobox.txt', ['infobox']],
     ['expected-catalog-mermaid.txt', ['mermaid']],
     ['expected-catalog-steps.txt', ['steps']],
   ])('prints %s', async (file, args) => {
@@ -21,10 +21,10 @@ describe('kb catalog', () => {
   });
 
   test('suggests the component a mistyped name means', async () => {
-    expect(await kb(vault, 'catalog', 'calout')).toEqual({
+    expect(await kb(vault, 'catalog', 'infbox')).toEqual({
       code: 2,
       stdout: '',
-      stderr: 'Unknown component "calout". Did you mean "callout"?\n  See: npx --no kb catalog\n',
+      stderr: 'Unknown component "infbox". Did you mean "infobox"?\n  See: npx --no kb catalog\n',
     });
   });
 

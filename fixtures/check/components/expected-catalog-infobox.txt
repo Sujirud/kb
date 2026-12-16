@@ -1,4 +1,4 @@
-# callout
+# infobox
 
 A boxed note, tip or warning set apart from the text around it.
 
@@ -26,17 +26,17 @@ A boxed note, tip or warning set apart from the text around it.
 ### note
 
 ```markdoc
-{% callout %}
+{% infobox %}
 commit ที่เล็กย้อนกลับได้ง่ายกว่า
-{% /callout %}
+{% /infobox %}
 ```
 
 ### picture
 
 ```markdoc
-{% callout title="ลำดับของการจับมือ" %}
+{% infobox title="ลำดับของการจับมือ" %}
 ![SYN, SYN-ACK แล้ว ACK](assets/handshake.svg)
-{% /callout %}
+{% /infobox %}
 ```
 
 It uses the file assets/handshake.svg in the note's folder:
@@ -48,11 +48,11 @@ It uses the file assets/handshake.svg in the note's folder:
 ### warning
 
 ````markdoc
-{% callout type="warning" title="ระวัง" %}
+{% infobox type="warning" title="ระวัง" %}
 `git push --force` เขียนทับประวัติบน remote
 
 ```bash
 git push --force-with-lease
 ```
-{% /callout %}
+{% /infobox %}
 ````

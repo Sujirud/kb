@@ -7,8 +7,8 @@ summary: tag ลูกใช้ได้เฉพาะข้างในอง�
 ข้อความ
 {% /step %}
 
-{% callout %}
+{% infobox %}
 {% hint %}
-hint ใน callout
+hint ใน infobox
 {% /hint %}
-{% /callout %}
+{% /infobox %}

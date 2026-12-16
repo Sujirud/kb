@@ -7,6 +7,6 @@ structure
   steps    Numbered steps of a procedure, each with a title and optional hints.
 
 text
-  callout  A boxed note, tip or warning set apart from the text around it.
+  infobox  A boxed note, tip or warning set apart from the text around it.
 
 For one component's attributes, guide and examples: npx --no kb catalog <name>

@@ -1,22 +1,22 @@
 notes/tags/attributes/index.md:6:12 error component/unknown-attribute
-  callout does not accept "tpye". Did you mean "type"?
-  See: npx --no kb catalog callout
+  infobox does not accept "tpye". Did you mean "type"?
+  See: npx --no kb catalog infobox
 
 notes/tags/attributes/index.md:6:23 error component/unknown-attribute
-  callout does not accept "caption".
-  See: npx --no kb catalog callout
+  infobox does not accept "caption".
+  See: npx --no kb catalog infobox
 
 notes/tags/attributes/index.md:10:12 error component/invalid-attribute
-  "type" of callout must be "note", "tip" or "warning".
-  See: npx --no kb catalog callout
+  "type" of infobox must be "note", "tip" or "warning".
+  See: npx --no kb catalog infobox
 
 notes/tags/attributes/index.md:10:26 error component/invalid-attribute
-  "title" of callout must be string, at most 80 characters.
-  See: npx --no kb catalog callout
+  "title" of infobox must be string, at most 80 characters.
+  See: npx --no kb catalog infobox
 
 notes/tags/attributes/index.md:14:1 error component/unknown-attribute
-  callout does not accept a value without a name; write it as name="value".
-  See: npx --no kb catalog callout
+  infobox does not accept a value without a name; write it as name="value".
+  See: npx --no kb catalog infobox
 
 notes/tags/attributes/index.md:19:1 error component/missing-attribute
   step needs "title" (string, at most 60 characters).
@@ -31,12 +31,12 @@ notes/tags/attributes/index.md:23:28 error component/unknown-attribute
   See: npx --no kb catalog steps
 
 notes/tags/attributes/index.md:30:4 error component/unknown-attribute
-  callout does not accept "titel". Did you mean "title"?
-  See: npx --no kb catalog callout
+  infobox does not accept "titel". Did you mean "title"?
+  See: npx --no kb catalog infobox
 
 notes/tags/attributes/index.md:34:1 error component/invalid-attribute
-  The attributes of callout do not fit: a warning needs a title.
-  See: npx --no kb catalog callout
+  The attributes of infobox do not fit: a warning needs a title.
+  See: npx --no kb catalog infobox
 
 notes/tags/content/index.md:6:1 error component/invalid-content
   The content of {% steps %} does not fit: it needs at least one {% step %}.
@@ -51,27 +51,27 @@ notes/tags/layout/index.md:8:5 error tag/indented
   Fix: npx --no kb fmt notes/tags/layout/index.md
 
 notes/tags/layout/index.md:16:3 error tag/indented
-  {% /callout %} is indented 2 spaces; tags here are not indented, even inside other tags.
+  {% /infobox %} is indented 2 spaces; tags here are not indented, even inside other tags.
   Fix: npx --no kb fmt notes/tags/layout/index.md
 
 notes/tags/layout/index.md:20:5 error tag/indented
-  {% callout %} is indented 4 spaces; tags here are indented 2 spaces, like the text of the list item, even inside other tags.
+  {% infobox %} is indented 4 spaces; tags here are indented 2 spaces, like the text of the list item, even inside other tags.
   Fix: npx --no kb fmt notes/tags/layout/index.md
 
 notes/tags/layout/index.md:21:5 error tag/indented
-  The content of {% callout %} is indented 4 spaces; content inside a tag here is indented 2 spaces, like the text of the list item.
+  The content of {% infobox %} is indented 4 spaces; content inside a tag here is indented 2 spaces, like the text of the list item.
   Fix: npx --no kb fmt notes/tags/layout/index.md
 
 notes/tags/layout/index.md:24:1 error tag/shared-line
-  {% callout %} shares its line with other text, but every tag goes on a line of its own.
+  {% infobox %} shares its line with other text, but every tag goes on a line of its own.
   See: docs/writing.md#components
 
 notes/tags/layout/index.md:31:25 error tag/shared-line
-  {% /callout %} shares its line with other text, but every tag goes on a line of its own.
+  {% /infobox %} shares its line with other text, but every tag goes on a line of its own.
   See: docs/writing.md#components
 
 notes/tags/layout/index.md:33:1 error tag/shared-line
-  {% callout %} shares its line with other text, but every tag goes on a line of its own.
+  {% infobox %} shares its line with other text, but every tag goes on a line of its own.
   See: docs/writing.md#components
 
 notes/tags/misplaced/index.md:6:1 error component/misplaced-tag
@@ -83,7 +83,7 @@ notes/tags/misplaced/index.md:11:1 error component/misplaced-tag
   See: npx --no kb catalog steps
 
 notes/tags/unknown/index.md:6:1 error component/unknown-tag
-  Unknown tag "calout". Did you mean "callout"?
+  Unknown tag "infbox". Did you mean "infobox"?
   See: npx --no kb catalog
 
 notes/tags/unknown/index.md:10:1 error component/unknown-tag

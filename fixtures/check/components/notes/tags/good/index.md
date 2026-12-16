@@ -3,17 +3,17 @@ title: ใช้องค์ประกอบได้ถูก
 summary: tag ที่รู้จัก tag ลูกในองค์ประกอบของมัน และองค์ประกอบซ้อนกัน
 ---
 
-{% callout type="tip" %}
-ข้อความใน callout
-{% /callout %}
+{% infobox type="tip" %}
+ข้อความใน infobox
+{% /infobox %}
 
 {% steps %}
 {% step title="ขั้นแรก" %}
 ข้อความของขั้นแรก
 
-{% callout %}
-callout ซ้อนใน step
-{% /callout %}
+{% infobox %}
+infobox ซ้อนใน step
+{% /infobox %}
 
 {% hint %}
 คำใบ้
@@ -34,28 +34,28 @@ tag ใน code fence เป็นข้อความธรรมดา:
 {% steps %}{% stpe %}
 ```
 
-{% callout
+{% infobox
    type="warning"
    title="opening tag หลายบรรทัด" %}
 บรรทัดของ attribute ย่อหน้าได้
-{% /callout %}
+{% /infobox %}
 
 - tag ในรายการย่อหน้าเท่าข้อความของรายการ
 
-  {% callout %}
-  ข้อความใน callout
-  {% /callout %}
+  {% infobox %}
+  ข้อความใน infobox
+  {% /infobox %}
 
-- {% callout %}
+- {% infobox %}
   tag ต่อจากเครื่องหมายของรายการ
-  {% /callout %}
+  {% /infobox %}
 
-> {% callout %}
+> {% infobox %}
 > tag ใน blockquote
-> {% /callout %}
+> {% /infobox %}
 
 - blockquote ในรายการ
 
-  > {% callout %}
+  > {% infobox %}
   > tag ใน blockquote ในรายการ
-  > {% /callout %}
+  > {% /infobox %}

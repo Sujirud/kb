@@ -11,23 +11,23 @@ summary: แต่ละแบบได้ error เดียว
   {% /step %}
 {% /steps %}
 
-{% callout %}
+{% infobox %}
 เนื้อหาไม่ย่อหน้า แต่ closing tag ย่อหน้า
-  {% /callout %}
+  {% /infobox %}
 
 - รายการ
 
-    {% callout %}
+    {% infobox %}
     ย่อหน้าเกินข้อความของรายการ
-    {% /callout %}
+    {% /infobox %}
 
-{% callout %} ข้อความต่อท้าย opening tag
+{% infobox %} ข้อความต่อท้าย opening tag
 
 ย่อหน้าถัดไป
 
-{% /callout %}
+{% /infobox %}
 
-{% callout %}
-ข้อความก่อน closing tag {% /callout %}
+{% infobox %}
+ข้อความก่อน closing tag {% /infobox %}
 
-{% callout %}ทั้ง tag อยู่ในบรรทัดเดียว{% /callout %}
+{% infobox %}ทั้ง tag อยู่ในบรรทัดเดียว{% /infobox %}

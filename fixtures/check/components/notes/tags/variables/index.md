@@ -7,6 +7,6 @@ summary: ตัวแปรและฟังก์ชันของ Markdoc �
 
 {% upper("ข้อความ") %}
 
-{% callout type="warning" title=$heading %}
+{% infobox type="warning" title=$heading %}
 ตัวแปรใน attribute
-{% /callout %}
+{% /infobox %}
