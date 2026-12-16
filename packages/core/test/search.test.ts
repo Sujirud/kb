@@ -15,7 +15,17 @@ const reveal = defineComponent({
   toDocument: () => [],
   render: async () => ({ default: null }),
 });
-const registry = createRegistry({ chart, reveal });
+// Headed with its title, which readers see, and set apart by a tone, which they do not see as text.
+const aside = defineComponent({
+  name: 'aside',
+  category: 'text',
+  summary: 'A box with a heading.',
+  attributes: z.object({ tone: z.string().optional(), title: z.string().optional() }),
+  searchAttributes: ['title'],
+  toDocument: () => [],
+  render: async () => ({ default: null }),
+});
+const registry = createRegistry({ aside, chart, reveal });
 
 /** The note at notes/<path>/index.md, read as the server, kb site and kb search read notes for the index. */
 function note(path: string, title: string, body = '', { summary = 'S', aliases = [] as string[], tags = [] as string[] } = {}) {
@@ -205,6 +215,12 @@ describe('excerpt', () => {
     const misnamed = buildIndex([note('net/tcp', 'TCP', '{% reveal level="สอง" %}\nทำไมต้องมี ACK\n\nเพื่อยืนยันเลขลำดับ\n{% /reveal %}')], registry);
     expect(search(misnamed, 'ack').map((hit) => hit.slug)).toEqual(['tcp']);
     expect(search(misnamed, 'ยืนยัน')).toEqual([]);
+  });
+
+  test('reads the attributes whose text readers see before the content, and no other attribute', () => {
+    const boxed = buildIndex([note('net/tcp', 'TCP', 'ก่อนกล่อง\n\n{% aside tone="ระวัง" title="ปิดด้วย FIN" %}\nส่งครบแล้วจึงปิด\n{% /aside %}')], registry);
+    expect(marked(excerpt(boxed, 'notes/net/tcp/index.md', 'fin'))).toBe('ก่อนกล่อง ปิดด้วย [FIN] ส่งครบแล้วจึงปิด');
+    expect(search(boxed, 'ระวัง')).toEqual([]);
   });
 
   test('shows code that readers see as code', () => {

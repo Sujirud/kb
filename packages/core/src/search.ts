@@ -3,7 +3,7 @@
  * MiniSearch only when the reader searches: the app imports this module on its own, as @kb/core/search.
  */
 import MiniSearch, { type Options } from 'minisearch';
-import { componentOf, type Registry } from './component.ts';
+import { componentOf, type Registry, type SomeComponent } from './component.ts';
 import { linkIndex, linkText, resolveLink, type LinkIndex, type WikiLink } from './links.ts';
 import { INLINE, type KbNode } from './markdoc.ts';
 import { titleOf, type NoteSummary } from './note.ts';
@@ -114,8 +114,9 @@ const OPTIONS: Options<SearchDoc> = {
 
 /**
  * The index of the notes, which JSON.stringify writes as the text loadIndex reads. The registry says which code
- * fences are components, whose source the index keeps apart from the text readers see, and which tags read only
- * the parts of their content that their component's searchText gives (see bodyText).
+ * fences are components, whose source the index keeps apart from the text readers see, which tags read only the
+ * parts of their content that their component's searchText gives, and which of their attributes readers see as
+ * text (see bodyText).
  */
 export function buildIndex(notes: SearchableNote[], registry: Registry): SearchIndex {
   const links = linkIndex(notes);
@@ -267,21 +268,20 @@ function pieces(text: string, ranges: [number, number][]): TextPiece[] {
 }
 
 /**
- * The text in a body, apart as readers see it or not. `seen` holds text, footnotes and the content of tags, as
- * sentences never sit in a tag's attributes. A component's `searchText` gives the parts of its content that count,
- * such as a quiz's questions and options without the marks of the right ones. Inline pieces join without a space,
- * so a Thai word split by emphasis stays one word, and blocks end with a line break. Text that readers do not see
- * as written goes apart, in `unseen`: search finds its words, but an excerpt never shows it. That is the source of a
- * component written as a code fence, such as a diagram, as readers see its labels in what it draws, but not its
- * syntax, and the alt text of a picture, which shows only to a screen reader or in place of a picture that does not
- * load.
+ * The text in a body, apart as readers see it or not. `seen` holds text, footnotes and the content of tags, headed
+ * by the attributes whose text readers see, such as a callout's title, which a component's `searchAttributes` names.
+ * A component's `searchText` gives the parts of its content that count, such as a quiz's questions and options
+ * without the marks of the right ones. Inline pieces join without a space, so a Thai word split by emphasis stays
+ * one word, and blocks end with a line break. Text that readers do not see as written goes apart, in `unseen`:
+ * search finds its words, but an excerpt never shows it. That is the source of a component written as a code fence,
+ * such as a diagram, as readers see its labels in what it draws, but not its syntax, and the alt text of a picture,
+ * which shows only to a screen reader or in place of a picture that does not load.
  */
 function bodyText(body: KbNode, links: LinkIndex, registry: Registry): { seen: string; unseen: string } {
   const unseen: string[] = [];
   // A tag whose content does not fit its schemas, which kb check reports, is read as written. Only the content
   // decides, so an attribute kb check reports never lets an answer through.
-  const searchParts = (node: KbNode): KbNode[][] | undefined => {
-    const component = componentOf(registry, node);
+  const searchParts = (component: SomeComponent | undefined, node: KbNode): KbNode[][] | undefined => {
     if (component?.searchText === undefined) return undefined;
     if (component.children === undefined) return component.searchText(node.children);
     const content = component.children.schema.safeParse(component.children.extract(node));
@@ -301,10 +301,13 @@ function bodyText(body: KbNode, links: LinkIndex, registry: Registry): { seen: s
         unseen.push(String(a.alt ?? ''));
         return '';
       case 'tag': {
-        const parts = searchParts(node);
+        const component = componentOf(registry, node);
+        // Read as written, as is the content of a tag kb check reports; a value that is not text, such as a
+        // variable, gives none.
+        const headings = (component?.searchAttributes ?? []).map((name) => a[name]).filter((value) => typeof value === 'string');
         // A part may be inline text, such as an option of a list, so each ends its own line.
-        if (parts !== undefined) return parts.map((part) => `${part.map(read).join('')}\n`).join('');
-        break;
+        const blocks = searchParts(component, node)?.map((part) => part.map(read).join('')) ?? [node.children.map(read).join('')];
+        return [...headings, ...blocks].map((block) => `${block}\n`).join('');
       }
       case 'softbreak':
       case 'hardbreak':

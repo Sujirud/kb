@@ -11,6 +11,7 @@ export default defineComponent({
     type: z.enum(['note', 'tip', 'warning']).default('note').describe('note for an aside, tip for a rule of thumb, warning for a pitfall'),
     title: z.string().min(1).max(80).optional().describe('Plain-text heading of the box; without it, the box is headed with its type'),
   }),
+  searchAttributes: ['title'],
   toDocument: ({ attributes, children }, context) => [
     {
       type: 'box',

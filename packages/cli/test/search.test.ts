@@ -65,6 +65,20 @@ Synchronize
     expect(search(index, 'syn').map((hit) => hit.path)).toEqual([path]);
     expect(search(index, 'synchronize')).toEqual([]);
   });
+
+  test('finds a callout by its title, shown before its text, and never by the name of a type that has no title', async () => {
+    const index = await indexOf(`{% callout type="warning" title="ถ้าเห็น RST" %}
+การเชื่อมต่อถูกตัดทันที
+{% /callout %}
+
+{% callout type="warning" %}
+Close the socket first.
+{% /callout %}
+`);
+    expect(search(index, 'rst').map((hit) => hit.path)).toEqual([path]);
+    expect(excerpt(index, path, 'rst').map((piece) => piece.text).join('')).toMatch(/^ถ้าเห็น RST การเชื่อมต่อถูกตัดทันที Close/);
+    expect(search(index, 'คำเตือน')).toEqual([]);
+  });
 });
 
 interface Query {

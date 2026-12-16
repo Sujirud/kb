@@ -14,5 +14,8 @@ describe('createRegistry', () => {
       'components/box/component.ts: child tag "quiz" has the name of a component.',
     );
     expect(() => createRegistry({ box: { ...box, files: { src: 'note' } } })).toThrow('components/box/component.ts: files names "src", which is not one of its attributes.');
+    expect(() => createRegistry({ box: { ...box, searchAttributes: ['title'] } })).toThrow(
+      'components/box/component.ts: searchAttributes names "title", which is not one of its attributes.',
+    );
   });
 });

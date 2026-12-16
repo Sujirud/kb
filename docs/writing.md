@@ -111,7 +111,7 @@ Components are Markdoc tags, such as `{% name %}` and `{% /name %}` around their
 - Every tag goes on a line of its own, with no other text on that line. An opening tag with many attributes may run over several lines.
 - Never indent a tag or its content to show nesting, not even a tag inside another tag. Inside a list item, indent both as far as the item's text.
 - Leave a blank line before and after a tag that is not inside another tag.
-- Attributes hold short values, such as a name from a list, a number or a path; sentences go inside the tag.
+- Attributes hold short values, such as a name from a list, a number, a path or a short plain-text heading; sentences go inside the tag.
 - Markdoc variables and functions, such as `{% $name %}`, are not supported.
 - Tags inside inline code and code fences are plain text.
 - A tag whose page lists an `id`, such as a quiz's `{% question %}` or a `{% card %}` of flashcards, carries one that marks it for good across the knowledge base, so whatever is kept about it stays with it when its words change or its note moves. Leave `id` out of a tag you write: `npx --no kb fmt` writes one that no other tag has. Never change an id, and never copy one from an example or another tag; when two tags share an id, `npx --no kb check` reports it, and you delete it from the tag that did not have it first.

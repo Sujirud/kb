@@ -87,9 +87,16 @@ export interface ComponentDefinition<A extends z.ZodObject = z.ZodObject, C = Kb
   /**
    * The parts of the content that search reads, each as a block of its own, for content that holds syntax readers
    * never see or answers they see only once they answer. Without it, or for content that does not fit the schema,
-   * search reads the tag's content as written. It gets the content alone, as attributes hold no text to search.
+   * search reads the tag's content as written. It gets the content alone, so an attribute that kb check reports
+   * never lets an answer through.
    */
   searchText?(content: C): KbNode[][];
+  /**
+   * The attributes whose values readers see as text, such as a callout's title, which search reads as written, each
+   * as a block before the content. Search reads no other attribute, nor what the view shows in place of a missing
+   * one, such as the name of a callout's type.
+   */
+  searchAttributes?: (keyof A['shape'] & string)[];
   /** Loads the view the app shows. Only the app calls it: Node cannot load the .tsx file it imports. */
   render(): Promise<{ default: unknown }>;
 }
@@ -99,7 +106,7 @@ export function defineComponent<A extends z.ZodObject, C = KbNode[]>(definition:
   return definition;
 }
 
-type FenceDefinition = Omit<ComponentDefinition<z.ZodObject<{}>, string>, 'fence' | 'attributes' | 'childTags' | 'children' | 'files' | 'checkFiles' | 'searchText'>;
+type FenceDefinition = Omit<ComponentDefinition<z.ZodObject<{}>, string>, 'fence' | 'attributes' | 'childTags' | 'children' | 'files' | 'checkFiles' | 'searchText' | 'searchAttributes'>;
 
 /**
  * Defines a component written as a code fence in the language of its name, such as ```mermaid: a fence has no
@@ -155,6 +162,10 @@ export function createRegistry(byFolder: Record<string, unknown>): Registry {
     }
     for (const key of ['checkFiles', 'searchText'] as const) {
       if (d[key] !== undefined && typeof d[key] !== 'function') throw new Error(`${file}: ${key} must be a function.`);
+    }
+    if (d.searchAttributes !== undefined && !Array.isArray(d.searchAttributes)) throw new Error(`${file}: searchAttributes must be a list of attribute names.`);
+    for (const attribute of d.searchAttributes ?? []) {
+      if (!(attribute in d.attributes.shape)) throw new Error(`${file}: searchAttributes names "${attribute}", which is not one of its attributes.`);
     }
     for (const [tag, schema] of Object.entries(d.childTags ?? {})) {
       if (!NAME.test(tag)) throw new Error(`${file}: child tag "${tag}" may only use a-z, 0-9 and "-".`);
