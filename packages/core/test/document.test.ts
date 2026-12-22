@@ -23,14 +23,14 @@ const broken = defineComponent({
   toDocument: () => [{ type: 'video' } as unknown as DocBlock],
   render: view,
 });
-const mermaid = defineFence({
-  name: 'mermaid',
+const chart = defineFence({
+  name: 'chart',
   category: 'diagram',
-  summary: 'A diagram.',
-  toDocument: ({ children }) => [{ type: 'mermaid', source: children }],
+  summary: 'A chart.',
+  toDocument: ({ children }, context) => [context.drawing(), paragraph(children)],
   render: view,
 });
-const registry = createRegistry({ box, broken, mermaid });
+const registry = createRegistry({ box, broken, chart });
 
 const blocks = (body: string) => {
   const note = parse('notes/net/tcp/index.md', `---\ntitle: T\nsummary: S\n---\n${body}`, registry);
@@ -114,9 +114,16 @@ describe('toDocBlocks', () => {
   });
 
   test("gives a component's code fence the blocks of its toDocument, and leaves other fences as code", () => {
-    expect(blocks('```mermaid\ngraph LR\nA --> B\n```\n\n```js\nlet a;\n```\n')).toEqual([
-      { type: 'mermaid', source: 'graph LR\nA --> B' },
+    expect(blocks('```chart\n1 2\n```\n\n```js\nlet a;\n```\n')).toEqual([
+      { type: 'drawing', node: expect.objectContaining({ type: 'fence' }) },
+      paragraph('1 2'),
       { type: 'code', language: 'js', text: 'let a;' },
     ]);
+  });
+
+  test('gives each drawing the node of the component that asked for it, inside another component too', () => {
+    const drawn = (list: DocBlock[]): string[] =>
+      list.flatMap((b) => (b.type === 'drawing' ? [String(b.node.attributes.content)] : b.type === 'box' ? drawn(b.blocks) : []));
+    expect(drawn(blocks('```chart\n1\n```\n\n{% box %}\n```chart\n2\n```\n{% /box %}\n'))).toEqual(['1\n', '2\n']);
   });
 });

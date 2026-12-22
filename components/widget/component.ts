@@ -26,6 +26,10 @@ export default defineComponent({
           message: `This widget has nothing to show on paper: the tag has no text inside, and ${attributes.src} never calls kb.onExport. ` +
             'Write what the widget shows between {% widget %} and {% /widget %}, or draw it with kb.onExport.',
         }],
-  toDocument: ({ children }, context) => [{ type: 'widget', blocks: context.blocks(children) }],
+  toDocument: ({ children }, context) => [
+    context.drawing(),
+    ...context.blocks(children),
+    { type: 'link', label: 'เล่นแบบโต้ตอบได้ที่' },
+  ],
   render: () => import('./Widget.tsx'),
 });

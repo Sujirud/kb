@@ -4,6 +4,6 @@ export default defineFence({
   name: 'mermaid',
   category: 'diagram',
   summary: 'A flowchart, sequence diagram or other diagram in Mermaid syntax, drawn in the colours and font of the page.',
-  toDocument: ({ children }) => [{ type: 'mermaid', source: children }],
+  toDocument: (_, context) => [context.drawing()],
   render: () => import('./Mermaid.tsx'),
 });

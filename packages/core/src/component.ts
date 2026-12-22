@@ -12,12 +12,14 @@ export interface ComponentData<A = Record<string, unknown>, C = KbNode[]> {
   children: C;
 }
 
-/** Turns nodes of the note into blocks of an exported document, for a component's content. */
+/** Makes the blocks of an exported document that a component cannot write out itself. */
 export interface DocumentContext {
   /** Blocks for Markdown content, made the same way as the rest of the note's body. */
   blocks(nodes: KbNode[]): DocBlock[];
   /** Text with marks for inline content, such as a title or a short answer. */
   inline(nodes: KbNode[]): Inline[];
+  /** The place of the picture this use of the component draws in the browser, such as a diagram. */
+  drawing(): DocBlock;
 }
 
 /** The reader's theme, which a view that draws its own colours, such as a diagram, follows. */

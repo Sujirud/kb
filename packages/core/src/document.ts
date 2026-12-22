@@ -32,14 +32,16 @@ export type DocBlock =
   | { type: 'code'; language?: string; text: string }
   /** A picture from the note's folder, by its vault path. */
   | { type: 'image'; file: string; alt: string }
-  /** A diagram in Mermaid syntax, which the app draws in the browser as a light-theme SVG before an exporter reads the document. */
-  | { type: 'mermaid'; source: string }
   /**
-   * A widget, in the order widgets come in the note: before an exporter reads the document, the app adds the picture
-   * the widget draws with kb.onExport, if it does, and a link to the page where it can be played. Its blocks are
-   * what is written inside its tag.
+   * The place of a picture that only a browser can draw, such as a diagram, with the tag or fence it is drawn from.
+   * No exporter can read it: a picture takes its place first, or nothing when there is none to draw.
    */
-  | { type: 'widget'; blocks: DocBlock[] }
+  | { type: 'drawing'; node: KbNode }
+  /**
+   * A line that leads to the note's page on the public website, for what works only there, such as a widget; the
+   * label says what the reader finds there and comes before the address, which an exporter writes.
+   */
+  | { type: 'link'; label: string }
   | { type: 'quote'; blocks: DocBlock[] }
   /** Content set apart from the text around it, such as a callout, in one of the tones a callout has. */
   | { type: 'box'; tone: 'note' | 'tip' | 'warning'; title?: Inline[]; blocks: DocBlock[] }
@@ -84,8 +86,8 @@ const docBlock: z.ZodType<DocBlock> = z.lazy(() =>
     }),
     z.strictObject({ type: z.literal('code'), language: z.string().optional(), text: z.string() }),
     z.strictObject({ type: z.literal('image'), file: z.string(), alt: z.string() }),
-    z.strictObject({ type: z.literal('mermaid'), source: z.string() }),
-    z.strictObject({ type: z.literal('widget'), blocks: z.array(docBlock) }),
+    z.strictObject({ type: z.literal('drawing'), node: z.custom<KbNode>((node) => typeof node === 'object' && node !== null) }),
+    z.strictObject({ type: z.literal('link'), label: z.string() }),
     z.strictObject({ type: z.literal('quote'), blocks: z.array(docBlock) }),
     z.strictObject({ type: z.literal('box'), tone: z.enum(['note', 'tip', 'warning']), title: z.array(inline).optional(), blocks: z.array(docBlock) }),
     z.strictObject({
@@ -109,7 +111,6 @@ const docBlock: z.ZodType<DocBlock> = z.lazy(() =>
  */
 export function toDocBlocks(nodes: KbNode[], registry: Registry, notes: LinkIndex, footnotes: Footnote[]): DocBlock[] {
   const inlines = (nodes: KbNode[]) => inlineText(nodes, notes, footnotes, []);
-  const context: DocumentContext = { blocks, inline: inlines };
 
   function blocks(nodes: KbNode[]): DocBlock[] {
     const out: DocBlock[] = [];
@@ -156,6 +157,7 @@ export function toDocBlocks(nodes: KbNode[], registry: Registry, notes: LinkInde
   }
 
   function component(definition: SomeComponent, node: KbNode): DocBlock[] {
+    const context: DocumentContext = { blocks, inline: inlines, drawing: () => ({ type: 'drawing', node }) };
     const result = z.array(docBlock).safeParse(definition.toDocument(componentData(definition, node), context));
     if (!result.success) {
       throw new Error(`toDocument of ${definition.name} returned blocks that are not DocBlocks:\n${z.prettifyError(result.error)}`);
