@@ -1,0 +1,13 @@
+<div id="chart"></div>
+<script>
+  let rows = [];
+  let look = { fontSize: 16 };
+  const picture = () => {
+    const bars = rows.map(({ level }, i) => `<rect x="${i * 60}" y="${120 - level * 10}" width="50" height="${level * 10}" fill="${getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#2950B0'}"/>`);
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="150" font-family="Bai Jamjuree" font-size="${look.fontSize}">${bars.join('')}<text x="0" y="145">ระดับน้ำในตู้</text></svg>`;
+  };
+  const draw = () => (document.getElementById('chart').innerHTML = picture());
+  kb.onData((data) => { rows = data; draw(); });
+  kb.onTheme((theme) => { look = theme; draw(); });
+  kb.onExport(picture);
+</script>

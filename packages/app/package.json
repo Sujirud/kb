@@ -7,10 +7,12 @@
   },
   "dependencies": {
     "@kb/core": "*",
+    "@myriaddreamin/typst-ts-web-compiler": "0.7.0",
     "@vitejs/plugin-react": "6.3.1",
     "mermaid": "12.4.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "uqr": "0.1.3",
     "vite": "8.4.2"
   },
   "devDependencies": {

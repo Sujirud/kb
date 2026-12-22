@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
@@ -18,8 +19,12 @@ function entrySize(): Plugin {
   };
 }
 
+/** The address of the public website, which the app writes into exported documents wherever it runs. */
+const { homepage } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { homepage: string };
+
 export default defineConfig({
   plugins: [react(), entrySize()],
+  define: { 'import.meta.env.SITE_URL': JSON.stringify(homepage) },
   build: {
     // Chunks that load only when a note needs them may be larger: Mermaid's load only for a note with a diagram,
     // and its ELK layout, about 1.5 MB, only for a diagram that asks for that layout.

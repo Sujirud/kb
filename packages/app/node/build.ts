@@ -7,6 +7,7 @@ export const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
 // Everything the built app is made from, relative to the repository root.
 const SOURCES = [
+  'package.json',
   'package-lock.json',
   'packages/core/src',
   'packages/app/src',

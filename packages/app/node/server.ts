@@ -42,8 +42,11 @@ export interface RunningServer {
   close(): Promise<void>;
 }
 
-/** Scripts come only from the app's own files. Mermaid writes <style> elements and style attributes into its SVG, so styles may be inline. */
-export const APP_CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'";
+/**
+ * Scripts come only from the app's own files, which may compile WebAssembly, as making a PDF does. Mermaid writes
+ * <style> elements and style attributes into its SVG, so styles may be inline.
+ */
+export const APP_CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'";
 
 /** Note files are served as they are, so an HTML or SVG file opened on its own must not run with the app's origin. */
 const NOTE_FILE_CSP = 'sandbox';

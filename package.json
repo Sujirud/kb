@@ -1,6 +1,7 @@
 {
   "name": "kb",
   "private": true,
+  "homepage": "https://sujirud.github.io/kb/",
   "type": "module",
   "workspaces": [
     "packages/*"
@@ -16,6 +17,7 @@
   "devDependencies": {
     "@playwright/test": "1.65.2",
     "@types/node": "24.19.4",
+    "pdfjs-dist": "6.5.438",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   }
