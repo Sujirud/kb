@@ -6,6 +6,8 @@ import {
   type ComponentData,
   type Issue,
   type KbNode,
+  type Picture,
+  type PictureProps,
   type SomeComponent,
   type Theme,
   type ViewProps,
@@ -29,16 +31,27 @@ export const registry = createRegistry(
 
 /**
  * What a component's render() loads: the view, and optionally `prepare`, which readies what the view shows for
- * the given uses of the component, such as diagrams to draw, before the note shows.
+ * the given uses of the component, such as diagrams to draw, before the note shows, and `picture`, which draws a use
+ * for an exported document, or gives nothing when that use has no picture.
  */
 interface ViewModule {
   default: ComponentType<ViewProps<Record<string, unknown>, unknown, ReactNode>>;
   prepare?(uses: ComponentData<Record<string, unknown>, unknown>[], theme: Theme): Promise<void>;
+  picture?(props: PictureProps<Record<string, unknown>, unknown>): Promise<Picture | undefined>;
 }
 
 const views = new Map<SomeComponent, ViewModule>();
 /** Why the view of a component could not be loaded or prepared for the note showing. */
 const unloaded = new Map<SomeComponent, unknown>();
+
+async function loadView(component: SomeComponent): Promise<ViewModule> {
+  let view = views.get(component);
+  if (view === undefined) {
+    view = (await component.render()) as ViewModule;
+    views.set(component, view);
+  }
+  return view;
+}
 
 /**
  * Loads the views of the components a note uses, and what each prepares. The note waits for them, so it appears
@@ -66,11 +79,7 @@ export async function loadViews(body: KbNode): Promise<void> {
     [...used].map(async ([component, uses]) => {
       unloaded.delete(component);
       try {
-        let view = views.get(component);
-        if (view === undefined) {
-          view = (await component.render()) as ViewModule;
-          views.set(component, view);
-        }
+        const view = await loadView(component);
         await view.prepare?.(uses, theme);
       } catch (error) {
         // Each use shows the error in its place, and the rest of the note still shows; a part of the app that an
@@ -79,6 +88,13 @@ export async function loadViews(body: KbNode): Promise<void> {
       }
     }),
   );
+}
+
+/** The picture of a component's tag or fence for an exported document; undefined when it has none. Throws why it cannot be drawn. */
+export async function drawPicture(component: SomeComponent, node: KbNode, urls: Pick<PictureProps, 'documentUrl' | 'fileUrl'>): Promise<Picture | undefined> {
+  const { picture } = await loadView(component);
+  if (picture === undefined) throw new Error(`The view of ${component.name} exports no picture, which its toDocument asks for.`);
+  return picture({ data: componentData(component, node), ...urls });
 }
 
 /** The note whose body is showing: its path and issues place an error box. */
@@ -102,7 +118,8 @@ export function ComponentTag(props: TagProps) {
   );
 }
 
-const failed = (component: SomeComponent) => `องค์ประกอบ ${component.name} แสดงไม่ได้`;
+/** The title of what stands in place of a component that cannot be shown. */
+export const failed = (component: SomeComponent) => `องค์ประกอบ ${component.name} แสดงไม่ได้`;
 const STOPS = /^(component|tag|file)\//;
 
 function ComponentView({ component, node, markdown, documentUrl, fileUrl }: TagProps) {

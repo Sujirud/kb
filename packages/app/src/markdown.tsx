@@ -3,7 +3,7 @@ import { createContext, Fragment, useContext, useId, useMemo, type CSSProperties
 import { ComponentTag, NoteFile, registry } from './components.tsx';
 import { BackIcon } from './icons.tsx';
 import { followLink, noteHref } from './router.ts';
-import { fileUrl, useRevision, useRevisions, widgetUrl } from './vault.ts';
+import { attributeUrls, fileUrl, useRevision, useRevisions } from './vault.ts';
 
 const Notes = createContext<LinkIndex | undefined>(undefined);
 
@@ -126,23 +126,10 @@ const align = (value: unknown): CSSProperties | undefined =>
  * changes only when its own file does, so a widget's document loads again for its HTML file and not for its data.
  */
 function VaultComponent({ component, node }: { component: SomeComponent; node: KbNode }) {
-  const files = Object.entries(node.files ?? {});
-  const revisions = useRevisions(files.map(([, path]) => path));
-  const file = (attribute: string) => {
-    const at = files.findIndex(([name]) => name === attribute);
-    if (at === -1) throw new Error(`The ${attribute} attribute names no file in the note's folder.`);
-    return { path: files[at][1], revision: revisions[at] };
-  };
-  const documentUrl = (attribute: string) => {
-    if (component.fence || component.files?.[attribute] !== 'document') throw new Error(`The ${attribute} attribute names no document.`);
-    const { path, revision } = file(attribute);
-    return widgetUrl(path, node.libraries ?? [], revision);
-  };
-  const noteFileUrl = (attribute: string) => {
-    const { path, revision } = file(attribute);
-    return fileUrl(path, revision);
-  };
-  return <ComponentTag component={component} node={node} markdown={nodes} documentUrl={documentUrl} fileUrl={noteFileUrl} />;
+  const paths = Object.values(node.files ?? {});
+  const revisions = useRevisions(paths);
+  const urls = attributeUrls(component, node, (path) => revisions[paths.indexOf(path)]);
+  return <ComponentTag component={component} node={node} markdown={nodes} {...urls} />;
 }
 
 /**

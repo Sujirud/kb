@@ -1,28 +1,10 @@
-import { DataError, parseData, z, type KbNode, type ViewProps } from '@kb/core';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import type { KbNode, ViewProps } from '@kb/core';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { MAX_HEIGHT } from './component.ts';
+import { message, post, readData, type Attributes, type Problem, type Read } from './document.ts';
 import './widget.css';
 
-interface Attributes {
-  src: string;
-  data?: string;
-  height: number;
-}
-
-/** What the helper in a widget document posts; anything else in a message event is not from the helper. */
-const message = z.discriminatedUnion('type', [
-  z.object({ kb: z.literal(1), type: z.literal('ready') }),
-  z.object({ kb: z.literal(1), type: z.literal('height'), height: z.number().nonnegative() }),
-  z.object({ kb: z.literal(1), type: z.literal('error'), message: z.string(), line: z.int().positive().optional() }),
-]);
-
-interface Problem {
-  message: string;
-  line?: number;
-}
-
-/** The widget's data file as the widget gets it, or why it cannot be read. */
-type Read = { data: unknown } | { problem: Problem };
+export { picture } from './picture.ts';
 
 /**
  * The widget's document in a sandboxed frame, with the text inside the tag as its caption, or an error box when its
@@ -97,7 +79,8 @@ function WidgetDocument({ url, name, declaredHeight, theme, read, waiting, capti
       setReported((shown) => {
         if (posted.type === 'ready') return { ...shown, ready: true };
         if (posted.type === 'height') return { ...shown, height: Math.min(Math.ceil(posted.height), MAX_HEIGHT) };
-        return shown.problem ? shown : { ...shown, problem: { message: posted.message, line: posted.line } };
+        if (posted.type === 'export' || shown.problem) return shown;
+        return { ...shown, problem: { message: posted.message, line: posted.line } };
       });
     };
     addEventListener('message', listen);
@@ -105,10 +88,10 @@ function WidgetDocument({ url, name, declaredHeight, theme, read, waiting, capti
   }, []);
 
   useEffect(() => {
-    if (reported.ready && read !== undefined && 'data' in read) post(frame, { type: 'data', data: read.data });
+    if (reported.ready && read !== undefined && 'data' in read) post(frame.current?.contentWindow, { type: 'data', data: read.data });
   }, [reported.ready, read]);
   useEffect(() => {
-    if (reported.ready && !waiting && fontSize !== undefined) post(frame, { type: 'theme', mode: theme, fontSize });
+    if (reported.ready && !waiting && fontSize !== undefined) post(frame.current?.contentWindow, { type: 'theme', mode: theme, fontSize });
   }, [reported.ready, waiting, theme, fontSize]);
 
   // A box 1em wide changes size whenever the text around the widget does, for any reason: the reader's text size,
@@ -138,11 +121,6 @@ function WidgetDocument({ url, name, declaredHeight, theme, read, waiting, capti
   );
 }
 
-/** The document's origin is opaque, so a message to it can only name any origin. */
-function post(frame: RefObject<HTMLIFrameElement | null>, value: Record<string, unknown>): void {
-  frame.current?.contentWindow?.postMessage({ kb: 1, ...value }, '*');
-}
-
 /**
  * The data file as last read. Its URL changes when the file does, and the file is read again; the widget keeps its
  * data until the new read is done.
@@ -158,17 +136,4 @@ function useRead(url: string | undefined, file: string | undefined): Read | unde
     };
   }, [url, file]);
   return url === undefined ? undefined : read;
-}
-
-/** A CSV file as an array of objects keyed by its header row, and a JSON file as what it holds. */
-async function readData(url: string, file: string): Promise<Read> {
-  try {
-    const response = await fetch(url);
-    if (response.status === 404) return { problem: { message: `There is no file ${file} in the note's folder.` } };
-    if (!response.ok) return { problem: { message: `${response.status} ${response.statusText} for ${file}` } };
-    const text = await response.text();
-    return { data: parseData(file, text) };
-  } catch (error) {
-    return { problem: { message: error instanceof Error ? error.message : String(error), line: error instanceof DataError ? error.line : undefined } };
-  }
 }

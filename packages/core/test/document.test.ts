@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { buildDocument, createRegistry, defineComponent, defineFence, isTag, linkIndex, parse, z, type DocBlock, type DocumentOptions } from '../src/index.ts';
+import { buildDocument, createRegistry, defineComponent, defineFence, fillPictures, isTag, linkIndex, parse, z, type Doc, type DocBlock, type DocumentOptions, type KbNode } from '../src/index.ts';
 
 const text = (value: string) => ({ type: 'text', text: value }) as const;
 const paragraph = (...values: string[]): DocBlock => ({ type: 'paragraph', text: values.map(text) });
@@ -194,5 +194,40 @@ describe('buildDocument', () => {
     const body = ['## เหลือ', 'เอ[^a]', '### หาย', quiz, '## ว่างตาม', '### ว่าง', quiz, '## ว่างแต่แรก', '## ท้าย', quiz, '[^a]: เชิงอรรถ'];
     expect(headings(body, { omitComponents: ['ask'] })).toEqual(['เหลือ', 'ว่างแต่แรก']);
     expect(headings(body)).toEqual(['เหลือ', 'หาย', 'ว่างตาม', 'ว่าง', 'ว่างแต่แรก', 'ท้าย']);
+  });
+});
+
+test('fillPictures puts pictures in place of the drawings and images of the body and the answers, however deep, and leaves out those without one', async () => {
+  const drawing = (name: string): DocBlock => ({ type: 'drawing', node: { attributes: { name } } as unknown as KbNode });
+  const doc: Doc = {
+    slug: 'a',
+    title: 'A',
+    summary: '',
+    tags: [],
+    blocks: [
+      { type: 'list', ordered: false, items: [[paragraph('one'), drawing('list')]] },
+      { type: 'quote', blocks: [{ type: 'box', tone: 'tip', blocks: [drawing('box'), drawing('none')] }] },
+      { type: 'choices', questions: [{ number: 1, several: false, prompt: [drawing('prompt')], options: [[drawing('option')], [paragraph('b')]] }] },
+      { type: 'image', file: 'notes/a/cat.png', alt: 'cat' },
+    ],
+    answers: [{ number: 1, right: [[drawing('right')]], explain: [drawing('explain')] }],
+  };
+  const picture = (file: string) => ({ type: 'image', file, alt: '' }) as const;
+
+  const filled = await fillPictures(doc, async (block) => {
+    if (block.type === 'image') return [picture('cat')];
+    const name = String(block.node.attributes.name);
+    return name === 'none' ? [] : [picture(name)];
+  });
+
+  expect(filled).toEqual({
+    ...doc,
+    blocks: [
+      { type: 'list', ordered: false, items: [[paragraph('one'), picture('list')]] },
+      { type: 'quote', blocks: [{ type: 'box', tone: 'tip', blocks: [picture('box')] }] },
+      { type: 'choices', questions: [{ number: 1, several: false, prompt: [picture('prompt')], options: [[picture('option')], [paragraph('b')]] }] },
+      picture('cat'),
+    ],
+    answers: [{ number: 1, right: [[picture('right')]], explain: [picture('explain')] }],
   });
 });

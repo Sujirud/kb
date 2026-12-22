@@ -1,11 +1,16 @@
-import type { ComponentData, Theme, ViewProps } from '@kb/core';
+import type { ComponentData, Picture, PictureProps, Theme, ViewProps } from '@kb/core';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { draw, drawnFor, type Drawing, type Failure } from './draw.ts';
 import './mermaid.css';
+import { drawForPaper } from './paper.ts';
 
 /** Draws a note's diagrams before it shows: a diagram drawn later would push the text below it down. */
 export async function prepare(uses: ComponentData<Record<string, never>, string>[], theme: Theme): Promise<void> {
   await Promise.all(uses.map((use) => draw(use.children, theme)));
+}
+
+export function picture({ data }: PictureProps<Record<string, never>, string>): Promise<Picture> {
+  return drawForPaper(data.children);
 }
 
 export default function Mermaid({ data, theme, errorBox }: ViewProps<Record<string, never>, string, ReactNode>) {

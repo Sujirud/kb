@@ -1,4 +1,4 @@
-import { backlinksPath, CHANGES, filePath, NOTE_LIST, parse, SEARCH_INDEX, widgetPath, type Note, type NoteSummary } from '@kb/core';
+import { backlinksPath, CHANGES, filePath, NOTE_LIST, parse, SEARCH_INDEX, widgetPath, type KbNode, type Note, type NoteSummary, type SomeComponent } from '@kb/core';
 import type { SearchIndex } from '@kb/core/search';
 import { useSyncExternalStore } from 'react';
 import { loadViews, registry } from './components.tsx';
@@ -27,10 +27,33 @@ export function fileUrl(path: string, revision: number): string {
 }
 
 /** The URL of the document of a widget; see widgetPath. It changes with the revision of the HTML file, as fileUrl does. */
-export function widgetUrl(file: string, libraries: string[], revision: number): string {
+function widgetUrl(file: string, libraries: string[], revision: number): string {
   // Library names are only letters, digits, dots and dashes, which a URL holds as they are.
   const url = `${base}${widgetPath(encodePath(file), libraries)}`;
   return revision === 0 ? url : `${url}?v=${revision}`;
+}
+
+/**
+ * The URLs of the files in the note's folder that the attributes of a component's tag name: `documentUrl` for an HTML
+ * file as a widget's document, and `fileUrl` for any other as it is. Each throws for an attribute that names none.
+ */
+export function attributeUrls(component: SomeComponent, node: KbNode, revision: (path: string) => number) {
+  const file = (attribute: string) => {
+    const path = node.files?.[attribute];
+    if (path === undefined) throw new Error(`The ${attribute} attribute names no file in the note's folder.`);
+    return path;
+  };
+  return {
+    documentUrl(attribute: string) {
+      if (component.fence || component.files?.[attribute] !== 'document') throw new Error(`The ${attribute} attribute names no document.`);
+      const path = file(attribute);
+      return widgetUrl(path, node.libraries ?? [], revision(path));
+    },
+    fileUrl(attribute: string) {
+      const path = file(attribute);
+      return fileUrl(path, revision(path));
+    },
+  };
 }
 
 /** Every note with its frontmatter, sorted by path. */
@@ -101,7 +124,7 @@ function record(paths: string[]): void {
 }
 
 /** The last batch that changed the file or a folder above it, since a moved or deleted folder comes as one path; 0 for none. */
-function revisionOf(path: string): number {
+export function revisionOf(path: string): number {
   let revision = 0;
   for (let end = path.length; end > 0; end = path.lastIndexOf('/', end - 1)) {
     revision = Math.max(revision, changedIn.get(path.slice(0, end)) ?? 0);

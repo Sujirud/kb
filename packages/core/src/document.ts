@@ -21,45 +21,59 @@ export type Inline =
 type Align = 'left' | 'center' | 'right' | null;
 
 /**
- * A block of an exported document. Components give their content as these blocks through toDocument, and each
- * exporter turns the same blocks into its own file format, so neither side knows the other.
+ * The place of a picture that only a browser can draw, such as a diagram, with the tag or fence it is drawn from.
  */
-export type DocBlock =
+export interface Drawing {
+  type: 'drawing';
+  node: KbNode;
+}
+
+/**
+ * A block of an exported document. Components give their content as these blocks through toDocument, and each
+ * exporter turns the same blocks into its own file format, so neither side knows the other. D is Drawing until
+ * fillPictures has put pictures in place of the drawings, and never after, so no exporter gets one.
+ */
+export type DocBlock<D = Drawing> =
+  | D
   /** Level 2 to 6, the level readers see. */
   | { type: 'heading'; level: number; id: string; text: Inline[] }
   | { type: 'paragraph'; text: Inline[] }
   /** Each item is a list of blocks, since an item can hold paragraphs and lists of its own. */
-  | { type: 'list'; ordered: boolean; items: DocBlock[][] }
+  | { type: 'list'; ordered: boolean; items: DocBlock<D>[][] }
   | { type: 'table'; align: Align[]; head: Inline[][]; rows: Inline[][][] }
   | { type: 'code'; language?: string; text: string }
-  /** A picture from the note's folder, by its vault path. */
-  | { type: 'image'; file: string; alt: string }
-  /**
-   * The place of a picture that only a browser can draw, such as a diagram, with the tag or fence it is drawn from.
-   * No exporter can read it: a picture takes its place first, or nothing when there is none to draw.
-   */
-  | { type: 'drawing'; node: KbNode }
+  | Image
   /**
    * A line that leads to the note's page on the public website, for what works only there, such as a widget; the
    * label says what the reader finds there and comes before the address, which an exporter writes.
    */
   | { type: 'link'; label: string }
-  | { type: 'quote'; blocks: DocBlock[] }
+  | { type: 'quote'; blocks: DocBlock<D>[] }
   /** Content set apart from the text around it, such as a callout, in one of the tones a callout has. */
-  | { type: 'box'; tone: 'note' | 'tip' | 'warning'; title?: Inline[]; blocks: DocBlock[] }
+  | { type: 'box'; tone: 'note' | 'tip' | 'warning'; title?: Inline[]; blocks: DocBlock<D>[] }
   /** Questions to answer by choosing, such as a quiz. What answers them is in the document's `answers`, never here. */
-  | { type: 'choices'; questions: Choice[] }
+  | { type: 'choices'; questions: Choice<D>[] }
   /** Cards to recall, such as flashcards, each with the text of its front and of its back. */
   | { type: 'cards'; cards: { front: Inline[]; back: Inline[] }[] }
   | { type: 'rule' };
 
+/** A picture, whose bytes come beside the document under the name in `file`. */
+export interface Image {
+  type: 'image';
+  /** The vault path of a picture from the note's folder, or the name given to one that was drawn. */
+  file: string;
+  alt: string;
+  /** For a picture that was drawn: how many of its pixels are as tall as the text of the note, which sizes it on the page. */
+  textSize?: number;
+}
+
 /** One question of a `choices` block, with its number in the document. */
-interface Choice {
+interface Choice<D> {
   number: number;
   /** Whether more than one option is right, and the reader is to choose every one that is. */
   several: boolean;
-  prompt: DocBlock[];
-  options: DocBlock[][];
+  prompt: DocBlock<D>[];
+  options: DocBlock<D>[][];
 }
 
 /** A question as a component gives it to DocumentContext.choices, which takes what answers it apart. */
@@ -71,22 +85,22 @@ export interface AnsweredQuestion {
 }
 
 /** What answers the question of the same number. */
-export interface Answer {
+export interface Answer<D = Drawing> {
   number: number;
   /** Each right option, in the order the question lists them. */
-  right: DocBlock[][];
-  explain: DocBlock[];
+  right: DocBlock<D>[][];
+  explain: DocBlock<D>[];
 }
 
-/** A note as an exporter reads it. */
-export interface Doc {
+/** A note as a document; an exporter reads a Doc<never>, whose drawings are pictures. */
+export interface Doc<D = Drawing> {
   slug: string;
   title: string;
   summary: string;
   tags: string[];
-  blocks: DocBlock[];
+  blocks: DocBlock<D>[];
   /** For the end of the document, in the order of their numbers; empty when there are none or they are left out. */
-  answers: Answer[];
+  answers: Answer<D>[];
 }
 
 /** What to leave out of a document; without any of these, it holds the whole note. */
@@ -125,7 +139,7 @@ const docBlock: z.ZodType<DocBlock> = z.lazy(() =>
       rows: z.array(z.array(z.array(inline))),
     }),
     z.strictObject({ type: z.literal('code'), language: z.string().optional(), text: z.string() }),
-    z.strictObject({ type: z.literal('image'), file: z.string(), alt: z.string() }),
+    z.strictObject({ type: z.literal('image'), file: z.string(), alt: z.string(), textSize: z.number().positive().optional() }),
     z.strictObject({ type: z.literal('drawing'), node: z.custom<KbNode>((node) => typeof node === 'object' && node !== null) }),
     z.strictObject({ type: z.literal('link'), label: z.string() }),
     z.strictObject({ type: z.literal('quote'), blocks: z.array(docBlock) }),
@@ -276,6 +290,33 @@ export function buildDocument(note: Note, registry: Registry, notes: LinkIndex, 
   const { summary, tags } = note.frontmatter;
   const included = body(withoutSections(note.body.children, omitSections));
   return { slug: note.slug, title: titleOf(note), summary, tags, blocks: included, answers: omitAnswers ? [] : answers };
+}
+
+/**
+ * The document with the blocks `picture` gives in place of each drawing and each picture from the note's folder,
+ * wherever they are, so that reading the files and drawing the rest is one walk; no blocks leave the picture out.
+ */
+export async function fillPictures(doc: Doc, picture: (block: Drawing | Image) => Promise<DocBlock<never>[]>): Promise<Doc<never>> {
+  const lists = (all: DocBlock[][]) => Promise.all(all.map(blocks));
+  const blocks = async (list: DocBlock[]): Promise<DocBlock<never>[]> => (await Promise.all(list.map(block))).flat();
+  async function block(b: DocBlock): Promise<DocBlock<never>[]> {
+    switch (b.type) {
+      case 'drawing':
+      case 'image':
+        return picture(b);
+      case 'list':
+        return [{ ...b, items: await lists(b.items) }];
+      case 'quote':
+      case 'box':
+        return [{ ...b, blocks: await blocks(b.blocks) }];
+      case 'choices':
+        return [{ ...b, questions: await Promise.all(b.questions.map(async (q) => ({ ...q, prompt: await blocks(q.prompt), options: await lists(q.options) }))) }];
+      default:
+        return [b];
+    }
+  }
+  const answers = doc.answers.map(async (a) => ({ ...a, right: await lists(a.right), explain: await blocks(a.explain) }));
+  return { ...doc, blocks: await blocks(doc.blocks), answers: await Promise.all(answers) };
 }
 
 /** The nodes of a note body without the level 2 headings of these ids and what is under each. */

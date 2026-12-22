@@ -49,6 +49,20 @@ export interface ViewProps<A = Record<string, unknown>, C = KbNode[], R = unknow
   errorBox(problem: { title: string; message: string; line?: number; file?: string }): R;
 }
 
+/**
+ * What the app passes to the `picture` a view's module may export, which draws a use of the component for paper: its
+ * data and the URLs of its files, as the view gets them.
+ */
+export type PictureProps<A = Record<string, unknown>, C = KbNode[]> = Pick<ViewProps<A, C>, 'data' | 'documentUrl' | 'fileUrl'>;
+
+/** A picture of a component for an exported document, always in the light theme. */
+export interface Picture {
+  /** An <svg> element as text, or a PNG data URL. */
+  image: string;
+  /** How many of its pixels are as tall as the text of the note, which sizes it on the page. */
+  textSize: number;
+}
+
 /** What the files an attribute names are: see ComponentDefinition.files. */
 export type FileKind = 'file' | 'document' | 'data' | 'libraries';
 

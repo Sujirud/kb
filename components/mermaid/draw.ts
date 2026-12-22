@@ -14,8 +14,8 @@ export interface Failure {
   line?: number;
 }
 
-/** The size labels are drawn at; the view scales a whole drawing with the reader's text size. */
-const LABEL = 16;
+/** The size labels are drawn at, in pixels; a drawing is scaled as a whole, on the page and on paper. */
+export const LABEL = 16;
 
 /** Drawings that are done, by theme and source, so a note that shows again needs no drawing. */
 const drawn = new Map<string, Drawing | Failure>();
@@ -41,10 +41,9 @@ export function draw(source: string, theme: Theme): Promise<Drawing | Failure> {
   let running = drawing.get(id);
   if (running === undefined) {
     // The colours are read now, while the page shows the theme the diagram is drawn for.
-    const config = configFor(theme);
-    const result = queue.then(() => render(source, config));
-    queue = result;
-    running = result.then((value) => {
+    const style = getComputedStyle(document.documentElement);
+    const config = configFor((name) => style.getPropertyValue(`--${name}`).trim(), theme === 'dark');
+    running = render(source, config).then((value) => {
       drawing.delete(id);
       drawn.set(id, value);
       if (drawn.size > KEEP) drawn.delete(drawn.keys().next().value!);
@@ -67,9 +66,8 @@ function load() {
   return library;
 }
 
-function configFor(theme: Theme): MermaidConfig {
-  const style = getComputedStyle(document.documentElement);
-  const token = (name: string) => style.getPropertyValue(`--${name}`).trim();
+/** Mermaid's settings with the colours and the font that `token` gives by the names of the app's tokens. */
+export function configFor(token: (name: string) => string, darkMode = false): MermaidConfig {
   const font = token('font');
   return {
     startOnLoad: false,
@@ -79,7 +77,7 @@ function configFor(theme: Theme): MermaidConfig {
     look: 'classic',
     fontFamily: font,
     themeVariables: {
-      darkMode: theme === 'dark',
+      darkMode,
       fontFamily: font,
       fontSize: `${LABEL}px`,
       background: token('card'),
@@ -125,8 +123,19 @@ function pieColours(token: (name: string) => string): Record<string, string> {
   };
 }
 
-async function render(source: string, config: MermaidConfig): Promise<Drawing | Failure> {
+/**
+ * Draws a diagram once those asked for before it are done; never rejects. `prepare` runs right before Mermaid lays
+ * the diagram out, and what it returns runs right after.
+ */
+export function render(source: string, config: MermaidConfig, prepare?: () => () => void): Promise<Drawing | Failure> {
+  const result = queue.then(() => renderNow(source, config, prepare));
+  queue = result;
+  return result;
+}
+
+async function renderNow(source: string, config: MermaidConfig, prepare?: () => () => void): Promise<Drawing | Failure> {
   const id = `kb-mermaid-${++count}`;
+  let restore: (() => void) | undefined;
   try {
     const mermaid = await load();
     // Mermaid measures each label as it lays the diagram out, so it must measure the font the page shows.
@@ -134,10 +143,13 @@ async function render(source: string, config: MermaidConfig): Promise<Drawing | 
     mermaid.initialize(config);
     // Parsing first keeps a failed render from leaving its scratch elements in the page.
     await mermaid.parse(source);
+    restore = prepare?.();
     return sized((await mermaid.render(id, source)).svg);
   } catch (error) {
     document.getElementById(`d${id}`)?.remove();
     return failure(error);
+  } finally {
+    restore?.();
   }
 }
 
