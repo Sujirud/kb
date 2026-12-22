@@ -186,4 +186,13 @@ describe('buildDocument', () => {
       answers: [],
     });
   });
+
+  test('leaves out a heading that an omitted component leaves empty, and the headings above it left empty too', () => {
+    const quiz = `{% ask %}\n${question('a', 'ถาม')}\n{% /ask %}`;
+    const headings = (body: string[], options?: DocumentOptions) =>
+      document(body.join('\n\n'), options).blocks.flatMap((b) => (b.type === 'heading' ? [b.id] : []));
+    const body = ['## เหลือ', 'เอ[^a]', '### หาย', quiz, '## ว่างตาม', '### ว่าง', quiz, '## ว่างแต่แรก', '## ท้าย', quiz, '[^a]: เชิงอรรถ'];
+    expect(headings(body, { omitComponents: ['ask'] })).toEqual(['เหลือ', 'ว่างแต่แรก']);
+    expect(headings(body)).toEqual(['เหลือ', 'หาย', 'ว่างตาม', 'ว่าง', 'ว่างแต่แรก', 'ท้าย']);
+  });
 });

@@ -1,5 +1,6 @@
 import { z } from './zod.ts';
 import { componentData, componentOf, type DocumentContext, type Registry, type SomeComponent } from './component.ts';
+import { someNode } from './content.ts';
 import type { Footnote } from './footnotes.ts';
 import { linkAnchor, linkText, resolveLink, type LinkIndex, type WikiLink } from './links.ts';
 import { INLINE, type KbNode } from './markdoc.ts';
@@ -92,7 +93,10 @@ export interface Doc {
 export interface DocumentOptions {
   /** The ids of level 2 headings, each left out with everything under it. The text before the first one always stays. */
   omitSections?: string[];
-  /** The names of components, such as "quiz", left out wherever a note uses them, with their content and answers. */
+  /**
+   * The names of components, such as "quiz", left out wherever a note uses them, with their content and answers, and
+   * with each heading that is left with nothing under it.
+   */
   omitComponents?: string[];
   omitAnswers?: boolean;
 }
@@ -152,6 +156,22 @@ export function buildDocument(note: Note, registry: Registry, notes: LinkIndex, 
   const { omitSections = [], omitComponents = [], omitAnswers = false } = options;
   const inlines = (nodes: KbNode[]) => inlineText(nodes, notes, note.footnotes, []);
   const answers: Answer[] = [];
+  const isOmitted = (node: KbNode) => omitComponents.includes(componentOf(registry, node)?.name ?? '');
+
+  /** The blocks of the note's body, without the headings that an omitted component leaves with nothing under them. */
+  function body(nodes: KbNode[]): DocBlock[] {
+    const parts = nodes.map((node) => ({ node, level: node.type === 'heading' ? Number(node.attributes.level) : undefined, blocks: blocks([node]) }));
+    // From the last heading up, since a heading whose subheadings all go has nothing under it either.
+    for (const [i, part] of [...parts.entries()].reverse()) {
+      const { level } = part;
+      if (level === undefined) continue;
+      const end = parts.findIndex((next, j) => j > i && next.level !== undefined && next.level <= level);
+      const under = parts.slice(i + 1, end === -1 ? undefined : end);
+      // A heading with nothing under it in the note itself stays, as the author left it.
+      if (under.every((p) => p.blocks.length === 0) && someNode(under.map((p) => p.node), isOmitted)) part.blocks = [];
+    }
+    return parts.flatMap((part) => part.blocks);
+  }
 
   function blocks(nodes: KbNode[]): DocBlock[] {
     const out: DocBlock[] = [];
@@ -171,7 +191,7 @@ export function buildDocument(note: Note, registry: Registry, notes: LinkIndex, 
   function block(node: KbNode): DocBlock[] {
     const a = node.attributes;
     const definition = componentOf(registry, node);
-    if (definition) return omitComponents.includes(definition.name) ? [] : component(definition, node);
+    if (definition) return isOmitted(node) ? [] : component(definition, node);
     switch (node.type) {
       case 'paragraph':
         return paragraphs(node.children);
@@ -254,8 +274,8 @@ export function buildDocument(note: Note, registry: Registry, notes: LinkIndex, 
   }
 
   const { summary, tags } = note.frontmatter;
-  const body = blocks(withoutSections(note.body.children, omitSections));
-  return { slug: note.slug, title: titleOf(note), summary, tags, blocks: body, answers: omitAnswers ? [] : answers };
+  const included = body(withoutSections(note.body.children, omitSections));
+  return { slug: note.slug, title: titleOf(note), summary, tags, blocks: included, answers: omitAnswers ? [] : answers };
 }
 
 /** The nodes of a note body without the level 2 headings of these ids and what is under each. */
