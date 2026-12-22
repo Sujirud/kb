@@ -22,7 +22,7 @@ export {
 } from './component.ts';
 export { isTag, nodesSchema, someNode, strayParts, straySchema } from './content.ts';
 export { DataError, parseData } from './data.ts';
-export { toDocBlocks, type DocBlock, type Inline } from './document.ts';
+export { buildDocument, type Answer, type Doc, type DocBlock, type DocumentOptions, type Inline } from './document.ts';
 export { noteFolder, type FileReference } from './files.ts';
 export type { Footnote } from './footnotes.ts';
 export { editTagAttributes, format } from './format.ts';

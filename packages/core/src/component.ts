@@ -1,5 +1,5 @@
 import { z } from './zod.ts';
-import type { DocBlock, Inline } from './document.ts';
+import type { AnsweredQuestion, DocBlock, Inline } from './document.ts';
 import type { KbNode } from './markdoc.ts';
 
 /** What a component receives: its attributes as the schema reads them, defaults included, and its content. */
@@ -20,6 +20,8 @@ export interface DocumentContext {
   inline(nodes: KbNode[]): Inline[];
   /** The place of the picture this use of the component draws in the browser, such as a diagram. */
   drawing(): DocBlock;
+  /** Questions to answer by choosing: the block shows them with a number each, and their answers go to the end of the document. */
+  choices(questions: AnsweredQuestion[]): DocBlock;
 }
 
 /** The reader's theme, which a view that draws its own colours, such as a diagram, follows. */

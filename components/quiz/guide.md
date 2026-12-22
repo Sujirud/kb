@@ -21,7 +21,11 @@
 
 ## On paper
 
-Nothing responds to a tap on paper, so write each question to read on its own there: no "tap", "the next question" or "the one above".
+The questions stay where the quiz is, all of them one after another, each with its options and nothing that tells the right ones. They are numbered through the whole note, and the right options and the `{% explain %}` of each come under its number at the end, where the reader may also leave them out.
+
+- Write each question to read on its own: nothing responds to a tap, so no "tap", "the next question" or "the one above".
+- Write each `{% explain %}` to read beside the right options alone, pages away from the question: name what it explains, not "the first option" or "this one".
+- Refer to no question by number, since the numbers change with the parts of the note the reader includes.
 
 ## Common mistakes
 

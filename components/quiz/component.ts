@@ -110,14 +110,13 @@ export default defineComponent({
       .transform(({ questions }) => questions),
   },
   toDocument: ({ children }, context) => [
-    {
-      type: 'choices',
-      questions: children.map((question) => ({
+    context.choices(
+      children.map((question) => ({
         prompt: context.blocks(question.prompt),
         options: question.options.map((option) => ({ correct: option.correct, blocks: context.blocks(option.content) })),
         explain: context.blocks(question.explain ?? []),
       })),
-    },
+    ),
   ],
   // Search finds a quiz by its questions and options, without the marks of the right ones, and never by its
   // explanations, which give the answers away.

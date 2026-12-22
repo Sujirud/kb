@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { createRegistry, defineComponent, defineFence, linkIndex, parse, toDocBlocks, z, type DocBlock } from '../src/index.ts';
+import { buildDocument, createRegistry, defineComponent, defineFence, isTag, linkIndex, parse, z, type DocBlock, type DocumentOptions } from '../src/index.ts';
 
 const text = (value: string) => ({ type: 'text', text: value }) as const;
 const paragraph = (...values: string[]): DocBlock => ({ type: 'paragraph', text: values.map(text) });
@@ -30,14 +30,31 @@ const chart = defineFence({
   toDocument: ({ children }, context) => [context.drawing(), paragraph(children)],
   render: view,
 });
-const registry = createRegistry({ box, broken, chart });
+// Asks "a or b?" for each child tag, whose text is the right options, such as "ab" for both.
+const ask = defineComponent({
+  name: 'ask',
+  category: 'review',
+  summary: 'Questions.',
+  attributes: z.object({}),
+  childTags: { q: z.object({ right: z.string() }) },
+  toDocument: ({ children }, context) => [
+    context.choices(
+      children.filter((node) => isTag(node, 'q')).map((q) => ({
+        prompt: context.blocks(q.children),
+        options: ['a', 'b'].map((name) => ({ correct: String(q.attributes.right).includes(name), blocks: [paragraph(name)] })),
+        explain: [paragraph(`because ${q.attributes.right}`)],
+      })),
+    ),
+  ],
+  render: view,
+});
+const registry = createRegistry({ ask, box, broken, chart });
 
-const blocks = (body: string) => {
-  const note = parse('notes/net/tcp/index.md', `---\ntitle: T\nsummary: S\n---\n${body}`, registry);
-  return toDocBlocks(note.body.children, registry, linkIndex([]), note.footnotes);
-};
+const document = (body: string, options?: DocumentOptions) =>
+  buildDocument(parse('notes/net/tcp/index.md', `---\ntitle: T\nsummary: S\n---\n${body}`, registry), registry, linkIndex([]), options);
+const blocks = (body: string) => document(body).blocks;
 
-describe('toDocBlocks', () => {
+describe('buildDocument', () => {
   test('turns Markdown into blocks, with each picture as a block of its own', () => {
     const body = [
       '## หัวข้อ',
@@ -85,7 +102,7 @@ describe('toDocBlocks', () => {
   test('links to a note by slug and heading id with the text readers see, and leaves a link to a note not given as text', () => {
     const udp = parse('notes/net/udp/index.md', '---\ntitle: UDP\nsummary: S\n---\n', registry);
     const note = parse('notes/net/tcp/index.md', '---\ntitle: T\nsummary: S\n---\n[[UDP#หัวข้อ ไทย]] [[udp|ดู]] [[draft]]\n', registry);
-    expect(toDocBlocks(note.body.children, registry, linkIndex([udp]), note.footnotes)).toEqual([{
+    expect(buildDocument(note, registry, linkIndex([udp])).blocks).toEqual([{
       type: 'paragraph',
       text: [
         { type: 'note-link', slug: 'udp', id: 'หัวข้อ-ไทย', children: [text('UDP › หัวข้อ ไทย')] },
@@ -125,5 +142,48 @@ describe('toDocBlocks', () => {
     const drawn = (list: DocBlock[]): string[] =>
       list.flatMap((b) => (b.type === 'drawing' ? [String(b.node.attributes.content)] : b.type === 'box' ? drawn(b.blocks) : []));
     expect(drawn(blocks('```chart\n1\n```\n\n{% box %}\n```chart\n2\n```\n{% /box %}\n'))).toEqual(['1\n', '2\n']);
+  });
+
+  const question = (right: string, prompt: string) => `{% q right="${right}" %}\n${prompt}\n{% /q %}`;
+  const asked = (number: number, several: boolean, prompt: string) => ({ number, several, prompt: [paragraph(prompt)], options: [[paragraph('a')], [paragraph('b')]] });
+
+  test('numbers questions through the whole document, and gives what answers them only in the answers', () => {
+    const body = `{% ask %}\n${question('b', 'หนึ่ง')}\n\n${question('ab', 'สอง')}\n{% /ask %}\n\n{% box %}\n{% ask %}\n${question('a', 'สาม')}\n{% /ask %}\n{% /box %}\n`;
+    const { blocks, answers } = document(body);
+    expect(blocks).toEqual([
+      { type: 'choices', questions: [asked(1, false, 'หนึ่ง'), asked(2, true, 'สอง')] },
+      { type: 'box', tone: 'note', blocks: [{ type: 'choices', questions: [asked(3, false, 'สาม')] }] },
+    ]);
+    expect(answers).toEqual([
+      { number: 1, right: [[paragraph('b')]], explain: [paragraph('because b')] },
+      { number: 2, right: [[paragraph('a')], [paragraph('b')]], explain: [paragraph('because ab')] },
+      { number: 3, right: [[paragraph('a')]], explain: [paragraph('because a')] },
+    ]);
+    expect(document(body, { omitAnswers: true })).toEqual({ ...document(body), answers: [] });
+  });
+
+  test('leaves out sections with all they hold, footnotes and questions included, and numbers the rest from 1', () => {
+    const body = [
+      'นำ',
+      `## ก\n\nเอ[^a]\n\n### ย่อย\n\n{% ask %}\n${question('a', 'ของ ก')}\n{% /ask %}`,
+      `## ข\n\nบี[^b]\n\n{% ask %}\n${question('b', 'ของ ข')}\n{% /ask %}`,
+      '[^a]: เชิงอรรถเอ\n[^b]: เชิงอรรถบี',
+    ].join('\n\n');
+    const { blocks, answers } = document(body, { omitSections: ['ก'] });
+    expect(blocks).toEqual([
+      paragraph('นำ'),
+      { type: 'heading', level: 2, id: 'ข', text: [text('ข')] },
+      { type: 'paragraph', text: [text('บี'), { type: 'footnote', label: 'b', children: [text('เชิงอรรถบี')] }] },
+      { type: 'choices', questions: [asked(1, false, 'ของ ข')] },
+    ]);
+    expect(answers.map(({ number, right }) => [number, right])).toEqual([[1, [[paragraph('b')]]]]);
+  });
+
+  test('leaves out components by name, tags and fences, wherever they are, with their answers', () => {
+    const body = `ก่อน\n\n{% box %}\n\`\`\`chart\n1\n\`\`\`\n\nในกล่อง\n{% /box %}\n\n{% ask %}\n${question('a', 'ถาม')}\n{% /ask %}\n`;
+    expect(document(body, { omitComponents: ['ask', 'chart'] })).toMatchObject({
+      blocks: [paragraph('ก่อน'), { type: 'box', tone: 'note', blocks: [paragraph('ในกล่อง')] }],
+      answers: [],
+    });
   });
 });

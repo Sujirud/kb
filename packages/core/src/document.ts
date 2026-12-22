@@ -3,6 +3,7 @@ import { componentData, componentOf, type DocumentContext, type Registry, type S
 import type { Footnote } from './footnotes.ts';
 import { linkAnchor, linkText, resolveLink, type LinkIndex, type WikiLink } from './links.ts';
 import { INLINE, type KbNode } from './markdoc.ts';
+import { titleOf, type Note } from './note.ts';
 
 /** Text with its marks, as a document block holds it. */
 export type Inline =
@@ -45,20 +46,55 @@ export type DocBlock =
   | { type: 'quote'; blocks: DocBlock[] }
   /** Content set apart from the text around it, such as a callout, in one of the tones a callout has. */
   | { type: 'box'; tone: 'note' | 'tip' | 'warning'; title?: Inline[]; blocks: DocBlock[] }
-  /**
-   * Questions to answer by choosing, such as a quiz, each with its options, which of them are right, and what
-   * explains the answer. A question with one right option takes one answer, and one with more takes every right one.
-   */
+  /** Questions to answer by choosing, such as a quiz. What answers them is in the document's `answers`, never here. */
   | { type: 'choices'; questions: Choice[] }
   /** Cards to recall, such as flashcards, each with the text of its front and of its back. */
   | { type: 'cards'; cards: { front: Inline[]; back: Inline[] }[] }
   | { type: 'rule' };
 
-/** One question of a `choices` block. */
+/** One question of a `choices` block, with its number in the document. */
 interface Choice {
+  number: number;
+  /** Whether more than one option is right, and the reader is to choose every one that is. */
+  several: boolean;
+  prompt: DocBlock[];
+  options: DocBlock[][];
+}
+
+/** A question as a component gives it to DocumentContext.choices, which takes what answers it apart. */
+export interface AnsweredQuestion {
   prompt: DocBlock[];
   options: { correct: boolean; blocks: DocBlock[] }[];
+  /** Why the right options are right; empty when the author says nothing. */
   explain: DocBlock[];
+}
+
+/** What answers the question of the same number. */
+export interface Answer {
+  number: number;
+  /** Each right option, in the order the question lists them. */
+  right: DocBlock[][];
+  explain: DocBlock[];
+}
+
+/** A note as an exporter reads it. */
+export interface Doc {
+  slug: string;
+  title: string;
+  summary: string;
+  tags: string[];
+  blocks: DocBlock[];
+  /** For the end of the document, in the order of their numbers; empty when there are none or they are left out. */
+  answers: Answer[];
+}
+
+/** What to leave out of a document; without any of these, it holds the whole note. */
+export interface DocumentOptions {
+  /** The ids of level 2 headings, each left out with everything under it. The text before the first one always stays. */
+  omitSections?: string[];
+  /** The names of components, such as "quiz", left out wherever a note uses them, with their content and answers. */
+  omitComponents?: string[];
+  omitAnswers?: boolean;
 }
 
 const inline: z.ZodType<Inline> = z.lazy(() =>
@@ -93,9 +129,10 @@ const docBlock: z.ZodType<DocBlock> = z.lazy(() =>
     z.strictObject({
       type: z.literal('choices'),
       questions: z.array(z.strictObject({
+        number: z.int().positive(),
+        several: z.boolean(),
         prompt: z.array(docBlock),
-        options: z.array(z.strictObject({ correct: z.boolean(), blocks: z.array(docBlock) })),
-        explain: z.array(docBlock),
+        options: z.array(z.array(docBlock)),
       })),
     }),
     z.strictObject({ type: z.literal('cards'), cards: z.array(z.strictObject({ front: z.array(inline), back: z.array(inline) })) }),
@@ -104,13 +141,17 @@ const docBlock: z.ZodType<DocBlock> = z.lazy(() =>
 );
 
 /**
- * Turns nodes of a note body into document blocks. A component's tag or fence becomes what its toDocument returns,
+ * Turns a note into the document exporters read. A component's tag or fence becomes what its toDocument returns,
  * checked against DocBlock so a mistake shows up at its component; any other tag becomes its content. A link to a
- * note that is not in `notes`, such as a draft left off the website, becomes its text. Each reference to one of the
- * note's `footnotes` holds the footnote's text, wherever its definition is, and the definitions themselves add nothing.
+ * note that is not in `notes`, such as a draft left off the website, becomes its text. Each reference to a footnote
+ * holds the footnote's text, wherever its definition is, and the definitions themselves add nothing, so the document
+ * has only the footnotes of what it includes. Questions are numbered from 1 through the whole document, so that a
+ * number alone leads from an answer to its question.
  */
-export function toDocBlocks(nodes: KbNode[], registry: Registry, notes: LinkIndex, footnotes: Footnote[]): DocBlock[] {
-  const inlines = (nodes: KbNode[]) => inlineText(nodes, notes, footnotes, []);
+export function buildDocument(note: Note, registry: Registry, notes: LinkIndex, options: DocumentOptions = {}): Doc {
+  const { omitSections = [], omitComponents = [], omitAnswers = false } = options;
+  const inlines = (nodes: KbNode[]) => inlineText(nodes, notes, note.footnotes, []);
+  const answers: Answer[] = [];
 
   function blocks(nodes: KbNode[]): DocBlock[] {
     const out: DocBlock[] = [];
@@ -130,7 +171,7 @@ export function toDocBlocks(nodes: KbNode[], registry: Registry, notes: LinkInde
   function block(node: KbNode): DocBlock[] {
     const a = node.attributes;
     const definition = componentOf(registry, node);
-    if (definition) return component(definition, node);
+    if (definition) return omitComponents.includes(definition.name) ? [] : component(definition, node);
     switch (node.type) {
       case 'paragraph':
         return paragraphs(node.children);
@@ -157,12 +198,24 @@ export function toDocBlocks(nodes: KbNode[], registry: Registry, notes: LinkInde
   }
 
   function component(definition: SomeComponent, node: KbNode): DocBlock[] {
-    const context: DocumentContext = { blocks, inline: inlines, drawing: () => ({ type: 'drawing', node }) };
+    const context: DocumentContext = { blocks, inline: inlines, drawing: () => ({ type: 'drawing', node }), choices };
     const result = z.array(docBlock).safeParse(definition.toDocument(componentData(definition, node), context));
     if (!result.success) {
       throw new Error(`toDocument of ${definition.name} returned blocks that are not DocBlocks:\n${z.prettifyError(result.error)}`);
     }
     return result.data;
+  }
+
+  function choices(questions: AnsweredQuestion[]): DocBlock {
+    return {
+      type: 'choices',
+      questions: questions.map(({ prompt, options, explain }) => {
+        const number = answers.length + 1;
+        const right = options.filter((option) => option.correct).map((option) => option.blocks);
+        answers.push({ number, right, explain });
+        return { number, several: right.length > 1, prompt, options: options.map((option) => option.blocks) };
+      }),
+    };
   }
 
   /** The text of a paragraph, with each picture in it as a block of its own between the text around it. */
@@ -200,7 +253,18 @@ export function toDocBlocks(nodes: KbNode[], registry: Registry, notes: LinkInde
     return { type: 'table', align, head: headRow ? cells(headRow) : [], rows: rows('tbody').map(cells) };
   }
 
-  return blocks(nodes);
+  const { summary, tags } = note.frontmatter;
+  const body = blocks(withoutSections(note.body.children, omitSections));
+  return { slug: note.slug, title: titleOf(note), summary, tags, blocks: body, answers: omitAnswers ? [] : answers };
+}
+
+/** The nodes of a note body without the level 2 headings of these ids and what is under each. */
+function withoutSections(nodes: KbNode[], ids: string[]): KbNode[] {
+  let omitted = false;
+  return nodes.filter((node) => {
+    if (node.type === 'heading' && node.attributes.level === 2) omitted = ids.includes(String(node.attributes.id));
+    return !omitted;
+  });
 }
 
 /** `within` holds the labels of the footnotes the text is in, so footnotes that refer to each other end. */
