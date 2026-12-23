@@ -133,7 +133,7 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
 .app.sb-closed { grid-template-columns: minmax(0, 1fr); }
 .sb-closed .sidebar { display: none; }
 .sb-closed .bar { left: 0; }
-.sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; background: var(--paper-2); border-right: 1px solid var(--rule); padding: 12px 12px 24px; display: flex; flex-direction: column; gap: 12px; }
+.sidebar { position: sticky; top: 0; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; background: var(--paper-2); border-right: 1px solid var(--rule); padding: 12px 12px 24px; display: flex; flex-direction: column; gap: 12px; }
 .sb-head { display: flex; align-items: center; justify-content: space-between; height: 44px; padding-left: 6px; }
 /* the logo is the wordmark kb. with a pen-blue full stop; there is no site name */
 .logo { display: inline-flex; align-items: baseline; color: var(--ink); text-decoration: none; font-weight: 700; font-size: 22px; line-height: 1; letter-spacing: .02em; }
@@ -172,6 +172,8 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
 .bar .spacer { flex: 1; }
 .bar-tools { display: contents; }
 .scrim { position: fixed; inset: 0; background: var(--overlay); }
+/* what is under a panel stays still while the panel is open; the gutter keeps the place of a scrollbar that takes room */
+:root:has(.scrim) { overflow: hidden; scrollbar-gutter: stable; }
 
 /* ---------- Note page ---------- */
 .note-grid { display: grid; grid-template-columns: minmax(0, var(--measure)) var(--toc-w); gap: 56px; justify-content: center; padding: 24px 32px 120px; }
@@ -316,10 +318,13 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
 .bar-back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-title { flex: none; margin: 0 0 0 4px; padding-left: 14px; border-left: 1px solid var(--rule-2); font-size: var(--fs-small); font-weight: 600; line-height: 1.6; }
 .export { display: grid; grid-template-columns: 360px minmax(0, 1fr); }
-.ex-panel { position: sticky; top: var(--bar-h); display: flex; flex-direction: column; height: calc(100vh - var(--bar-h)); margin-top: var(--bar-h); border-right: 1px solid var(--rule); background: var(--paper); }
-.ex-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 24px 32px; }
+/* The whole panel scrolls, under its head and its actions, so that a scroll that starts on either moves the options and
+   not the pages: Safari keeps a scroll inside a box only where the box has something to scroll. It does not bounce,
+   which on iOS would carry the head and the actions along. */
+.ex-panel { position: sticky; top: var(--bar-h); display: flex; flex-direction: column; height: calc(100dvh - var(--bar-h)); overflow-y: auto; overscroll-behavior: none; scroll-padding-bottom: 136px; margin-top: var(--bar-h); border-right: 1px solid var(--rule); background: var(--paper); }
+.ex-options { flex: 1 0 auto; padding: 18px 24px 32px; }
 .ex-reset { width: 100%; margin-top: 28px; }
-.ex-actions { display: grid; gap: 8px; padding: 16px 24px 20px; border-top: 1px solid var(--rule); }
+.ex-actions { position: sticky; bottom: 0; flex: none; display: grid; gap: 8px; padding: 16px 24px 20px; border-top: 1px solid var(--rule); background: inherit; }
 :is(.ex-actions, .ex-bottom-bar) .btn { min-height: 48px; font-size: 16px; }
 :is(.ex-actions, .ex-bottom-bar) .btn svg { width: 18px; height: 18px; flex: none; }
 .ex-file { overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; text-align: center; color: var(--ink-2); }
@@ -374,7 +379,7 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
 @media (max-width: 1179px) {
   .note-grid { grid-template-columns: minmax(0, var(--measure)); }
   .toc { display: none; }
-  .toc-sheet-open .toc { display: block; position: fixed; inset: auto 0 0 0; top: auto; max-height: 72vh; overflow-y: auto; padding: 8px 24px 32px; background: var(--card); border-top: 1px solid var(--rule); border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: 0 -16px 40px -12px rgba(0,0,0,.35); z-index: 40; }
+  .toc-sheet-open .toc { display: block; position: fixed; inset: auto 0 0 0; top: auto; max-height: 72%; overflow-y: auto; overscroll-behavior: contain; padding: 8px 24px 32px; background: var(--card); border-top: 1px solid var(--rule); border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: 0 -16px 40px -12px rgba(0,0,0,.35); z-index: 40; }
   .toc-sheet-open .toc-head { display: none; }
   .toc-sheet-open .toc-sheet-head { display: flex; justify-content: space-between; align-items: center; height: 48px; }
   .toc-sheet-open .toc a { padding-block: 8px; }
@@ -394,12 +399,12 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
 @media (max-width: 899px) {
   .app { grid-template-columns: minmax(0, 1fr); }
   .bar { left: 0; }
-  .sidebar { position: fixed; inset: 0 auto 0 0; width: min(320px, 86vw); z-index: 50; box-shadow: 16px 0 40px -12px rgba(0,0,0,.35); }
+  .sidebar { position: fixed; inset: 0 auto 0 0; height: auto; width: min(320px, 86vw); z-index: 50; box-shadow: 16px 0 40px -12px rgba(0,0,0,.35); }
   .sb-open .scrim { z-index: 45; }
   .export { grid-template-columns: minmax(0, 1fr); }
   .ex-panel { display: none; }
-  .ex-sheet-open .ex-panel { display: flex; position: fixed; inset: auto 0 0 0; height: 86vh; margin: 0; z-index: 40; border: 0; border-radius: var(--r-lg) var(--r-lg) 0 0; background: var(--card); box-shadow: 0 -16px 40px -12px rgba(0,0,0,.35); }
-  .ex-sheet-open .ex-sheet-head { display: flex; flex: none; align-items: center; justify-content: space-between; height: 52px; padding: 0 12px 0 24px; border-bottom: 1px solid var(--rule); }
+  .ex-sheet-open .ex-panel { display: flex; position: fixed; inset: auto 0 0 0; height: 86%; margin: 0; z-index: 40; scroll-padding-top: 52px; border: 0; border-radius: var(--r-lg) var(--r-lg) 0 0; background: var(--card); box-shadow: 0 -16px 40px -12px rgba(0,0,0,.35); }
+  .ex-sheet-open .ex-sheet-head { position: sticky; top: 0; z-index: 1; display: flex; flex: none; align-items: center; justify-content: space-between; height: 52px; padding: 0 12px 0 24px; border-bottom: 1px solid var(--rule); background: inherit; }
   .ex-sheet-open .scrim { z-index: 35; }
   .ex-actions { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
   .ex-preview { padding: calc(var(--bar-h) + 16px) 12px 112px; }

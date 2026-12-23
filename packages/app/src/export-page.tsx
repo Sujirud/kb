@@ -9,6 +9,7 @@ import { ArrowLeftIcon, CloseIcon, DownloadIcon, ResetIcon, SettingsIcon } from 
 import { Check, Group, OptionGroup } from './options-form.tsx';
 import { useMedia, usePref } from './prefs.ts';
 import { followLink, noteHref } from './router.ts';
+import { saveFile } from './save-file.ts';
 import { useSheet } from './sheet.ts';
 import { SkipLink, ThemeButton } from './shell.tsx';
 import { readNote, useNote } from './vault.ts';
@@ -110,18 +111,8 @@ function Choices({ note, notes, format, exporter, progress, ready }: ChoicesProp
   const preview = made && 'preview' in made ? made.preview : undefined;
 
   const fileName = `${note.slug}.${format}`;
-  const download = () => {
-    if (!made || !('file' in made)) return;
-    const link = document.createElement('a');
-    // As bytes of no known type, which Safari on iPhone saves under this name; a PDF it would open in place of the page.
-    link.href = URL.createObjectURL(new Blob([made.file], { type: 'application/octet-stream' }));
-    link.download = fileName;
-    link.click();
-    // Safari reads the file only after the click is done.
-    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-  };
   const downloadButton = (
-    <button className="btn btn-primary" type="button" disabled={preview === undefined || updating} onClick={download}><DownloadIcon />ดาวน์โหลด {label}</button>
+    <button className="btn btn-primary" type="button" disabled={preview === undefined || updating} onClick={() => made && 'file' in made && saveFile(made.file, fileName)}><DownloadIcon />ดาวน์โหลด {label}</button>
   );
 
   const narrow = useMedia(SHEET);
@@ -144,7 +135,7 @@ function Choices({ note, notes, format, exporter, progress, ready }: ChoicesProp
           <p className="kicker">ตัวเลือก</p>
           <button className="icon-btn" type="button" ref={sheetClose} onClick={closeSheet} aria-label="ปิดตัวเลือก"><CloseIcon /></button>
         </div>
-        <div className="ex-scroll">
+        <div className="ex-options">
           {first}
           <Sections note={note} omitted={sections} onChange={setSections} />
           <Components note={note} omitted={omit} onChange={setOmit} />

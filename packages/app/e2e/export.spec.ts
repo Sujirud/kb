@@ -91,6 +91,64 @@ test('on a phone, the formats take the place of the menu when a reader presses t
   await expect(row).toBeFocused();
 });
 
+test('scrolling the options never moves the pages behind or beside them', async ({ page }) => {
+  await page.goto(`${site.url}paper/?export=pdf`);
+  const button = page.getByRole('button', { name: 'ดาวน์โหลด PDF' });
+  const scrolled = () => page.evaluate(() => scrollY);
+  /** Turns the wheel over a point long past the end of whatever scrolls there. */
+  const wheelAt = async (x: number, y: number) => {
+    await page.mouse.move(x, y);
+    for (let i = 0; i < 8; i++) {
+      await page.mouse.wheel(0, 400);
+      await page.waitForTimeout(60);
+    }
+  };
+  await expect(button).toBeEnabled({ timeout: 15_000 });
+  await button.hover();
+  await wheelAt(180, 640);
+  await wheelAt(180, 300);
+  expect(await scrolled()).toBe(0);
+  await expect(page.getByRole('button', { name: 'คืนค่าเริ่มต้น' })).toBeInViewport();
+  await wheelAt(800, 300);
+  expect(await scrolled()).toBeGreaterThan(0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => scrollTo(0, 100));
+  await page.getByRole('button', { name: 'ตัวเลือก', exact: true }).click();
+  // Over the page that shows above the sheet, over the sheet's head, and over its options.
+  for (const y of [40, 150, 400, 800]) await wheelAt(195, y);
+  expect(await scrolled()).toBe(100);
+  await page.getByRole('button', { name: 'ปิดตัวเลือก' }).click();
+  await wheelAt(195, 400);
+  expect(await scrolled()).toBeGreaterThan(100);
+});
+
+test('inside another app on an iPhone, which drops downloads, the file goes out through the share sheet', async ({ browser }) => {
+  const inApp = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) GSA/396.0.833910942 Mobile/15E148 Safari/604.1';
+  const page = await browser.newPage({ userAgent: inApp });
+  await page.addInitScript(() => {
+    const shared: { name: string; type: string; size: number }[] = [];
+    Object.assign(window, { shared });
+    navigator.canShare = () => true;
+    navigator.share = async ({ files } = {}) => {
+      shared.push(...files!.map(({ name, type, size }) => ({ name, type, size })));
+      // As when the reader closes the sheet, which is no reason to download the file as well.
+      throw new DOMException('', 'AbortError');
+    };
+  });
+  let downloads = 0;
+  page.on('download', () => downloads++);
+  await page.goto(`${site.url}paper/?export=pdf`);
+  const button = page.getByRole('button', { name: 'ดาวน์โหลด PDF' });
+  await expect(button).toBeEnabled({ timeout: 15_000 });
+  await button.click();
+  const shared = await page.evaluate(() => (window as unknown as { shared: unknown[] }).shared);
+  expect(shared).toEqual([{ name: 'paper.pdf', type: 'application/pdf', size: expect.any(Number) }]);
+  await page.waitForTimeout(300);
+  expect(downloads).toBe(0);
+  await page.close();
+});
+
 test('an exporter that could not load says so, and loads when asked again', async ({ page }) => {
   // Typst, and the worker that reads the pages for the preview.
   await page.route('**/*.{wasm,mjs}', (route) => route.abort());

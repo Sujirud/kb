@@ -697,6 +697,25 @@ test('hover styles wait for a device that can point, so a tap on a touch screen 
   await expectAllGuarded();
 });
 
+test('nothing takes its height from vh, which on a phone counts the room under the browser\'s own bars', async ({ page }) => {
+  // The bars of a browser on a phone cover the end of what is as tall as vh says, such as the button that closes a
+  // sheet. The tests have no such bars, so this looks for the unit; a min-height that is too tall hides nothing.
+  await page.goto(server.url);
+  const heights = await page.evaluate(() => {
+    const found: string[] = [];
+    const visit = (list: CSSRuleList): void => {
+      for (const rule of list) {
+        if (rule instanceof CSSStyleRule) found.push(...[rule.style.height, rule.style.maxHeight].filter(Boolean).map((height) => `${rule.selectorText}: ${height}`));
+        else if ('cssRules' in rule) visit(rule.cssRules as CSSRuleList);
+      }
+    };
+    for (const sheet of document.styleSheets) visit(sheet.cssRules);
+    return found;
+  });
+  expect(heights.length).toBeGreaterThan(0);
+  expect(heights.filter((height) => /\dvh/.test(height))).toEqual([]);
+});
+
 test('every topic card and every folder in a note\'s topic path leads to a heading in the home page list', async ({ page }) => {
   await page.goto(`${server.url}leaf/`);
   const crumbs = page.getByRole('navigation', { name: 'หัวข้อ' }).getByRole('link');
