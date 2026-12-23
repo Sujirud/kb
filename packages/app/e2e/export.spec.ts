@@ -61,6 +61,23 @@ test('a reader exports a note with a widget as they left it, and what they choos
   expect(await violations()).toEqual([]);
 });
 
+test('on a phone, the formats take the place of the menu when a reader presses the row, and lead back to it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${site.url}other/`);
+  await page.getByRole('button', { name: 'การทำงานอื่น' }).click();
+  // Of the row and the one that leads back, which share a name, only one shows at a time.
+  const row = page.getByRole('menuitem', { name: 'ส่งออก' });
+  const pdf = page.getByRole('menuitem', { name: 'PDF' });
+  // A mouse in a narrow window only passes over the row before it presses it.
+  await row.hover();
+  await expect(pdf).toBeHidden();
+  await row.click();
+  await expect(pdf).toBeFocused();
+  await row.click();
+  await expect(pdf).toBeHidden();
+  await expect(row).toBeFocused();
+});
+
 test('an exporter that could not load says so, and loads when asked again', async ({ page }) => {
   await page.route('**/*.wasm', (route) => route.abort());
   await page.goto(`${site.url}paper/?export=pdf`);

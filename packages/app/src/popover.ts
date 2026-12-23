@@ -11,7 +11,8 @@ export function usePopover(button: RefObject<HTMLElement | null>): { open: boole
     if (!open) return;
     wrap.current?.querySelector<HTMLElement>('.popover button')?.focus({ preventScroll: true });
     const onClick = (event: MouseEvent) => {
-      if (!wrap.current?.contains(event.target as Node)) setOpen(false);
+      // By its path, since what was clicked may have left the page already, as a row that gives way to another menu does.
+      if (!event.composedPath().includes(wrap.current!)) setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;

@@ -1,9 +1,13 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { keepPictures } from './export.ts';
 import { FORMATS } from './exporters/index.ts';
 import { ArrowLeftIcon, ChevronIcon, DownloadIcon, FileIcon, MoreIcon } from './icons.tsx';
 import { usePopover } from './popover.ts';
 import { exportHref, isPlainClick, navigate } from './router.ts';
+
+/** Where the formats open beside their row; on a narrower screen they take its place. */
+const BESIDE = '(min-width: 641px)';
 
 /** What the reader can do with the note: export it, as one of the formats in a menu of its own. */
 export function MoreMenu({ slug }: { slug: string }) {
@@ -12,24 +16,19 @@ export function MoreMenu({ slug }: { slug: string }) {
   const [formatsOpen, setFormatsOpen] = useState(false);
   const formats = useRef<HTMLDivElement>(null);
   const exportItem = useRef<HTMLButtonElement>(null);
-  // A pointer over the row opens the formats too, and moves no focus.
-  const focusFormats = useRef(false);
   useEffect(() => setFormatsOpen(false), [open]);
-  useEffect(() => {
-    if (formatsOpen && focusFormats.current) formats.current?.querySelector<HTMLElement>('a')?.focus({ preventScroll: true });
-    focusFormats.current = false;
-  });
 
   const enterFormats = () => {
-    focusFormats.current = true;
-    setFormatsOpen(true);
-    // Opened by the pointer already, it renders nothing new.
+    flushSync(() => setFormatsOpen(true));
     formats.current?.querySelector<HTMLElement>('a')?.focus({ preventScroll: true });
   };
   const leaveFormats = () => {
-    setFormatsOpen(false);
-    // On a phone the row is hidden while the formats take its place.
-    requestAnimationFrame(() => exportItem.current?.focus({ preventScroll: true }));
+    flushSync(() => setFormatsOpen(false));
+    exportItem.current?.focus({ preventScroll: true });
+  };
+  /** A mouse over the row opens the formats too, and moves no focus. */
+  const passOver = (event: PointerEvent) => {
+    if (event.pointerType === 'mouse' && matchMedia(BESIDE).matches) setFormatsOpen(true);
   };
   const onKey = (event: KeyboardEvent) => {
     const inFormats = formats.current?.contains(event.target as Node) ?? false;
@@ -56,7 +55,7 @@ export function MoreMenu({ slug }: { slug: string }) {
       </button>
       {open && (
         <div className={`popover menu${formatsOpen ? ' sub-open' : ''}`} role="menu" aria-label="การทำงานอื่น" onKeyDown={onKey}>
-          <button className="menu-item" type="button" role="menuitem" ref={exportItem} aria-haspopup="menu" aria-expanded={formatsOpen} onClick={enterFormats} onPointerEnter={(event) => event.pointerType === 'mouse' && setFormatsOpen(true)}>
+          <button className="menu-item" type="button" role="menuitem" ref={exportItem} aria-haspopup="menu" aria-expanded={formatsOpen} onClick={enterFormats} onPointerEnter={passOver}>
             <DownloadIcon />ส่งออก<ChevronIcon />
           </button>
           {formatsOpen && (
