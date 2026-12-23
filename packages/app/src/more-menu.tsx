@@ -41,9 +41,13 @@ export function MoreMenu({ slug }: { slug: string }) {
     } else return;
     event.preventDefault();
   };
+  const picked = useRef(false);
   const pick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (!isPlainClick(event)) return;
     event.preventDefault();
+    // A widget may take a while to draw, and a second click meanwhile asks for nothing more.
+    if (picked.current) return;
+    picked.current = true;
     const { href } = event.currentTarget;
     void keepPictures().then(() => navigate(href));
   };

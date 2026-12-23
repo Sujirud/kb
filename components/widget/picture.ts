@@ -2,9 +2,9 @@ import { PAGE, type KbNode, type Picture, type PictureProps } from '@kb/core';
 import { message, post, readData, type Attributes } from './document.ts';
 
 const PAPER_THEME = { type: 'theme', mode: 'light', fontSize: PAGE.text };
-/** How long a widget may take to load and draw, and to draw again for paper, in milliseconds. */
+/** How long a widget may take to load and draw, and to draw again for paper beside the others of its note, in milliseconds. */
 const PATIENCE = 15_000;
-const REDRAW = 1_000;
+const REDRAW = 3_000;
 
 /**
  * A frame at the size of paper, which is on the screen but cannot be seen: Chromium neither loads nor lays out a frame

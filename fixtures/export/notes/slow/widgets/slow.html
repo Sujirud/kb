@@ -1,0 +1,11 @@
+<button>เติมน้ำ</button>
+<script>
+  let filled = 0;
+  document.querySelector('button').addEventListener('click', () => filled++);
+  // A simulation takes as long to draw, and holds up its document meanwhile.
+  kb.onTheme(() => {
+    const end = performance.now() + 1200;
+    while (performance.now() < end);
+  });
+  kb.onExport(() => `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="40" font-family="Bai Jamjuree" font-size="18"><text y="25">เติมแล้ว ${filled} ครั้ง</text></svg>`);
+</script>

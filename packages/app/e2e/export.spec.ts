@@ -62,6 +62,18 @@ test('a reader exports a note with a widget as they left it, and what they choos
   expect(await violations()).toEqual([]);
 });
 
+test('a widget that draws slowly is exported as its reader left it too, and an impatient second click leads nowhere else', async ({ page }) => {
+  await page.goto(`${site.url}slow/`);
+  const widget = page.getByTitle('widget slow');
+  await widget.contentFrame().getByRole('button', { name: 'เติมน้ำ' }).click();
+  await page.getByRole('button', { name: 'การทำงานอื่น' }).click();
+  await page.getByRole('menuitem', { name: 'ส่งออก' }).click();
+  await page.getByRole('menuitem', { name: 'PDF' }).dblclick();
+  expect((await download(page)).join('\n')).toMatch(asWritten('เติมแล้ว 1 ครั้ง'));
+  await page.goBack();
+  await expect(widget).toBeVisible();
+});
+
 test('on a phone, the formats take the place of the menu when a reader presses the row, and lead back to it', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${site.url}other/`);
