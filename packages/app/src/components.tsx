@@ -1,6 +1,6 @@
 import {
   componentData,
-  componentOf,
+  componentUses,
   createRegistry,
   inNoteFolder,
   type ComponentData,
@@ -12,7 +12,7 @@ import {
   type Theme,
   type ViewProps,
 } from '@kb/core';
-import { Component, createContext, useContext, type ComponentType, type ReactNode } from 'react';
+import { Component, createContext, useCallback, useContext, type ComponentType, type ReactNode } from 'react';
 import { ErrorBox } from './error-box.tsx';
 import { rootPref, useRootPref } from './prefs.ts';
 
@@ -60,20 +60,15 @@ async function loadView(component: SomeComponent): Promise<ViewModule> {
  */
 export async function loadViews(body: KbNode): Promise<void> {
   const used = new Map<SomeComponent, ComponentData<Record<string, unknown>, unknown>[]>();
-  const visit = (node: KbNode) => {
-    const component = componentOf(registry, node);
-    if (component) {
-      const uses = used.get(component) ?? [];
-      used.set(component, uses);
-      try {
-        uses.push(componentData(component, node));
-      } catch {
-        // A use the schemas reject shows an error box, with nothing to prepare.
-      }
+  for (const { component, node } of componentUses(body, registry)) {
+    const uses = used.get(component) ?? [];
+    used.set(component, uses);
+    try {
+      uses.push(componentData(component, node));
+    } catch {
+      // A use the schemas reject shows an error box, with nothing to prepare.
     }
-    node.children.forEach(visit);
-  };
-  visit(body);
+  }
   const theme = rootPref<Theme>('theme', 'light');
   await Promise.all(
     [...used].map(async ([component, uses]) => {
@@ -96,6 +91,9 @@ export async function drawPicture(component: SomeComponent, node: KbNode, urls: 
   if (picture === undefined) throw new Error(`The view of ${component.name} exports no picture, which its toDocument asks for.`);
   return picture({ data: componentData(component, node), ...urls });
 }
+
+/** How each use on the page that its reader can change draws itself as it is now; see ViewProps.livePicture. */
+export const livePictures = new Map<KbNode, () => Promise<Picture | undefined>>();
 
 /** The note whose body is showing: its path and issues place an error box. */
 export const NoteFile = createContext<{ path: string; issues: Issue[] }>({ path: '', issues: [] });
@@ -121,14 +119,22 @@ export function ComponentTag(props: TagProps) {
 /** The title of what stands in place of a component that cannot be shown. */
 export const failed = (component: SomeComponent) => `องค์ประกอบ ${component.name} แสดงไม่ได้`;
 const STOPS = /^(component|tag|file)\//;
+/** Whether kb check reports in this issue that a component's tag or fence cannot be shown. */
+export const stops = (issue: Issue) => issue.severity === 'error' && STOPS.test(issue.rule);
 
 function ComponentView({ component, node, markdown, documentUrl, fileUrl }: TagProps) {
   const { path, issues } = useContext(NoteFile);
   const [theme] = useRootPref<Theme>('theme', 'light');
+  const livePicture = useCallback((draw: () => Promise<Picture | undefined>) => {
+    livePictures.set(node, draw);
+    return () => {
+      livePictures.delete(node);
+    };
+  }, [node]);
   // kb check reports why a use cannot be shown at the tag or inside it, in the words an author fixes it by. Only an
   // error about the tag, its attributes or its files stops it; one about a link or a footnote inside it does not.
   const reported = (error: unknown) => {
-    const issue = issues.find((i) => i.severity === 'error' && STOPS.test(i.rule) && i.line >= node.loc.start && i.line <= node.loc.end);
+    const issue = issues.find((i) => stops(i) && i.line >= node.loc.start && i.line <= node.loc.end);
     if (issue === undefined) throw error;
     const message = `${issue.message}\n${issue.hint}`;
     return <ErrorBox title={failed(component)} message={message} where={`${path}:${issue.line}:${issue.col}`} />;
@@ -153,7 +159,7 @@ function ComponentView({ component, node, markdown, documentUrl, fileUrl }: TagP
       : `${node.files?.[file] ?? path}${line === undefined ? '' : `:${line}`}`;
     return <ErrorBox title={title} message={message} where={where} />;
   };
-  return <View data={data} markdown={markdown} theme={theme} documentUrl={documentUrl} fileUrl={fileUrl} errorBox={errorBox} />;
+  return <View data={data} markdown={markdown} theme={theme} documentUrl={documentUrl} fileUrl={fileUrl} errorBox={errorBox} livePicture={livePicture} />;
 }
 
 /** Shows an error box in place of a component that throws, so the rest of the note still shows. */

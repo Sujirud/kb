@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { buildDocument, createRegistry, defineComponent, defineFence, fillPictures, isTag, linkIndex, parse, z, type Doc, type DocBlock, type DocumentOptions, type KbNode } from '../src/index.ts';
+import { buildDocument, createRegistry, defineComponent, defineFence, documentSections, fillPictures, isTag, linkIndex, parse, z, type Doc, type DocBlock, type DocumentOptions, type KbNode } from '../src/index.ts';
 
 const text = (value: string) => ({ type: 'text', text: value }) as const;
 const paragraph = (...values: string[]): DocBlock => ({ type: 'paragraph', text: values.map(text) });
@@ -160,6 +160,13 @@ describe('buildDocument', () => {
       { number: 3, right: [[paragraph('a')]], explain: [paragraph('because a')] },
     ]);
     expect(document(body, { omitAnswers: true })).toEqual({ ...document(body), answers: [] });
+  });
+
+  test('lists as sections the headings that omitSections takes, and no smaller or nested one', () => {
+    const note = parse('notes/net/tcp/index.md', '---\ntitle: T\nsummary: S\n---\nนำ\n\n## ก\n\n### ย่อย\n\n{% box %}\n## ในกล่อง\n{% /box %}\n\n## ข\n', registry);
+    const ids = documentSections(note).map(({ id }) => id);
+    expect(ids).toEqual(['ก', 'ข']);
+    expect(buildDocument(note, registry, linkIndex([]), { omitSections: ids }).blocks).toEqual([paragraph('นำ')]);
   });
 
   test('leaves out sections with all they hold, footnotes and questions included, and numbers the rest from 1', () => {

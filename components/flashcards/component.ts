@@ -70,5 +70,6 @@ export default defineComponent({
   ],
   // Search finds a card by its front, and never by its back, which answers it.
   searchText: (cards) => cards.map((card) => card.front),
+  omittable: { label: 'แฟลชการ์ด' },
   render: () => import('./Flashcards.tsx'),
 });

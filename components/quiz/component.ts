@@ -121,5 +121,6 @@ export default defineComponent({
   // Search finds a quiz by its questions and options, without the marks of the right ones, and never by its
   // explanations, which give the answers away.
   searchText: (questions) => questions.flatMap((question) => [question.prompt, ...question.options.map((option) => option.content)]),
+  omittable: { label: 'แบบทดสอบ', answers: true },
   render: () => import('./Quiz.tsx'),
 });

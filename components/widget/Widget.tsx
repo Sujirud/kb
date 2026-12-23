@@ -2,6 +2,7 @@ import type { KbNode, ViewProps } from '@kb/core';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { MAX_HEIGHT } from './component.ts';
 import { message, post, readData, type Attributes, type Problem, type Read } from './document.ts';
+import { pictureNow } from './picture.ts';
 import './widget.css';
 
 export { picture } from './picture.ts';
@@ -10,7 +11,7 @@ export { picture } from './picture.ts';
  * The widget's document in a sandboxed frame, with the text inside the tag as its caption, or an error box when its
  * data file cannot be read.
  */
-export default function Widget({ data, theme, markdown, documentUrl, fileUrl, errorBox }: ViewProps<Attributes, KbNode[], ReactNode>) {
+export default function Widget({ data, theme, markdown, documentUrl, fileUrl, errorBox, livePicture }: ViewProps<Attributes, KbNode[], ReactNode>) {
   const { src, height } = data.attributes;
   const url = documentUrl('src');
   const read = useRead(data.attributes.data === undefined ? undefined : fileUrl('data'), data.attributes.data);
@@ -29,11 +30,12 @@ export default function Widget({ data, theme, markdown, documentUrl, fileUrl, er
       waiting={data.attributes.data !== undefined && read === undefined}
       caption={data.children.length > 0 ? markdown(data.children) : undefined}
       errorBox={errorBox}
+      livePicture={livePicture}
     />
   );
 }
 
-interface DocumentProps extends Pick<ViewProps<Attributes, KbNode[], ReactNode>, 'theme' | 'errorBox'> {
+interface DocumentProps extends Pick<ViewProps<Attributes, KbNode[], ReactNode>, 'theme' | 'errorBox' | 'livePicture'> {
   url: string;
   name: string;
   declaredHeight: number;
@@ -57,7 +59,7 @@ interface Reported {
  * and the note's text size, and each again when it changes; it draws and reports its height after the first theme,
  * so the reader never sees it in another theme.
  */
-function WidgetDocument({ url, name, declaredHeight, theme, read, waiting, caption, errorBox }: DocumentProps) {
+function WidgetDocument({ url, name, declaredHeight, theme, read, waiting, caption, errorBox, livePicture }: DocumentProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [reported, setReported] = useState<Reported>({});
   const [fontSize, setFontSize] = useState<number>();
@@ -93,6 +95,17 @@ function WidgetDocument({ url, name, declaredHeight, theme, read, waiting, capti
   useEffect(() => {
     if (reported.ready && !waiting && fontSize !== undefined) post(frame.current?.contentWindow, { type: 'theme', mode: theme, fontSize });
   }, [reported.ready, waiting, theme, fontSize]);
+
+  const shown = reported.height !== undefined && !reported.problem;
+  useEffect(() => {
+    if (!shown || fontSize === undefined) return;
+    return livePicture(async () => {
+      const document = frame.current!;
+      const picture = await pictureNow(document);
+      post(document.contentWindow, { type: 'theme', mode: theme, fontSize });
+      return picture;
+    });
+  }, [shown, theme, fontSize, livePicture]);
 
   // A box 1em wide changes size whenever the text around the widget does, for any reason: the reader's text size,
   // or the smaller text of a phone. WebKit gives sizes such as 19.799999px, which the widget gets as 19.8.

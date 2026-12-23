@@ -17,6 +17,7 @@ describe('createRegistry', () => {
     expect(() => createRegistry({ box: { ...box, searchAttributes: ['title'] } })).toThrow(
       'components/box/component.ts: searchAttributes names "title", which is not one of its attributes.',
     );
+    expect(() => createRegistry({ box: { ...box, omittable: true } })).toThrow('components/box/component.ts: omittable must have a label, which readers see.');
   });
 
   test('keeps a code fence apart from tags, and stops at one that has a part only a tag has', () => {

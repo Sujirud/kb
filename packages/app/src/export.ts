@@ -1,5 +1,5 @@
-import { buildDocument, componentOf, fillPictures, type Doc, type DocBlock, type DocumentOptions, type Drawing, type Image, type LinkIndex, type Note } from '@kb/core';
-import { drawPicture, failed, registry } from './components.tsx';
+import { buildDocument, componentOf, fillPictures, type Doc, type DocBlock, type DocumentOptions, type Drawing, type Image, type KbNode, type LinkIndex, type Note, type Picture } from '@kb/core';
+import { drawPicture, failed, livePictures, registry } from './components.tsx';
 import { attributeUrls, fileUrl, revisionOf } from './vault.ts';
 
 /** The address of the public website, which a document leads to wherever it was exported. */
@@ -8,6 +8,34 @@ const SITE = import.meta.env.SITE_URL as string;
 /** The URL of a note, and of one of its headings by id, on the public website. */
 export function publicUrl(slug: string, id?: string): string {
   return new URL(`${encodeURIComponent(slug)}/${id === undefined ? '' : `#${encodeURIComponent(id)}`}`, SITE).href;
+}
+
+/** The picture of each use drawn so far, with its files as they were, so a new choice of paper draws none again. */
+let pictures = new WeakMap<KbNode, { files: string; picture: Promise<Picture | undefined> }>();
+
+const filesOf = (node: KbNode) => Object.values(node.files ?? {}).map((path) => fileUrl(path, revisionOf(path))).join(' ');
+
+/** Draws what the reader has changed on the page, such as a widget they play with, as it is now, for the documents that follow. */
+export async function keepPictures(): Promise<void> {
+  pictures = new WeakMap();
+  await Promise.all([...livePictures].map(async ([node, draw]) => {
+    const files = filesOf(node);
+    const picture = await draw();
+    if (picture !== undefined) pictures.set(node, { files, picture: Promise.resolve(picture) });
+  }));
+}
+
+/** The picture of a component's tag or fence, drawn once for as long as its files stay the same. */
+function pictureOf(node: KbNode): Promise<Picture | undefined> {
+  const files = filesOf(node);
+  const drawn = pictures.get(node);
+  if (drawn?.files === files) return drawn.picture;
+  const component = componentOf(registry, node)!;
+  const picture = drawPicture(component, node, attributeUrls(component, node, revisionOf));
+  pictures.set(node, { files, picture });
+  // One that failed, as a widget that took too long, may do better next time.
+  picture.catch(() => pictures.delete(node));
+  return picture;
 }
 
 /**
@@ -28,17 +56,16 @@ export async function assemble(note: Note, notes: LinkIndex, options?: DocumentO
   }
 
   async function draw({ node }: Drawing): Promise<DocBlock<never>[]> {
-    const component = componentOf(registry, node)!;
     const name = `drawings/${++drawn}`;
     try {
-      const picture = await drawPicture(component, node, attributeUrls(component, node, revisionOf));
+      const picture = await pictureOf(node);
       if (picture === undefined) return [];
       const { extension, bytes } = decoded(picture.image);
       files.set(`${name}.${extension}`, bytes);
       return [{ type: 'image', file: `${name}.${extension}`, alt: '', textSize: picture.textSize }];
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      return [{ type: 'box', tone: 'warning', title: [{ type: 'text', text: failed(component) }], blocks: [{ type: 'code', text: message }] }];
+      return [{ type: 'box', tone: 'warning', title: [{ type: 'text', text: failed(componentOf(registry, node)!) }], blocks: [{ type: 'code', text: message }] }];
     }
   }
 

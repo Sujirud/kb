@@ -2,6 +2,7 @@ import { z } from './zod.ts';
 import { componentData, componentOf, type DocumentContext, type Registry, type SomeComponent } from './component.ts';
 import { someNode } from './content.ts';
 import type { Footnote } from './footnotes.ts';
+import type { Heading } from './headings.ts';
 import { linkAnchor, linkText, resolveLink, type LinkIndex, type WikiLink } from './links.ts';
 import { INLINE, type KbNode } from './markdoc.ts';
 import { titleOf, type Note } from './note.ts';
@@ -319,11 +320,18 @@ export async function fillPictures(doc: Doc, picture: (block: Drawing | Image) =
   return { ...doc, blocks: await blocks(doc.blocks), answers: await Promise.all(answers) };
 }
 
+/** The headings whose sections a document can leave out through `omitSections`, in order. */
+export function documentSections(note: Note): Heading[] {
+  return note.body.children.filter(isSection).map((node) => note.headings.find((heading) => heading.id === node.attributes.id)!);
+}
+
+const isSection = (node: KbNode) => node.type === 'heading' && node.attributes.level === 2;
+
 /** The nodes of a note body without the level 2 headings of these ids and what is under each. */
 function withoutSections(nodes: KbNode[], ids: string[]): KbNode[] {
   let omitted = false;
   return nodes.filter((node) => {
-    if (node.type === 'heading' && node.attributes.level === 2) omitted = ids.includes(String(node.attributes.id));
+    if (isSection(node)) omitted = ids.includes(String(node.attributes.id));
     return !omitted;
   });
 }

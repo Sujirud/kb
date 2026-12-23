@@ -31,5 +31,6 @@ export default defineComponent({
     ...context.blocks(children),
     { type: 'link', label: 'เล่นแบบโต้ตอบได้ที่' },
   ],
+  omittable: { label: 'Widget', hint: 'เป็นภาพ พร้อมลิงก์และ QR ไปหน้าเว็บ' },
   render: () => import('./Widget.tsx'),
 });

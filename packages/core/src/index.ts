@@ -13,6 +13,7 @@ export {
   type DocumentContext,
   type FenceDefinition,
   type FileKind,
+  type Omittable,
   type Picture,
   type PictureProps,
   type Registry,
@@ -24,7 +25,7 @@ export {
 } from './component.ts';
 export { isTag, nodesSchema, someNode, strayParts, straySchema } from './content.ts';
 export { DataError, parseData } from './data.ts';
-export { buildDocument, fillPictures, type Answer, type Doc, type DocBlock, type DocumentOptions, type Drawing, type Image, type Inline } from './document.ts';
+export { buildDocument, documentSections, fillPictures, type Answer, type Doc, type DocBlock, type DocumentOptions, type Drawing, type Image, type Inline } from './document.ts';
 export { noteFolder, type FileReference } from './files.ts';
 export type { Footnote } from './footnotes.ts';
 export { editTagAttributes, format } from './format.ts';

@@ -47,6 +47,12 @@ export interface ViewProps<A = Record<string, unknown>, C = KbNode[], R = unknow
    * given `file`, within the file that attribute names.
    */
   errorBox(problem: { title: string; message: string; line?: number; file?: string }): R;
+  /**
+   * For a view whose reader changes what it shows, such as a widget: takes the function that draws the use as the
+   * reader has it now, which a document they export shows instead of what the module's `picture` draws, and returns
+   * one that takes it back. `draw` gives nothing when it cannot, and `picture` draws the use then.
+   */
+  livePicture(draw: () => Promise<Picture | undefined>): () => void;
 }
 
 /**
@@ -71,6 +77,16 @@ export function inNoteFolder(kind: FileKind): boolean {
   return kind !== 'libraries';
 }
 
+/** The checkbox of a component on the page where readers choose what a document includes. */
+export interface Omittable {
+  /** What readers call the component, in Thai. */
+  label: string;
+  /** A few words on what the document shows of it, in Thai. */
+  hint?: string;
+  /** Whether it asks questions through `context.choices`, whose answers readers can leave out by themselves. */
+  answers?: boolean;
+}
+
 /** What every component has, whether a note writes it as a tag or as a code fence; A and C are what toDocument gets. */
 interface Definition<A, C> {
   /** The tag name, or the fence's language, which is also the name of the component's folder. */
@@ -81,6 +97,8 @@ interface Definition<A, C> {
   summary: string;
   /** The component in an exported document, such as a PDF, as blocks that no file format is tied to. */
   toDocument(data: ComponentData<A, C>, context: DocumentContext): DocBlock[];
+  /** Lets readers leave the component out of a document they export; without it, every document includes it. */
+  omittable?: Omittable;
   /** Loads the view the app shows. Only the app calls it: Node cannot load the .tsx file it imports. */
   render(): Promise<{ default: unknown }>;
 }
@@ -185,6 +203,9 @@ export function createRegistry(byFolder: Record<string, unknown>): Registry {
     }
     for (const key of ['toDocument', 'render'] as const) {
       if (typeof d[key] !== 'function') throw new Error(`${file}: ${key} must be a function.`);
+    }
+    if (d.omittable !== undefined && (typeof d.omittable.label !== 'string' || d.omittable.label.trim() === '')) {
+      throw new Error(`${file}: omittable must have a label, which readers see.`);
     }
     if (d.fence === undefined) checkTag(d, file);
     else if (d.fence !== true) throw new Error(`${file}: fence must be true; define a component written as a code fence with defineFence.`);

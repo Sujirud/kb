@@ -5,8 +5,8 @@
 (() => {
   'use strict';
   const post = (message) => parent.postMessage({ kb: 1, ...message }, '*');
-  // The helper's own timers, which the guard below leaves out.
-  const { setTimeout, clearTimeout } = window;
+  // The helper's own timers and frames, which the guard below leaves out.
+  const { setTimeout, clearTimeout, requestAnimationFrame } = window;
 
   /** The line in the widget file of a line in this document, whose body starts with the file's first line. */
   const fileLine = (line) => line - Number(document.documentElement.dataset.kbLine) + 1;
@@ -133,6 +133,18 @@
     },
   });
 
+  // A picture may be asked for right after the frame got the size of paper, which reaches this document later than the
+  // message does: this waits for the size, and for the two frames in which resize events and observers redraw the
+  // widget. A browser that draws no frames, as for a page out of sight, waits half a second.
+  const settled = (width) => new Promise((resolve) => {
+    const check = () => {
+      if (innerWidth === width) requestAnimationFrame(() => requestAnimationFrame(resolve));
+    };
+    add.call(window, 'resize', check);
+    setTimeout(resolve, 500);
+    check();
+  });
+
   // The widget as it is now, drawn in the light theme for paper. The theme changes and changes back within one
   // task, so the page never paints it.
   const picture = () => {
@@ -163,7 +175,9 @@
     } else if (message.type === 'data' && 'data' in message) {
       deliver('data', message.data);
     } else if (message.type === 'export') {
-      post({ type: 'export', image: picture() });
+      const send = () => post({ type: 'export', image: picture() });
+      if (message.width === undefined) send();
+      else settled(message.width).then(send);
     }
   });
 
