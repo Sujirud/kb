@@ -61,9 +61,18 @@ export interface ViewProps<A = Record<string, unknown>, C = KbNode[], R = unknow
  */
 export type PictureProps<A = Record<string, unknown>, C = KbNode[]> = Pick<ViewProps<A, C>, 'data' | 'documentUrl' | 'fileUrl'>;
 
+/**
+ * A note on a computer, in pixels: how wide the frame of a component is, and how tall the text. Every device draws the
+ * pictures of a document for this page, so that they are as large from each.
+ */
+export const PAGE = { frame: 770, text: 18 } as const;
+
 /** A picture of a component for an exported document, always in the light theme. */
 export interface Picture {
-  /** An <svg> element as text, or a PNG data URL. */
+  /**
+   * An <svg> element as text, or a PNG data URL. An <svg> is as large as its width and height say in pixels, or else
+   * its viewBox, and without either as wide as PAGE.frame.
+   */
   image: string;
   /** How many of its pixels are as tall as the text of the note, which sizes it on the page. */
   textSize: number;

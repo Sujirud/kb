@@ -1,8 +1,8 @@
-import { z, type Doc, type Inline } from '@kb/core';
+import { z, type Doc, type Image, type Inline } from '@kb/core';
 import { defineExporter, labels } from '../exporter.ts';
 import { preview } from './preview.ts';
 import template from './template.typ?raw';
-import { compile, load } from './typst.ts';
+import { compile, load, reads } from './typst.ts';
 
 const options = z.object({
   paper: z.object({
@@ -26,6 +26,7 @@ const text = new TextEncoder();
 export const pdf = defineExporter({
   options,
   load,
+  reads,
   preview,
   async render(doc, chosen, { files, noteUrl, date }) {
     const bytes = compile(
@@ -45,7 +46,7 @@ export const pdf = defineExporter({
  * The document as JSON for the template. Every link has the whole URL it leads to, or null when paper cannot follow
  * it, and only the first reference to a footnote holds its text, since Typst numbers a footnote where its text is.
  */
-function printable(doc: Doc<never>, noteUrl: (slug: string, id?: string) => string): string {
+function printable(doc: Doc<Image>, noteUrl: (slug: string, id?: string) => string): string {
   const noted = new Set<string>();
   // The values come in the order of the text: the body, then the answers.
   return JSON.stringify(doc, (_, value: Inline | null) => {

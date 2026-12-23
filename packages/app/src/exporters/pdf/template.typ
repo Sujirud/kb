@@ -147,23 +147,15 @@
   made(range(count).map(i => measure(small-table(columns: 1, ..cells.map(row => row.at(i)))).width / 1pt * 1fr))
 }))
 
-// A drawing sits in a frame, with its text beside the note's as tall as the component says; a picture of the note's
-// own is as large as on the page, where text is 18 pixels tall. Either shrinks to fit the page, below a heading.
+// A picture is as large beside the text as on the page, and shrinks to fit the paper, below a heading. A drawing sits
+// in a frame.
 #let picture(it) = {
-  let drawn = "textSize" in it
-  let inset = if drawn { 12pt } else { 0pt }
+  let inset = if it.drawn { 12pt } else { 0pt }
   layout(page => {
-    let file = "/files/" + it.file
-    let natural = measure(image(file))
-    // Typst counts the pixels of an SVG by the inch, 96 to 72pt, and those of a photo one to a point.
-    let pixel = if file.ends-with(".svg") { 0.75pt } else { 1pt }
-    let scale = calc.min(
-      base / (it.at("textSize", default: 18) * pixel),
-      (page.width - 2 * inset) / natural.width,
-      (page.height - 2 * inset - 4 * base) / natural.height,
-    )
-    let shown = image(file, width: natural.width * scale, alt: it.alt)
-    if drawn { align(center, block(stroke: rule, radius: 5pt, inset: inset, breakable: false, shown)) } else { shown }
+    let em = calc.min(base, (page.width - 2 * inset) / it.width, (page.height - 2 * inset - 4 * base) / it.height)
+    // From its bytes, since the name of a file can be wrong about what is in it.
+    let shown = image(read("/files/" + it.file, encoding: none), width: it.width * em, height: it.height * em, alt: it.alt)
+    if it.drawn { align(center, block(stroke: rule, radius: 5pt, inset: inset, breakable: false, shown)) } else { shown }
   })
 }
 

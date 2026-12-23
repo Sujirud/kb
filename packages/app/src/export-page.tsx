@@ -194,7 +194,7 @@ function useMade(note: Note, notes: NoteSummary[], exporter: Exporter, ready: bo
     let current = true;
     const make = async (): Promise<Made> => {
       const { sections, components, answers, options } = chosen;
-      const { doc, files } = await assemble(note, links, { omitSections: sections, omitComponents: components, omitAnswers: answers });
+      const { doc, files } = await assemble(note, links, exporter, { omitSections: sections, omitComponents: components, omitAnswers: answers });
       const file = await exporter.render(doc, options, { files, noteUrl: publicUrl, date });
       return { file, preview: await exporter.preview(file) };
     };

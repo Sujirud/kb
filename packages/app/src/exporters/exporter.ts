@@ -1,4 +1,4 @@
-import { z, type Doc } from '@kb/core';
+import { z, type Doc, type Image } from '@kb/core';
 
 /** What an exporter needs beside the document itself. */
 export interface Surroundings {
@@ -44,7 +44,9 @@ export interface Exporter<Options extends z.ZodObject = z.ZodObject> {
   options: Options;
   /** Loads what `render` needs, which the page says while it waits. Rejects when some of it could not be loaded. */
   load(progress: (progress: Progress) => void): Promise<void>;
-  render(doc: Doc<never>, options: z.output<Options>, around: Surroundings): Promise<Blob>;
+  /** Whether a file can hold the picture in these bytes as it is. The app makes a PNG of any other, which every exporter reads. */
+  reads(picture: Uint8Array): boolean;
+  render(doc: Doc<Image>, options: z.output<Options>, around: Surroundings): Promise<Blob>;
   preview(file: Blob): Promise<Preview>;
 }
 

@@ -1,5 +1,6 @@
-import { buildDocument, componentOf, fillPictures, type Doc, type DocBlock, type DocumentOptions, type Drawing, type Image, type KbNode, type LinkIndex, type Note, type Picture } from '@kb/core';
+import { buildDocument, componentOf, fillPictures, PAGE, type Doc, type DocBlock, type DocumentOptions, type Drawing, type Image, type ImageFile, type KbNode, type LinkIndex, type Note, type Picture } from '@kb/core';
 import { drawPicture, failed, livePictures, registry } from './components.tsx';
+import type { Exporter } from './exporters/exporter.ts';
 import { attributeUrls, fileUrl, revisionOf } from './vault.ts';
 
 /** The address of the public website, which a document leads to wherever it was exported. */
@@ -38,49 +39,96 @@ function pictureOf(node: KbNode): Promise<Picture | undefined> {
   return picture;
 }
 
+type Bytes = Uint8Array<ArrayBuffer>;
+
 /**
  * A note as an exporter takes it: the document, and the bytes of its pictures by the names the document gives them.
- * What a component cannot draw becomes a box that says so, as on the page, so the rest of the note is still exported.
+ * What cannot be shown becomes what the page has in its place, the alt text of a picture and a box that says what is
+ * wrong with a component, so the rest of the note is still exported.
  */
-export async function assemble(note: Note, notes: LinkIndex, options?: DocumentOptions): Promise<{ doc: Doc<never>; files: Map<string, Uint8Array<ArrayBuffer>> }> {
-  const files = new Map<string, Uint8Array<ArrayBuffer>>();
+export async function assemble(note: Note, notes: LinkIndex, { reads }: Exporter, options?: DocumentOptions): Promise<{ doc: Doc<Image>; files: Map<string, Bytes> }> {
+  const files = new Map<string, Bytes>();
   let drawn = 0;
 
-  async function read(image: Image): Promise<DocBlock<never>[]> {
-    const response = await fetch(fileUrl(image.file, revisionOf(image.file)));
-    // Readers get the alt text of a picture that is not there, as in a browser.
-    if (response.status === 404) return image.alt === '' ? [] : [{ type: 'paragraph', text: [{ type: 'text', text: image.alt }] }];
-    if (!response.ok) throw new Error(`${response.status} ${response.statusText} for ${image.file}`);
-    files.set(image.file, new Uint8Array(await response.arrayBuffer()));
-    return [image];
+  async function read({ file, alt }: ImageFile): Promise<DocBlock<Image>[]> {
+    const url = fileUrl(file, revisionOf(file));
+    const response = await fetch(url);
+    if (!response.ok && response.status !== 404) throw new Error(`${response.status} ${response.statusText} for ${file}`);
+    const shown = response.ok ? await show(url) : undefined;
+    const original = new Uint8Array(await response.arrayBuffer());
+    const bytes = shown && (reads(original) ? original : await redraw(shown.image));
+    if (!shown || !bytes) return alt === '' ? [] : [{ type: 'paragraph', text: [{ type: 'text', text: alt }] }];
+    files.set(file, bytes);
+    return [{ type: 'image', file, alt, width: shown.width / PAGE.text, height: shown.height / PAGE.text, drawn: false }];
   }
 
-  async function draw({ node }: Drawing): Promise<DocBlock<never>[]> {
-    const name = `drawings/${++drawn}`;
+  async function draw({ node }: Drawing): Promise<DocBlock<Image>[]> {
+    const file = `drawings/${++drawn}`;
     try {
       const picture = await pictureOf(node);
       if (picture === undefined) return [];
-      const { extension, bytes } = decoded(picture.image);
-      files.set(`${name}.${extension}`, bytes);
-      return [{ type: 'image', file: `${name}.${extension}`, alt: '', textSize: picture.textSize }];
+      const { bytes, width, height } = await decode(picture.image);
+      if (!reads(bytes)) throw new Error('The picture cannot be read.');
+      files.set(file, bytes);
+      return [{ type: 'image', file, alt: '', width: width / picture.textSize, height: height / picture.textSize, drawn: true }];
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       return [{ type: 'box', tone: 'warning', title: [{ type: 'text', text: failed(componentOf(registry, node)!) }], blocks: [{ type: 'code', text: message }] }];
     }
   }
 
-  const doc = await fillPictures(buildDocument(note, registry, notes, options), (block) => (block.type === 'image' ? read(block) : draw(block)));
+  const doc = await fillPictures(buildDocument(note, registry, notes, options), (place) => (place.type === 'image' ? read(place) : draw(place)));
   return { doc, files };
+}
+
+/** A picture from the note's folder as the page shows it, with its size there in pixels, or undefined for one that the browser cannot show. */
+async function show(url: string): Promise<{ image: HTMLImageElement; width: number; height: number } | undefined> {
+  const image = document.createElement('img');
+  image.src = url;
+  try {
+    await image.decode();
+  } catch {
+    return undefined;
+  }
+  // An SVG that gives no size is as wide as the room it has, which here is more than any paper.
+  const room = document.createElement('div');
+  room.style.cssText = 'position: fixed; width: 10000px; visibility: hidden';
+  room.append(image);
+  document.body.append(room);
+  const { width, height } = image.getBoundingClientRect();
+  room.remove();
+  return width > 0 && height > 0 ? { image, width, height } : undefined;
+}
+
+/** The picture as a PNG, or undefined when it is larger than the browser can draw. */
+async function redraw(image: HTMLImageElement): Promise<Bytes | undefined> {
+  const canvas = document.createElement('canvas');
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  canvas.getContext('2d')!.drawImage(image, 0, 0);
+  const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve));
+  return png === null ? undefined : new Uint8Array(await png.arrayBuffer());
 }
 
 const PNG = 'data:image/png;base64,';
 
-/** The bytes of a component's picture, which is an <svg> element as text or a PNG data URL. */
-function decoded(image: string): { extension: 'svg' | 'png'; bytes: Uint8Array<ArrayBuffer> } {
-  if (image.startsWith(PNG)) return { extension: 'png', bytes: Uint8Array.from(atob(image.slice(PNG.length)), (c) => c.charCodeAt(0)) };
-  // An exporter reads the text as XML, which knows fewer names than HTML, such as no &nbsp;.
-  const parsed = new DOMParser().parseFromString(image, 'image/svg+xml');
-  const problem = parsed.querySelector('parsererror');
-  if (problem !== null) throw new Error(`The picture is not valid SVG: ${problem.textContent}`);
-  return { extension: 'svg', bytes: new TextEncoder().encode(image) };
+/** The bytes of a component's picture and its size in pixels, as Picture describes them. */
+async function decode(image: string): Promise<{ bytes: Bytes; width: number; height: number }> {
+  if (image.startsWith(PNG)) {
+    const bytes = Uint8Array.from(atob(image.slice(PNG.length)), (c) => c.charCodeAt(0));
+    const { width, height } = await createImageBitmap(new Blob([bytes]));
+    return { bytes, width, height };
+  }
+  // Read as a page reads it, since an exporter reads XML, which knows no &nbsp; and wants the namespace of an <svg>.
+  const template = document.createElement('template');
+  template.innerHTML = image;
+  const svg = template.content.querySelector('svg')!;
+  const pixels = (side: string) => Number(svg.getAttribute(side)?.replace('px', ''));
+  const { viewBox: { baseVal: box } } = svg;
+  const width = pixels('width') || box.width || PAGE.frame;
+  const height = pixels('height') || (box.height * width) / box.width;
+  if (!height) throw new Error('The <svg> element needs a viewBox, or a height in pixels.');
+  svg.setAttribute('width', String(width));
+  svg.setAttribute('height', String(height));
+  return { bytes: new TextEncoder().encode(new XMLSerializer().serializeToString(svg)), width, height };
 }

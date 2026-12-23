@@ -215,11 +215,11 @@ test('fillPictures puts pictures in place of the drawings and images of the body
     ],
     answers: [{ number: 1, right: [[drawing('right')]], explain: [drawing('explain')] }],
   };
-  const picture = (file: string) => ({ type: 'image', file, alt: '' }) as const;
+  const picture = (file: string) => ({ type: 'image', file, alt: '', width: 2, height: 1, drawn: true }) as const;
 
-  const filled = await fillPictures(doc, async (block) => {
-    if (block.type === 'image') return [picture('cat')];
-    const name = String(block.node.attributes.name);
+  const filled = await fillPictures(doc, async (place) => {
+    if (place.type === 'image') return [picture('cat')];
+    const name = String(place.node.attributes.name);
     return name === 'none' ? [] : [picture(name)];
   });
 

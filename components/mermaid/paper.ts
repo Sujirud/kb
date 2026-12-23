@@ -1,4 +1,4 @@
-import type { Picture } from '@kb/core';
+import { PAGE, type Picture } from '@kb/core';
 import { configFor, LABEL, render } from './draw.ts';
 
 /** The colours of a printed diagram by the names of the app's tokens, on white whatever theme the page shows. */
@@ -17,8 +17,6 @@ const LIFELINE = '#CFC6B4';
 const LABEL_HEIGHT = 0.78;
 /** The distance between the lines of a label, which Thai marks above and below the letters need, in em. */
 const LINE_HEIGHT = 1.4;
-/** The width, in pixels, of the kinds of diagram that would fill the page or the screen they are drawn on. */
-const WIDTH = 770;
 
 /**
  * Draws a diagram for an exported document, as large in every browser, so that its pages break at the same places
@@ -40,7 +38,8 @@ export async function drawForPaper(source: string): Promise<Picture> {
       sequence: { ...config.sequence, diagramMarginX: 18, width: 120, height: 46, wrapPadding: 8, actorMargin: 40, messageMargin: 28, boxMargin: 8, noteMargin: 8 },
       flowchart: { nodeSpacing: 30, rankSpacing: 32, padding: 10, diagramPadding: 6, wrappingWidth: 260 },
       state: { nodeSpacing: 30, rankSpacing: 32, padding: 6 },
-      gantt: { useWidth: WIDTH },
+      // It fills the page it is drawn on, unless it is told how wide that is.
+      gantt: { useWidth: PAGE.frame },
     },
     measureAlike,
   );
@@ -178,7 +177,7 @@ function measureAlike(): () => void {
   }
   Object.assign(Intl, { Segmenter });
   // A C4 diagram fills the width of the screen.
-  Object.defineProperty(screen, 'availWidth', { value: WIDTH, configurable: true });
+  Object.defineProperty(screen, 'availWidth', { value: PAGE.frame, configurable: true });
   return () => {
     graphics.getBBox = native.getBBox;
     Reflect.deleteProperty(text, 'getBoundingClientRect');

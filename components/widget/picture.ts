@@ -1,13 +1,7 @@
-import type { KbNode, Picture, PictureProps } from '@kb/core';
+import { PAGE, type KbNode, type Picture, type PictureProps } from '@kb/core';
 import { message, post, readData, type Attributes } from './document.ts';
 
-/**
- * The frame and the text of a note on a computer, in pixels. Every device draws the picture at this size, so that it
- * is as tall everywhere and the pages of a document break at the same places.
- */
-const WIDTH = 770;
-const TEXT = 18;
-const PAPER_THEME = { type: 'theme', mode: 'light', fontSize: TEXT };
+const PAPER_THEME = { type: 'theme', mode: 'light', fontSize: PAGE.text };
 /** How long a widget may take to load and draw, and to draw again for paper, in milliseconds. */
 const PATIENCE = 15_000;
 const REDRAW = 1_000;
@@ -16,7 +10,7 @@ const REDRAW = 1_000;
  * A frame at the size of paper, which is on the screen but cannot be seen: Chromium neither loads nor lays out a frame
  * that is off it.
  */
-const UNSEEN = { position: 'fixed', top: '0', left: '0', width: `${WIDTH}px`, opacity: '0', 'pointer-events': 'none', 'z-index': '-1' };
+const UNSEEN = { position: 'fixed', top: '0', left: '0', width: `${PAGE.frame}px`, opacity: '0', 'pointer-events': 'none', 'z-index': '-1' };
 
 /**
  * The picture the widget gives through kb.onExport as it first shows, or undefined for a widget that gives none. Its
@@ -61,7 +55,7 @@ export async function pictureNow(frame: HTMLIFrameElement): Promise<Picture | un
   try {
     return await answer(frame, REDRAW, () => {
       post(frame.contentWindow, PAPER_THEME);
-      post(frame.contentWindow, { type: 'export', width: WIDTH });
+      post(frame.contentWindow, { type: 'export', width: PAGE.frame });
     });
   } catch {
     return undefined;
@@ -82,7 +76,7 @@ async function answer(frame: HTMLIFrameElement, patience: number, start: () => v
         const posted = message.safeParse(event.data).data;
         if (posted?.type === 'ready') ready?.();
         // The helper gives the height once the widget has its data, its theme and its fonts, so it is ready to draw.
-        if (posted?.type === 'height' && ready !== undefined) post(frame.contentWindow, { type: 'export', width: WIDTH });
+        if (posted?.type === 'height' && ready !== undefined) post(frame.contentWindow, { type: 'export', width: PAGE.frame });
         if (posted?.type === 'export') resolve(posted.image);
         if (posted?.type === 'error') reject(new Error(posted.message));
       };
@@ -91,7 +85,7 @@ async function answer(frame: HTMLIFrameElement, patience: number, start: () => v
       stop.signal.addEventListener('abort', () => clearTimeout(timer));
       start();
     });
-    return image === null ? undefined : { image, textSize: TEXT };
+    return image === null ? undefined : { image, textSize: PAGE.text };
   } finally {
     stop.abort();
   }

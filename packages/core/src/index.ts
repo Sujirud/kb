@@ -8,6 +8,7 @@ export {
   defineComponent,
   defineFence,
   inNoteFolder,
+  PAGE,
   type ComponentData,
   type ComponentDefinition,
   type DocumentContext,
@@ -25,7 +26,7 @@ export {
 } from './component.ts';
 export { isTag, nodesSchema, someNode, strayParts, straySchema } from './content.ts';
 export { DataError, parseData } from './data.ts';
-export { buildDocument, documentSections, fillPictures, type Answer, type Doc, type DocBlock, type DocumentOptions, type Drawing, type Image, type Inline } from './document.ts';
+export { buildDocument, documentSections, fillPictures, type Answer, type Doc, type DocBlock, type DocumentOptions, type Drawing, type Image, type ImageFile, type Inline } from './document.ts';
 export { noteFolder, type FileReference } from './files.ts';
 export type { Footnote } from './footnotes.ts';
 export { editTagAttributes, format } from './format.ts';

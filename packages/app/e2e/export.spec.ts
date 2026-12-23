@@ -119,10 +119,33 @@ test('the labels of a diagram stand in the middle of their shapes and read as on
   const { width, lines } = await firstPage(await save(page));
   // In a column of shapes in the middle of the page, so is every label.
   const labels = ['คลังน้ำแข็ง', 'ใบสั่งซื้อ', 'ป้าย "น้ำ แข็ง" ที่ #1'];
-  expect(labels.map((label) => lines.get(label))).toEqual(labels.map(() => expect.closeTo(width / 2, 0)));
+  expect(labels.map((label) => lines.get(label)?.middle)).toEqual(labels.map(() => expect.closeTo(width / 2, 0)));
   expect([...lines.keys()]).toEqual(expect.arrayContaining(['เตรียมตู้', 'แช่น้ำไว้', 'ตักน้ำแข็ง']));
   // A label too long for its loop goes on below, with no hyphen in a Thai word.
   expect([...lines.keys()].join('')).toContain('[ทุกหนึ่งนาทีจนกว่าจะตอบ]');
+});
+
+test('a picture prints as large as on the page whatever its file is, and one that cannot be shown takes nothing else with it', async ({ page }) => {
+  await page.goto(`${site.url}pictures/?export=pdf`);
+  const { width, lines } = await firstPage(await save(page));
+  const down = (from: string, to: string) => lines.get(from)!.y - lines.get(to)!.y;
+  const [plain, sharp, modern, wide] = [
+    down('รูปธรรมดา', 'รูปเดียวกันที่บอกความละเอียดไว้สูงกว่า'),
+    down('รูปเดียวกันที่บอกความละเอียดไว้สูงกว่า', 'รูปเดียวกันในรูปแบบที่กระดาษอ่านไม่ได้'),
+    down('รูปเดียวกันในรูปแบบที่กระดาษอ่านไม่ได้', 'รูปที่ไม่บอกขนาด จึงกว้างเต็มหน้า'),
+    down('รูปที่ไม่บอกขนาด จึงกว้างเต็มหน้า', 'ไฟล์ที่เสีย'),
+  ];
+  expect([sharp, modern]).toEqual([expect.closeTo(plain, 1), expect.closeTo(plain, 1)]);
+  // The text is 11 points tall for the 18 pixels of the page, where the first picture is 40 pixels tall. The last is a
+  // tenth as tall as it is wide, which is all of the page between its margins of 20 millimetres.
+  expect(wide - plain).toBeCloseTo((width - (40 / 25.4) * 72) / 10 - (40 / 18) * 11, 1);
+
+  const texts = [...lines.keys()].join('\n');
+  expect(texts).toContain('คำบรรยายแทนรูปที่เปิดไม่ได้');
+  expect(texts).toMatch(/น้ำเย็น\s*จัด/);
+  expect(texts).toContain('องค์ประกอบ widget แสดงไม่ได้');
+  expect(texts).toContain('ภาพที่เสีย');
+  expect(texts).not.toContain('ห้ามเห็นคำนี้');
 });
 
 /** Downloads the file, and reads the text of its pages, which are as many as the preview shows. */
@@ -152,15 +175,16 @@ async function readPages(pdf: Buffer): Promise<string[]> {
   return pages;
 }
 
-/** The width of the first page, and what is written along each line across it with the middle of that, in points. */
-async function firstPage(pdf: Buffer): Promise<{ width: number; lines: Map<string, number> }> {
+/** The width of the first page, and what is written along each line across it with its middle and its height above the bottom, in points. */
+async function firstPage(pdf: Buffer): Promise<{ width: number; lines: Map<string, { middle: number; y: number }> }> {
   const page = await (await getDocument({ data: new Uint8Array(pdf) }).promise).getPage(1);
   const { items } = await page.getTextContent();
   const texts = items.flatMap((item) => ('str' in item && item.width > 0 ? [item] : []));
   const rows = Map.groupBy(texts, (item) => Math.round(item.transform[5]));
   const lines = [...rows.values()].map((row) => {
     const last = row.at(-1)!;
-    return [row.map((item) => item.str).join(''), (row[0].transform[4] + last.transform[4] + last.width) / 2] as const;
+    const middle = (row[0].transform[4] + last.transform[4] + last.width) / 2;
+    return [row.map((item) => item.str).join(''), { middle, y: row[0].transform[5] }] as const;
   });
   return { width: page.view[2], lines: new Map(lines) };
 }

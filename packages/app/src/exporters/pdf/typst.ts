@@ -1,4 +1,4 @@
-import init, { TypstCompilerBuilder, type TypstCompiler } from '@myriaddreamin/typst-ts-web-compiler';
+import init, { TypstCompilerBuilder, type TypstCompiler, type TypstCompileWorld } from '@myriaddreamin/typst-ts-web-compiler';
 import wasmSize from '@myriaddreamin/typst-ts-web-compiler/wasm?size';
 import wasm from '@myriaddreamin/typst-ts-web-compiler/wasm?url';
 import type { Progress } from '../exporter.ts';
@@ -11,7 +11,8 @@ import semiBold from './fonts/BaiJamjuree-SemiBold.ttf?url';
 const FONTS = [regular, italic, semiBold, bold, `${import.meta.env.BASE_URL}assets/fonts/JetBrainsMono-Regular.ttf`];
 
 const MAIN = '/main.typ';
-/** The compiler's own numbers for what to make and for how much to say about a mistake. */
+/** The compiler's own numbers for what to lay out, what to make and how much to say about a mistake. */
+const PAGES = 0;
 const PDF = 1;
 const DIAGNOSTICS = 2;
 
@@ -75,17 +76,32 @@ async function download(progress: (progress: Progress) => void): Promise<Uint8Ar
   return program;
 }
 
-/** The PDF of a Typst source, which reads `files` by their absolute paths, once `load` is done. The same input gives the same bytes in every browser. */
+/** The PDF of a Typst source, which reads `files` by their absolute paths. The same input gives the same bytes in every browser. */
 export function compile(source: string, files: Map<string, Uint8Array>): Uint8Array<ArrayBuffer> {
+  return inWorld(source, files, (world) => {
+    const { result, diagnostics } = world.get_artifact(PDF, DIAGNOSTICS) as { result?: Uint8Array<ArrayBuffer>; diagnostics?: string[] };
+    if (result === undefined) throw new Error(`Typst could not make the PDF:\n${diagnostics?.join('\n')}`);
+    return result;
+  });
+}
+
+/** Whether Typst reads a picture, which it tells by reading it; it keeps what it read for the PDF. */
+export function reads(picture: Uint8Array): boolean {
+  return inWorld('#image(read("/picture", encoding: none))', new Map([['/picture', picture]]), (world) => {
+    const { hasError } = world.compile(PAGES, DIAGNOSTICS) as { hasError: boolean };
+    return !hasError;
+  });
+}
+
+/** What `use` makes of a source and its files, once `load` is done. */
+function inWorld<T>(source: string, files: Map<string, Uint8Array>, use: (world: TypstCompileWorld) => T): T {
   if (compiler === undefined) throw new Error('Typst has not been loaded.');
   compiler.reset_shadow();
   compiler.add_source(MAIN, source);
   for (const [path, content] of files) compiler.map_shadow(path, content);
   const world = compiler.snapshot(undefined, MAIN, undefined);
   try {
-    const { result, diagnostics } = world.get_artifact(PDF, DIAGNOSTICS) as { result?: Uint8Array<ArrayBuffer>; diagnostics?: string[] };
-    if (result === undefined) throw new Error(`Typst could not make the PDF:\n${diagnostics?.join('\n')}`);
-    return result;
+    return use(world);
   } finally {
     world.free();
   }
