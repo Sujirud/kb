@@ -121,6 +121,8 @@ test('the labels of a diagram stand in the middle of their shapes and read as on
   const labels = ['คลังน้ำแข็ง', 'ใบสั่งซื้อ', 'ป้าย "น้ำ แข็ง" ที่ #1'];
   expect(labels.map((label) => lines.get(label))).toEqual(labels.map(() => expect.closeTo(width / 2, 0)));
   expect([...lines.keys()]).toEqual(expect.arrayContaining(['เตรียมตู้', 'แช่น้ำไว้', 'ตักน้ำแข็ง']));
+  // A label too long for its loop goes on below, with no hyphen in a Thai word.
+  expect([...lines.keys()].join('')).toContain('[ทุกหนึ่งนาทีจนกว่าจะตอบ]');
 });
 
 /** Downloads the file, and reads the text of its pages, which are as many as the preview shows. */

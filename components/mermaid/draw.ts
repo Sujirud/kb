@@ -104,7 +104,8 @@ export function configFor(token: (name: string) => string, darkMode = false): Me
       titleColor: token('ink'),
       ...pieColours(token),
     },
-    sequence: { actorFontSize: LABEL, messageFontSize: LABEL, noteFontSize: LABEL },
+    // Mermaid leaves the end of the name under a stick figure out of the height, so the margin holds it.
+    sequence: { actorFontSize: LABEL, messageFontSize: LABEL, noteFontSize: LABEL, diagramMarginY: 14 },
   };
 }
 
@@ -144,13 +145,31 @@ async function renderNow(source: string, config: MermaidConfig, prepare?: () => 
     // Parsing first keeps a failed render from leaving its scratch elements in the page.
     await mermaid.parse(source);
     restore = prepare?.();
-    return sized((await mermaid.render(id, source)).svg);
+    const { svg } = await mermaid.render(id, withSeams(source));
+    return sized(svg.replaceAll(SEAMS, ''));
   } catch (error) {
     document.getElementById(`d${id}`)?.remove();
     return failure(error);
   } finally {
     restore?.();
   }
+}
+
+/** Parts the words of a Thai label while Mermaid draws it: a space to break the label at, marked so that only it goes again. */
+const SEAM = '\u200B ';
+/** What is left of it in the drawing, which has no space where a line broke. */
+const SEAMS = /\u200B ?/g;
+const words = new Intl.Segmenter('th', { granularity: 'word' });
+
+/**
+ * The source with the words of the labels of loops and the like set apart. Mermaid breaks such a label only at spaces,
+ * and a longer run of letters anywhere, with a hyphen, even between a Thai letter and its vowel.
+ */
+function withSeams(source: string): string {
+  if (!/^\s*sequenceDiagram\b/m.test(source)) return source;
+  return source.replace(/^\s*(loop|alt|else|opt|par|and|critical|option|break)[ \t].+$/gm, (line) =>
+    line.replace(/[\u0E00-\u0E7F]+/g, (thai) => Array.from(words.segment(thai), ({ segment }) => segment).join(SEAM)),
+  );
 }
 
 /** The drawing without the size Mermaid gives it, since the view sizes it from the viewBox. */
