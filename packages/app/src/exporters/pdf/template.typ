@@ -67,7 +67,7 @@
 
 #set page(
   paper: opt.paper,
-  flipped: opt.landscape,
+  flipped: opt.direction == "landscape",
   margin: (rest: margin, bottom: margin + 3mm),
   header-ascent: 22%,
   footer-descent: 40%,

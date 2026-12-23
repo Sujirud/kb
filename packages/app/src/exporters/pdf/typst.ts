@@ -1,5 +1,7 @@
 import init, { TypstCompilerBuilder, type TypstCompiler } from '@myriaddreamin/typst-ts-web-compiler';
+import wasmSize from '@myriaddreamin/typst-ts-web-compiler/wasm?size';
 import wasm from '@myriaddreamin/typst-ts-web-compiler/wasm?url';
+import type { Progress } from '../exporter.ts';
 import bold from './fonts/BaiJamjuree-Bold.ttf?url';
 import italic from './fonts/BaiJamjuree-Italic.ttf?url';
 import regular from './fonts/BaiJamjuree-Regular.ttf?url';
@@ -13,19 +15,18 @@ const MAIN = '/main.typ';
 const PDF = 1;
 const DIAGNOSTICS = 2;
 
-let loading: Promise<TypstCompiler> | undefined;
+let compiler: TypstCompiler | undefined;
 
-/** Typst with its fonts, about 11 MB, so it loads on first use; a load that failed is tried again. */
-function load(): Promise<TypstCompiler> {
-  if (loading === undefined) {
-    loading = start();
-    loading.catch(() => (loading = undefined));
-  }
-  return loading;
+/**
+ * Loads Typst with its fonts, about 11 MB, once. The progress is that of the compiler alone, which is nearly all of it,
+ * and counts the bytes that travel, which a website compresses.
+ */
+export async function load(progress: (progress: Progress) => void): Promise<void> {
+  compiler ??= await start(progress);
 }
 
-async function start(): Promise<TypstCompiler> {
-  const [program, ...fonts] = await Promise.all([wasm, ...FONTS].map(bytes));
+async function start(progress: (progress: Progress) => void): Promise<TypstCompiler> {
+  const [program, ...fonts] = await Promise.all([download(progress), ...FONTS.map(async (url) => (await get(url)).arrayBuffer())]);
   await init({ module_or_path: program });
   const builder = createBuilder();
   for (const font of fonts) await builder.add_raw_font(new Uint8Array(font));
@@ -52,15 +53,31 @@ function createBuilder(): TypstCompilerBuilder {
   }
 }
 
-async function bytes(url: string): Promise<ArrayBuffer> {
+async function get(url: string): Promise<Response> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${response.status} ${response.statusText} for ${url}`);
-  return response.arrayBuffer();
+  return response;
 }
 
-/** The PDF of a Typst source, which reads `files` by their absolute paths. The same input gives the same bytes in every browser. */
-export async function compile(source: string, files: Map<string, Uint8Array>): Promise<Uint8Array<ArrayBuffer>> {
-  const compiler = await load();
+/** The compiler's program, telling `progress` as it arrives. */
+async function download(progress: (progress: Progress) => void): Promise<Uint8Array<ArrayBuffer>> {
+  const response = await get(wasm);
+  // A compressed response gives its size as it travels but its bytes unpacked, so only the build knows how many come.
+  const total = Number(response.headers.get('Content-Length') ?? wasmSize);
+  const program = new Uint8Array(wasmSize);
+  let at = 0;
+  const reader = response.body!.getReader();
+  for (let part = await reader.read(); !part.done; part = await reader.read()) {
+    program.set(part.value, at);
+    at += part.value.length;
+    progress({ loaded: (at / wasmSize) * total, total });
+  }
+  return program;
+}
+
+/** The PDF of a Typst source, which reads `files` by their absolute paths, once `load` is done. The same input gives the same bytes in every browser. */
+export function compile(source: string, files: Map<string, Uint8Array>): Uint8Array<ArrayBuffer> {
+  if (compiler === undefined) throw new Error('Typst has not been loaded.');
   compiler.reset_shadow();
   compiler.add_source(MAIN, source);
   for (const [path, content] of files) compiler.map_shadow(path, content);

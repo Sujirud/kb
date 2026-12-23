@@ -1,6 +1,6 @@
 import { backlinksPath, CHANGES, filePath, NOTE_LIST, parse, SEARCH_INDEX, widgetPath, type KbNode, type Note, type NoteSummary, type SomeComponent } from '@kb/core';
 import type { SearchIndex } from '@kb/core/search';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { loadViews, registry } from './components.tsx';
 
 const base = import.meta.env.BASE_URL;
@@ -99,9 +99,24 @@ export function loadedSearch(changes: number): Search | undefined {
   return search?.changes === changes ? search.loaded : undefined;
 }
 
+let read: { url: string; note: Promise<Note> } | undefined;
+
+/** The note, parsed. The last one read stays the same object until its file changes, so its pages share its nodes. */
+export function readNote(path: string, revision: number): Promise<Note> {
+  const url = fileUrl(path, revision);
+  if (read?.url !== url) {
+    const entry = { url, note: get(url).then(async (res) => parse(path, await res.text(), registry)) };
+    entry.note.catch(() => {
+      if (read === entry) read = undefined;
+    });
+    read = entry;
+  }
+  return read.note;
+}
+
 /** A note, ready to show: parsed, and with the views of the components it uses loaded. */
 export async function loadNote(path: string, revision: number): Promise<Note> {
-  const note = parse(path, await (await get(fileUrl(path, revision))).text(), registry);
+  const note = await readNote(path, revision);
   await loadViews(note.body);
   return note;
 }
@@ -142,6 +157,27 @@ export function useRevisions(paths: string[]): number[] {
   // The snapshot must stay the same value while nothing changes, so the revisions travel as one string.
   const revisions = useSyncExternalStore(onChange, () => paths.map(revisionOf).join(' '));
   return revisions === '' ? [] : revisions.split(' ').map(Number);
+}
+
+/**
+ * The note at that path as `load` gives it, loaded again when its file changes; the shown note stays until the new one
+ * is ready.
+ */
+export function useNote(path: string, load: typeof readNote): { note: Note } | { error: string } | undefined {
+  const revision = useRevision(path);
+  const [state, setState] = useState<{ path: string; result: { note: Note } | { error: string } }>();
+  useEffect(() => {
+    let current = true;
+    load(path, revision).then(
+      (note) => current && setState({ path, result: { note } }),
+      // A failed reload keeps the note on screen; a note that is gone leaves the list on the next change.
+      (error: unknown) => current && setState((shown) => (shown?.path === path && 'note' in shown.result ? shown : { path, result: { error: String(error) } })),
+    );
+    return () => {
+      current = false;
+    };
+  }, [path, revision, load]);
+  return state?.path === path ? state.result : undefined;
 }
 
 /** How many batches of changes have arrived, for what depends on every note, such as the note list. */

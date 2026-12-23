@@ -23,12 +23,9 @@
 .quiz-option-text > * { margin: 0; }
 
 /* The mark sits centred on the first line of the text, however it wraps. */
-.quiz-circle, .quiz-option input[type="checkbox"] { width: 18px; height: 18px; flex: none; margin: calc((1lh - 18px) / 2) 0 0; border: 1.5px solid var(--control-line); background: var(--card); }
-.quiz-circle { display: grid; place-content: center; border-radius: 50%; }
-.quiz-option input[type="checkbox"] { -webkit-appearance: none; appearance: none; display: inline-grid; place-content: center; border-radius: 5px; cursor: inherit; }
-.quiz-option input[type="checkbox"]::before { content: ""; width: 11px; height: 9px; background: var(--on-pen); clip-path: polygon(0 52%, 14% 38%, 38% 62%, 86% 0, 100% 14%, 38% 92%); transform: scale(0); transition: transform .1s; }
-.quiz-option input[type="checkbox"]:checked { border-color: var(--pen); background: var(--pen); }
-.quiz-option input[type="checkbox"]:checked::before { transform: scale(1); }
+.quiz-circle, .quiz-option input[type="checkbox"] { margin: calc((1lh - 18px) / 2) 0 0; }
+.quiz-circle { display: grid; place-content: center; width: 18px; height: 18px; flex: none; border: 1.5px solid var(--control-line); border-radius: 50%; background: var(--card); }
+.quiz-option input[type="checkbox"] { cursor: inherit; }
 .quiz-circle.is-picked::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 
 /* After the answer shows: what the reader chose, right or wrong, and the right options they missed. */

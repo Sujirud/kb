@@ -1,5 +1,5 @@
 import { titleOf, type NoteSummary } from '@kb/core';
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronIcon, CloseIcon, MenuIcon, MoonIcon, SearchIcon, SidebarIcon, SunIcon } from './icons.tsx';
 import { DraftBadge } from './note-list.tsx';
@@ -20,11 +20,12 @@ interface ShellProps {
   children: ReactNode;
 }
 
-const ToolsSlot = createContext<HTMLElement | null>(null);
+const Slots = createContext<{ tools: HTMLElement | null; end: HTMLElement | null }>({ tools: null, end: null });
 
-/** Puts a page's own buttons in the top bar, before the theme button. */
-export function BarTools({ children }: { children: ReactNode }) {
-  const slot = useContext(ToolsSlot);
+/** Puts a page's own buttons in the top bar, before the theme button, or at its end. */
+export function BarTools({ end = false, children }: { end?: boolean; children: ReactNode }) {
+  const slots = useContext(Slots);
+  const slot = end ? slots.end : slots.tools;
   return slot && createPortal(children, slot);
 }
 
@@ -36,7 +37,9 @@ export function Shell({ tree, current, home, children }: ShellProps) {
   const narrow = useMedia(NARROW);
   const [hidden, setHidden] = usePref('kb-sidebar-hidden');
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
+  const [tools, setTools] = useState<HTMLElement | null>(null);
+  const [end, setEnd] = useState<HTMLElement | null>(null);
+  const slots = useMemo(() => ({ tools, end }), [tools, end]);
   const bar = useRef<HTMLElement>(null);
   const barButton = useRef<HTMLButtonElement>(null);
   const sidebarButton = useRef<HTMLButtonElement>(null);
@@ -92,7 +95,7 @@ export function Shell({ tree, current, home, children }: ShellProps) {
 
   return (
     <div className={`app${sidebarShown ? '' : ' sb-closed'}${narrow && drawerOpen ? ' sb-open' : ''}`}>
-      <a className="skip-link" href="#" onClick={skipToMain}>ข้ามไปที่เนื้อหา</a>
+      <SkipLink />
       <aside className="sidebar" aria-label="รายการโน้ต" ref={sidebar}>
         <div className="sb-head">
           <a className="logo" href={homeHref()} onClick={followLink} aria-label="kb หน้าแรก">kb<b>.</b></a>
@@ -114,13 +117,19 @@ export function Shell({ tree, current, home, children }: ShellProps) {
           {!home && (!sidebarShown || narrow) && <a className="logo" href={homeHref()} onClick={followLink} aria-label="kb หน้าแรก">kb<b>.</b></a>}
           <span className="spacer" />
           {narrow && <a className="icon-btn" href={homeHref()} onClick={search} aria-label="ค้นหา" data-tip="ค้นหา" data-tip-end=""><SearchIcon /></a>}
-          <span className="bar-tools" ref={setToolsSlot} />
+          <span className="bar-tools" ref={setTools} />
           <ThemeButton bar={bar} />
+          <span className="bar-tools" ref={setEnd} />
         </header>
-        <ToolsSlot.Provider value={toolsSlot}>{children}</ToolsSlot.Provider>
+        <Slots.Provider value={slots}>{children}</Slots.Provider>
       </div>
     </div>
   );
+}
+
+/** The first stop of the Tab key on every page. */
+export function SkipLink() {
+  return <a className="skip-link" href="#" onClick={skipToMain}>ข้ามไปที่เนื้อหา</a>;
 }
 
 // Focuses the page's main element without a #fragment, which could match a heading id in a note.
@@ -174,7 +183,7 @@ function NoteItem({ note, current }: { note: NoteSummary; current?: NoteSummary 
   );
 }
 
-function ThemeButton({ bar }: { bar: RefObject<HTMLElement | null> }) {
+export function ThemeButton({ bar }: { bar: RefObject<HTMLElement | null> }) {
   const [theme, setTheme] = useRootPref<'light' | 'dark'>('theme', 'light');
   const dark = theme === 'dark';
   const toggle = (event: MouseEvent<HTMLButtonElement>) => {

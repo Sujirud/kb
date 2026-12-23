@@ -16,6 +16,8 @@
   --paper: #FAF7F0;      /* page */
   --paper-2: #F3EEE4;    /* sidebar */
   --tray: #F3EEE4;       /* quiz and flashcard trays */
+  --well: #F3EEE4;       /* the groove behind choices side by side */
+  --desk: #F3EEE4;       /* under the pages of an export's preview */
   --card: #FFFDF9;       /* cards, popovers, figures, the contents sheet */
   --card-rule: #E9A0A0; --card-line: #DCE6F2;   /* the red line and the ruled lines of a flashcard */
   --ink: #2A2833;        /* text */
@@ -56,7 +58,7 @@
 :root[data-text-size="120"] { --text-scale: 1.2; }
 [data-theme="dark"] {
   color-scheme: dark;
-  --paper: #1D1C21; --paper-2: #19181D; --card: #25242A; --tray: #222127;
+  --paper: #1D1C21; --paper-2: #19181D; --card: #25242A; --tray: #222127; --well: #17161B; --desk: #141317;
   --card-rule: #7A4040; --card-line: #2F3440;
   --ink: #ECE6DA; --ink-2: #A8A1AF;
   --rule: #35333C; --rule-2: #4A4752; --control-line: #77747E;

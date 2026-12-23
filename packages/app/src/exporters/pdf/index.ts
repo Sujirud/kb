@@ -1,32 +1,38 @@
 import { z, type Doc, type Inline } from '@kb/core';
 import { encode } from 'uqr';
-import type { Exporter } from '../exporter.ts';
+import { defineExporter, labels } from '../exporter.ts';
+import { preview } from './preview.ts';
 import template from './template.typ?raw';
-import { compile } from './typst.ts';
+import { compile, load } from './typst.ts';
 
 const options = z.object({
-  /** By the names Typst has for them. */
-  paper: z.enum(['a4', 'a5', 'us-letter']).default('a4'),
-  landscape: z.boolean().default(false),
-  margin: z.enum(['narrow', 'normal', 'wide']).default('normal'),
-  /** The height of the text in points, which every other size follows. */
-  size: z.int().min(9).max(14).default(11),
-  /** What the header and the footer of each page say. */
-  title: z.boolean().default(true),
-  source: z.boolean().default(true),
-  date: z.boolean().default(true),
-  pages: z.boolean().default(true),
+  paper: z.object({
+    /** By the names Typst has for them. */
+    paper: z.enum(['a4', 'a5', 'us-letter']).default('a4').register(labels, { label: 'ขนาด', values: { a4: 'A4', a5: 'A5', 'us-letter': 'Letter' } }),
+    direction: z.enum(['portrait', 'landscape']).default('portrait').register(labels, { label: 'แนว', values: { portrait: 'แนวตั้ง', landscape: 'แนวนอน' } }),
+    margin: z.enum(['narrow', 'normal', 'wide']).default('normal').register(labels, { label: 'ระยะขอบ', values: { narrow: 'แคบ', normal: 'ปกติ', wide: 'กว้าง' } }),
+    /** The height of the text, which every other size follows. */
+    size: z.int().min(9).max(14).default(11).register(labels, { label: 'ขนาดตัวอักษร', unit: 'pt' }),
+  }).prefault({}).register(labels, { label: 'กระดาษ' }),
+  edges: z.object({
+    title: z.boolean().default(true).register(labels, { label: 'ชื่อเรื่อง' }),
+    source: z.boolean().default(true).register(labels, { label: 'ลิงก์ต้นทาง' }),
+    date: z.boolean().default(true).register(labels, { label: 'วันที่ส่งออก' }),
+    pages: z.boolean().default(true).register(labels, { label: 'เลขหน้า' }),
+  }).prefault({}).register(labels, { label: 'หัวและท้ายกระดาษ' }),
 });
 
 const text = new TextEncoder();
 
-export const pdf: Exporter<z.infer<typeof options>> = {
+export const pdf = defineExporter({
   options,
+  load,
+  preview,
   async render(doc, chosen, { files, noteUrl, date }) {
     const url = noteUrl(doc.slug);
     const qr = qrCode(url);
-    const around = { ...chosen, url, qr: qr.size, exported: thaiDate(date) };
-    const pdf = await compile(
+    const around = { ...chosen.paper, ...chosen.edges, url, qr: qr.size, exported: thaiDate(date) };
+    const pdf = compile(
       template,
       new Map([
         // The note's text reaches the template only as data, so nothing in it can be read as Typst.
@@ -38,7 +44,7 @@ export const pdf: Exporter<z.infer<typeof options>> = {
     );
     return new Blob([pdf], { type: 'application/pdf' });
   },
-};
+});
 
 /**
  * The document as JSON for the template. Every link has the whole URL it leads to, or null when paper cannot follow

@@ -3,15 +3,18 @@ import { useEffect, useState, type MouseEvent } from 'react';
 const base = import.meta.env.BASE_URL;
 
 /** The home page's query is what the reader searches for; with none it lists the notes by topic. */
-type Route = { page: 'home'; query: string } | { page: 'note'; slug: string } | { page: 'missing' };
+type Route = { page: 'home'; query: string } | { page: 'note'; slug: string; format?: string } | { page: 'missing' };
 
-/** Home is the base path, with ?q= while it shows search results, a note is <base><slug>/, and anything else is a missing page. */
+/**
+ * Home is the base path, with ?q= while it shows search results, a note is <base><slug>/, with ?export= and a file
+ * format while the reader exports it, and anything else is a missing page.
+ */
 function routeOf({ pathname, search }: Location): Route {
   if (!pathname.startsWith(base)) return { page: 'missing' };
   const rest = pathname.slice(base.length);
   if (rest === '') return { page: 'home', query: new URLSearchParams(search).get('q') ?? '' };
   const slug = decoded(/^([^/]+)\/?$/.exec(rest)?.[1] ?? '');
-  return slug ? { page: 'note', slug } : { page: 'missing' };
+  return slug ? { page: 'note', slug, format: new URLSearchParams(search).get('export') ?? undefined } : { page: 'missing' };
 }
 
 /** A broken escape such as %E0 throws in decodeURIComponent; it names no page and no heading. */
@@ -25,6 +28,7 @@ function decoded(text: string): string | undefined {
 
 export const homeHref = (hash = '') => `${base}${hash && `#${hash}`}`;
 export const noteHref = (slug: string) => `${base}${encodeURIComponent(slug)}/`;
+export const exportHref = (slug: string, format: string) => `${noteHref(slug)}?${new URLSearchParams({ export: format })}`;
 export const searchHref = (query: string) => (query === '' ? base : `${base}?${new URLSearchParams({ q: query })}`);
 
 const listeners = new Set<() => void>();

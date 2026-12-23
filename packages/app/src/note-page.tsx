@@ -1,14 +1,16 @@
-import { linkIndex, titleOf, type Heading, type Note, type NoteSummary } from '@kb/core';
+import { linkIndex, titleOf, type Heading, type NoteSummary } from '@kb/core';
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { CloseIcon, SettingsIcon, TocIcon } from './icons.tsx';
 import { NoteBody } from './markdown.tsx';
 import { DraftBadge, NoteList } from './note-list.tsx';
+import { MoreMenu } from './more-menu.tsx';
+import { usePopover } from './popover.ts';
 import { useMedia, useRootPref } from './prefs.ts';
 import { followLink, holdPlace, homeHref, scrollToHash, searchHref } from './router.ts';
 import { BarTools } from './shell.tsx';
 import { Stepper } from './stepper.tsx';
 import { anchorOf, sections, type Folder } from './topics.ts';
-import { loadBacklinks, loadNote, useChangeCount, useRevision } from './vault.ts';
+import { loadBacklinks, loadNote, useChangeCount, useNote } from './vault.ts';
 
 /** Below this width the contents leave the side of the note and open as a sheet from the bottom. */
 const SHEET = '(max-width: 1179px)';
@@ -21,7 +23,7 @@ type ContentsPlace = 'shown' | 'hidden';
 
 /** The head comes from the note list at once; the body follows when the note file has loaded, and then its backlinks. */
 export function NotePage({ tree, notes, summary: listed }: { tree: Folder; notes: NoteSummary[]; summary: NoteSummary }) {
-  const loaded = useNote(listed.path);
+  const loaded = useNote(listed.path, loadNote);
   const note = loaded && 'note' in loaded ? loaded.note : undefined;
   const links = useMemo(() => linkIndex(notes), [notes]);
   const { summary, tags, draft } = listed.frontmatter;
@@ -74,6 +76,7 @@ export function NotePage({ tree, notes, summary: listed }: { tree: Folder; notes
         )}
         <Settings button={settingsButton} contentsBeside={hasContents && !sheet} />
       </BarTools>
+      <BarTools end><MoreMenu slug={listed.slug} /></BarTools>
       <main className="note" tabIndex={-1}>
         <header className="note-head">
           {listed.topics.length > 0 && <Crumbs tree={tree} names={listed.topics} />}
@@ -120,24 +123,6 @@ function Backlinks({ slug, notes }: { slug: string; notes: NoteSummary[] }) {
       <NoteList notes={list} />
     </section>
   );
-}
-
-/** The parsed note at that path, loaded again when its file changes; the shown note stays until the new one is ready. */
-function useNote(path: string): { note: Note } | { error: string } | undefined {
-  const revision = useRevision(path);
-  const [state, setState] = useState<{ path: string; result: { note: Note } | { error: string } }>();
-  useEffect(() => {
-    let current = true;
-    loadNote(path, revision).then(
-      (note) => current && setState({ path, result: { note } }),
-      // A failed reload keeps the note on screen; a note that is gone leaves the list on the next change.
-      (error: unknown) => current && setState((shown) => (shown?.path === path && 'note' in shown.result ? shown : { path, result: { error: String(error) } })),
-    );
-    return () => {
-      current = false;
-    };
-  }, [path, revision]);
-  return state?.path === path ? state.result : undefined;
 }
 
 /** Each folder links to its place in the home page list: its own heading, or the first one under it. */
@@ -225,10 +210,9 @@ interface SettingsProps {
  * change behind it, and there is no save button.
  */
 function Settings({ button, contentsBeside }: SettingsProps) {
-  const [open, setOpen] = useState(false);
+  const { open, setOpen, wrap } = usePopover(button);
   const [textSize, setTextSize] = useRootPref<TextSize>('text-size', '100');
   const [contentsPlace, setContentsPlace] = useRootPref<ContentsPlace>('toc', 'shown');
-  const wrap = useRef<HTMLDivElement>(null);
   // Generated ids have characters heading ids never contain, so they cannot match a heading in the note.
   const sizeLabel = useId();
   const contentsLabel = useId();
@@ -244,24 +228,6 @@ function Settings({ button, contentsBeside }: SettingsProps) {
     restorePlace.current?.();
     restorePlace.current = undefined;
   }, [textSize]);
-  useEffect(() => {
-    if (!open) return;
-    wrap.current?.querySelector<HTMLElement>('.popover button')?.focus({ preventScroll: true });
-    const onClick = (event: MouseEvent) => {
-      if (!wrap.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      setOpen(false);
-      button.current?.focus();
-    };
-    document.addEventListener('click', onClick);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('click', onClick);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open, button]);
   return (
     <div className="pop-wrap" ref={wrap}>
       <button className="icon-btn" type="button" ref={button} onClick={() => setOpen(!open)} aria-haspopup="dialog" aria-expanded={open} aria-label="ตั้งค่าการแสดงผล" data-tip="ตั้งค่าการแสดงผล" data-tip-end="">

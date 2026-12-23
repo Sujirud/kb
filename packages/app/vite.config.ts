@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
@@ -19,11 +19,29 @@ function entrySize(): Plugin {
   };
 }
 
+/** Makes `?size` after a file its size in bytes, so that a download can say how much of the file is still to come. */
+function fileSize(): Plugin {
+  const SUFFIX = '?size';
+  const PREFIX = '\0size:';
+  return {
+    name: 'kb-file-size',
+    enforce: 'pre',
+    async resolveId(source, importer) {
+      if (!source.endsWith(SUFFIX)) return null;
+      const file = await this.resolve(source.slice(0, -SUFFIX.length), importer, { skipSelf: true });
+      return file && PREFIX + file.id;
+    },
+    load(id) {
+      return id.startsWith(PREFIX) ? `export default ${statSync(id.slice(PREFIX.length)).size};` : null;
+    },
+  };
+}
+
 /** The address of the public website, which the app writes into exported documents wherever it runs. */
 const { homepage } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { homepage: string };
 
 export default defineConfig({
-  plugins: [react(), entrySize()],
+  plugins: [react(), entrySize(), fileSize()],
   define: { 'import.meta.env.SITE_URL': JSON.stringify(homepage) },
   build: {
     // Chunks that load only when a note needs them may be larger: Mermaid's load only for a note with a diagram,
