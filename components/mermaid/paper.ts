@@ -17,12 +17,14 @@ const LIFELINE = '#CFC6B4';
 const LABEL_HEIGHT = 0.78;
 /** The distance between the lines of a label, which Thai marks above and below the letters need, in em. */
 const LINE_HEIGHT = 1.4;
+/** The width, in pixels, of the kinds of diagram that would fill the page or the screen they are drawn on. */
+const WIDTH = 770;
 
 /**
- * Draws a diagram for an exported document, the same to the byte in every browser, so that its pages break at the same
- * places everywhere. Its labels are SVG text, because readers of SVG outside browsers know no HTML inside it, and it is
- * drawn tighter than on the page, because the width Mermaid leaves empty makes a wide diagram shrink, labels and all.
- * Throws what Mermaid says about a diagram it cannot draw.
+ * Draws a diagram for an exported document, as large in every browser, so that its pages break at the same places
+ * everywhere. Its labels are SVG text, because readers of SVG outside browsers know no HTML inside it, and it is drawn
+ * tighter than on the page, because the width Mermaid leaves empty makes a wide diagram shrink, labels and all. Throws
+ * what Mermaid says about a diagram it cannot draw.
  */
 export async function drawForPaper(source: string): Promise<Picture> {
   const config = configFor((name) => COLOURS[name]);
@@ -34,9 +36,11 @@ export async function drawForPaper(source: string): Promise<Picture> {
       // Some shapes are drawn with random bends, which this keeps the same.
       handDrawnSeed: 1,
       themeVariables: { ...config.themeVariables, actorLineColor: LIFELINE },
-      sequence: { ...config.sequence, diagramMarginX: 6, diagramMarginY: 6, width: 110, height: 40, actorMargin: 40, messageMargin: 28, boxMargin: 8, noteMargin: 8 },
+      // The margin holds the frame of a group of parties, and the height keeps a number clear of the name of a stick figure.
+      sequence: { ...config.sequence, diagramMarginX: 18, width: 120, height: 46, wrapPadding: 8, actorMargin: 40, messageMargin: 28, boxMargin: 8, noteMargin: 8 },
       flowchart: { nodeSpacing: 30, rankSpacing: 32, padding: 10, diagramPadding: 6, wrappingWidth: 260 },
       state: { nodeSpacing: 30, rankSpacing: 32, padding: 6 },
+      gantt: { useWidth: WIDTH },
     },
     measureAlike,
   );
@@ -76,7 +80,8 @@ function standalone(markup: string, width: number, height: number): string {
       patch.setAttribute('fill', COLOURS.card);
       patch.setAttribute('opacity', '1');
     }
-    svg.querySelectorAll('tspan.text-outer-tspan').forEach(joinWords);
+    // Beside an HTML label is a text for readers that know no HTML, which Mermaid paints in the colour of its box.
+    for (const text of svg.querySelectorAll('switch text, switch tspan')) text.setAttribute('fill', COLOURS.ink);
     svg.setAttribute('width', String(width));
     svg.setAttribute('height', String(height));
     return new XMLSerializer().serializeToString(svg);
@@ -97,15 +102,6 @@ function centreStates(svg: SVGSVGElement): void {
   }
 }
 
-/** Typst drops Thai marks from every span of a line but its first, and Mermaid puts each word in a span of its own. */
-function joinWords(line: Element): void {
-  const [first, ...rest] = line.children;
-  const look = (span: Element) => `${span.getAttribute('font-style')} ${span.getAttribute('font-weight')}`;
-  if (rest.length === 0 || rest.some((span) => look(span) !== look(first))) return;
-  first.textContent = line.textContent;
-  for (const span of rest) span.remove();
-}
-
 /**
  * Makes every browser measure and break SVG text alike while Mermaid lays a diagram out; the function it returns undoes
  * that. Browsers disagree on the box of Thai text, since Chromium counts marks that overhang and WebKit rounds the
@@ -121,13 +117,15 @@ function measureAlike(): () => void {
   };
 
   function textBox(text: SVGTextContentElement): DOMRect {
+    settle(text);
     const content = text.textContent;
     if (content === '') return new DOMRect();
     spaceLines(text);
     const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = measure(text, content);
-    const anchored = { start: 0, middle: 0.5, end: 1 }[getComputedStyle(text).textAnchor] ?? 0;
     return union(
-      lines(text).map(({ from, to, x }) => {
+      lines(text).map(({ from, to, element }) => {
+        const x = ownX(element);
+        const anchored = { start: 0, middle: 0.5, end: 1 }[getComputedStyle(element).textAnchor] ?? 0;
         const start = text.getStartPositionOfChar(from);
         const width = rounded(measure(text, content.slice(from, to)).width);
         // The browser gives where a line starts, which its own measure of the width moves unless the line starts there.
@@ -137,14 +135,16 @@ function measureAlike(): () => void {
     );
   }
 
-  function box(this: SVGGraphicsElement): DOMRect {
-    if (this instanceof SVGTextContentElement) return textBox(this);
-    // Chromium gives an SVGRect, which has no sides, only a corner and a size.
-    if (!GROUPS.some((Group) => this instanceof Group)) return DOMRect.fromRect(native.getBBox.call(this));
-    const shown = [...this.children].filter((child) => child instanceof SVGGraphicsElement && getComputedStyle(child).display !== 'none');
+  function boxOf(element: SVGGraphicsElement): DOMRect {
+    if (element instanceof SVGTextContentElement) return textBox(element);
+    if (!GROUPS.some((Group) => element instanceof Group)) {
+      const { x, y, width, height } = native.getBBox.call(element);
+      return new DOMRect(rounded(x), rounded(y), rounded(width), rounded(height));
+    }
+    const shown = [...element.children].filter((child) => child instanceof SVGGraphicsElement && getComputedStyle(child).display !== 'none');
     return union(
       (shown as SVGGraphicsElement[]).map((child) => {
-        const inner = box.call(child);
+        const inner = boxOf(child);
         const matrix = child.transform.baseVal.consolidate()?.matrix;
         return matrix && !isEmpty(inner) ? transformed(inner, matrix) : inner;
       }),
@@ -154,8 +154,16 @@ function measureAlike(): () => void {
   const graphics = SVGGraphicsElement.prototype;
   const text = SVGTextContentElement.prototype;
   const native = { getBBox: graphics.getBBox, length: text.getComputedTextLength, part: text.getSubStringLength, Segmenter: Intl.Segmenter };
-  graphics.getBBox = box;
+  graphics.getBBox = function () {
+    // Only a corner and a size, as browsers give: a box with sides is one of HTML to Mermaid, which puts its label elsewhere.
+    const { x, y, width, height } = boxOf(this);
+    return { x, y, width, height } as DOMRect;
+  };
+  text.getBoundingClientRect = function () {
+    return boxOf(this);
+  };
   text.getComputedTextLength = function () {
+    settle(this);
     return measure(this, this.textContent).width;
   };
   text.getSubStringLength = function (start, length) {
@@ -169,11 +177,15 @@ function measureAlike(): () => void {
     }
   }
   Object.assign(Intl, { Segmenter });
+  // A C4 diagram fills the width of the screen.
+  Object.defineProperty(screen, 'availWidth', { value: WIDTH, configurable: true });
   return () => {
     graphics.getBBox = native.getBBox;
+    Reflect.deleteProperty(text, 'getBoundingClientRect');
     text.getComputedTextLength = native.length;
     text.getSubStringLength = native.part;
     Object.assign(Intl, { Segmenter: native.Segmenter });
+    Reflect.deleteProperty(screen, 'availWidth');
   };
 }
 
@@ -185,6 +197,28 @@ const GROUPS = [SVGGElement, SVGSVGElement, SVGAElement, SVGSwitchElement];
  */
 const rounded = (value: number) => Math.round(value * 1000) / 1000;
 
+/**
+ * Leaves in a text only the characters that show, by which the browser counts them: it shows spaces in a row as one, and
+ * none at the ends. Mermaid also leaves the codes of characters, such as &quot;, for HTML to read, which SVG text does not.
+ */
+function settle(text: Element): void {
+  const nodes = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+  let last: Text | undefined;
+  while (nodes.nextNode()) {
+    const node = nodes.currentNode as Text;
+    const content = node.data.replace(/&#?\w+;/g, characterOf).replace(/\s+/g, ' ');
+    node.data = (last?.data ?? ' ').endsWith(' ') ? content.trimStart() : content;
+    if (node.data !== '') last = node;
+  }
+  if (last !== undefined) last.data = last.data.trimEnd();
+}
+
+function characterOf(code: string): string {
+  const reader = document.createElement('textarea');
+  reader.innerHTML = code;
+  return reader.value;
+}
+
 /** Sets the lines of a label apart before Mermaid measures them, since it gives no setting for their distance. */
 function spaceLines(text: Element): void {
   const lines = text.querySelectorAll(':scope > tspan.text-outer-tspan');
@@ -192,15 +226,14 @@ function spaceLines(text: Element): void {
   lines.forEach((line, i) => line.setAttribute('y', `${i * LINE_HEIGHT - 0.1}em`));
 }
 
-/** The lines of a text, each from the first of its letters to the last: an element with an x of its own starts one. */
-function lines(text: Element): { from: number; to: number; x?: number }[] {
-  const starts: { from: number; x?: number }[] = [{ from: 0, x: ownX(text) }];
+/** The lines of a text, each from the first of its letters to the last: the text starts one, and so does an element in it with an x of its own. */
+function lines(text: Element): { from: number; to: number; element: Element }[] {
+  const starts = [{ from: 0, element: text }];
   let length = 0;
   const visit = (node: Node) => {
     if (node instanceof Element && node !== text && node.hasAttribute('x')) {
-      const line = { from: length, x: ownX(node) };
       if (starts.at(-1)!.from === length) starts.pop();
-      starts.push(line);
+      starts.push({ from: length, element: node });
     }
     if (node.nodeType === Node.TEXT_NODE) length += node.textContent!.length;
     else node.childNodes.forEach(visit);

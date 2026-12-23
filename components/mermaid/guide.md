@@ -12,7 +12,8 @@
 
 - Labels are drawn in the page's font and colours, in light and dark, so set no colours, themes or `%%{init}%%` options.
 - A diagram shrinks to fit the column, but only until its labels reach 75% of their size; a wider one scrolls sideways. On a phone that leaves about 320px, so a flowchart of more than three or four boxes side by side reads better top to bottom (`flowchart TD`).
-- Thai labels work as they are. Put a label with spaces or punctuation in quotes, such as `A["รอ 1 วินาที"]`.
+- Thai labels work as they are. Put a label with spaces or punctuation in quotes, such as `A["รอ 1 วินาที"]`, and write a quote inside it as `#quot;`.
+- Labels are text. An icon such as `fa:fa-car` does not show, and a formula between `$$` shows on the page but prints as it is written.
 
 ## Common mistakes
 

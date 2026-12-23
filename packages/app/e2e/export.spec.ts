@@ -88,41 +88,55 @@ test('an exporter that could not load says so, and loads when asked again', asyn
   await expect(page.getByRole('img', { name: 'หน้า 1 จาก' })).toBeVisible();
 });
 
-test('a note exports to the same pages in Chromium and WebKit, with every Thai text as written', async ({ playwright, browserName }) => {
+test('a note exports to the same pages from Chromium on a computer and WebKit on a phone, with every Thai text as written', async ({ playwright, browserName }) => {
   test.skip(browserName !== 'chromium', 'One run opens both browsers.');
-  const setups = [{}, { paper: { paper: 'a5', margin: 'narrow', size: 14 }, edges: { title: true, source: true, date: true } }];
-  const exported = await Promise.all(
-    [playwright.chromium, playwright.webkit].map(async (type) => {
+  const small = { paper: { paper: 'a5', margin: 'narrow', size: 14 }, edges: { title: true, source: true, date: true } };
+  const exports = [['paper', {}], ['paper', small], ['drawings', {}]] as const;
+  const [computer, phone] = await Promise.all(
+    [{ type: playwright.chromium, screen: { width: 1280, height: 800 } }, { type: playwright.webkit, screen: { width: 390, height: 844 } }].map(async ({ type, screen }) => {
       const browser = await type.launch();
-      const pdfs = await Promise.all(setups.map(async (setup) => {
-        const page = await browser.newPage();
+      const pdfs = await Promise.all(exports.map(async ([note, setup]) => {
+        const page = await browser.newPage({ screen, viewport: screen });
         await page.addInitScript((choices) => localStorage.setItem('kb-export-pdf', choices), JSON.stringify(setup));
-        await page.goto(`${site.url}paper/?export=pdf`);
+        await page.goto(`${site.url}${note}/?export=pdf`);
         return download(page);
       }));
       await browser.close();
       return pdfs;
     }),
   );
-  const [chromium, webkit] = exported;
-  expect(webkit).toEqual(chromium);
+  expect(phone).toEqual(computer);
 
   const texts = [...(await thaiTexts()), ...DRAWN];
-  for (const pages of chromium) {
+  for (const pages of computer.slice(0, 2)) {
     const all = pages.join('\n');
     expect(texts.filter((text) => !asWritten(text).test(all))).toEqual([]);
   }
 });
 
-/** Downloads the file once the preview is ready, and reads the text of its pages, which are as many as the preview shows. */
+test('the labels of a diagram stand in the middle of their shapes and read as on the page', async ({ page }) => {
+  await page.goto(`${site.url}drawings/?export=pdf`);
+  const { width, lines } = await firstPage(await save(page));
+  // In a column of shapes in the middle of the page, so is every label.
+  const labels = ['คลังน้ำแข็ง', 'ใบสั่งซื้อ', 'ป้าย "น้ำ แข็ง" ที่ #1'];
+  expect(labels.map((label) => lines.get(label))).toEqual(labels.map(() => expect.closeTo(width / 2, 0)));
+  expect([...lines.keys()]).toEqual(expect.arrayContaining(['เตรียมตู้', 'แช่น้ำไว้', 'ตักน้ำแข็ง']));
+});
+
+/** Downloads the file, and reads the text of its pages, which are as many as the preview shows. */
 async function download(page: Page): Promise<string[]> {
+  const pages = await readPages(await save(page));
+  await expect(page.getByRole('img', { name: /^หน้า/ })).toHaveCount(pages.length);
+  return pages;
+}
+
+/** Downloads the file once the preview is ready. */
+async function save(page: Page): Promise<Buffer> {
   const button = page.getByRole('button', { name: 'ดาวน์โหลด PDF' });
   await expect(button).toBeEnabled({ timeout: 15_000 });
   const [file] = await Promise.all([page.waitForEvent('download'), button.click()]);
-  expect(file.suggestedFilename()).toBe('paper.pdf');
-  const pages = await readPages(await readFile(await file.path()));
-  await expect(page.getByRole('img', { name: /^หน้า/ })).toHaveCount(pages.length);
-  return pages;
+  expect(page.url()).toContain(`/${file.suggestedFilename().replace(/\.pdf$/, '')}/`);
+  return readFile(await file.path());
 }
 
 /** The text of each page as pdf.js, the reader in Firefox, copies it. */
@@ -134,6 +148,19 @@ async function readPages(pdf: Buffer): Promise<string[]> {
     pages.push(items.map((item) => ('str' in item ? `${item.str}${item.hasEOL ? '\n' : ''}` : '')).join(''));
   }
   return pages;
+}
+
+/** The width of the first page, and what is written along each line across it with the middle of that, in points. */
+async function firstPage(pdf: Buffer): Promise<{ width: number; lines: Map<string, number> }> {
+  const page = await (await getDocument({ data: new Uint8Array(pdf) }).promise).getPage(1);
+  const { items } = await page.getTextContent();
+  const texts = items.flatMap((item) => ('str' in item && item.width > 0 ? [item] : []));
+  const rows = Map.groupBy(texts, (item) => Math.round(item.transform[5]));
+  const lines = [...rows.values()].map((row) => {
+    const last = row.at(-1)!;
+    return [row.map((item) => item.str).join(''), (row[0].transform[4] + last.transform[4] + last.width) / 2] as const;
+  });
+  return { width: page.view[2], lines: new Map(lines) };
 }
 
 /** Every run of text with Thai in it that the document of the note holds. */
