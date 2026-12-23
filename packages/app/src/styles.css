@@ -320,7 +320,8 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
 .ex-file { overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; text-align: center; color: var(--ink-2); }
 .ex-sheet-head, .ex-bottom-bar { display: none; }
 .ex-preview { min-height: 100vh; padding: calc(var(--bar-h) + 24px) 32px 64px; background: var(--desk); }
-.ex-status { display: flex; align-items: center; gap: 10px; max-width: 640px; margin: 0 auto 16px; font-size: var(--fs-caption); color: var(--ink-2); }
+/* for screen readers alone */
+.spoken { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* paper is white in both themes */
 .ex-page { max-width: 640px; margin: 0 auto; background: #FFFFFF; box-shadow: 0 0 0 1px var(--rule), var(--shadow); transition: opacity .15s; }
 .ex-page + .ex-page { margin-top: 24px; }

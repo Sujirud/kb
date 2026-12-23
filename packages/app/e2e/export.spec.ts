@@ -98,8 +98,9 @@ test('a note exports to the same pages in Chromium and WebKit, with every Thai t
 
 /** Downloads the file once the preview is ready, and reads the text of its pages, which are as many as the preview shows. */
 async function download(page: Page): Promise<string[]> {
-  await expect(page.getByText('พรีวิวตรงกับไฟล์')).toBeVisible({ timeout: 15_000 });
-  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'ดาวน์โหลด PDF' }).click()]);
+  const button = page.getByRole('button', { name: 'ดาวน์โหลด PDF' });
+  await expect(button).toBeEnabled({ timeout: 15_000 });
+  const [file] = await Promise.all([page.waitForEvent('download'), button.click()]);
   expect(file.suggestedFilename()).toBe('paper.pdf');
   const pages = await readPages(await readFile(await file.path()));
   await expect(page.getByRole('img', { name: /^หน้า/ })).toHaveCount(pages.length);

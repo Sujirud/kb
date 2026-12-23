@@ -176,9 +176,8 @@ function Choices({ note, notes, format, exporter, progress, ready }: ChoicesProp
           <div className="ex-message"><Failure note={note} title={`สร้าง ${label} ไม่สำเร็จ`} error={made.error} retry={retry} /></div>
         ) : (
           <>
-            <p className="ex-status" role="status">
-              {updating ? <><span className="spin" />กำลังอัปเดตพรีวิว…</> : `พรีวิวตรงกับไฟล์ที่จะดาวน์โหลด · ${made.preview.pages.length} หน้า`}
-            </p>
+            {/* The pages dim while a choice takes effect; this says so to readers who do not see them. */}
+            <p className="spoken" role="status">{updating ? 'กำลังอัปเดตพรีวิว' : `พรีวิวพร้อมแล้ว ${made.preview.pages.length} หน้า`}</p>
             {made.preview.pages.map((page, i) => <Page key={i} page={page} updating={updating} label={`หน้า ${i + 1} จาก ${made.preview.pages.length}`} />)}
           </>
         )}
