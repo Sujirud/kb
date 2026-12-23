@@ -39,6 +39,11 @@ kbd { font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--ru
 .btn-primary { background: var(--pen); border-color: var(--pen); color: var(--on-pen); }
 @media (hover: hover) { .btn-primary:hover { background: var(--pen-hover); border-color: var(--pen-hover); } }
 .btn-primary:active { background: var(--pen-hover); border-color: var(--pen-hover); }
+/* for what a reader seldom needs: smaller, or a faint fill across its place, with nothing raised */
+.btn-small { min-height: 32px; padding: 0 12px; border-radius: var(--r-sm); font-size: var(--fs-caption); color: var(--ink-2); }
+.btn-soft { border-color: transparent; background-color: var(--hover); font-size: var(--fs-caption); color: var(--ink-2); }
+.btn-soft svg { width: 16px; height: 16px; flex: none; }
+@media (hover: hover) { .btn-small:hover, .btn-soft:hover { color: var(--ink); } .btn-soft:hover { border-color: transparent; } }
 /* aria-disabled keeps a button that has just become unavailable focused, as at the end of a range */
 .btn:disabled, .btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; transform: none; background-image: none; }
 @media (hover: hover) { .btn:disabled:hover, .btn[aria-disabled="true"]:hover { border-color: var(--rule-2); } .btn-primary:disabled:hover { background: var(--pen); border-color: var(--pen); } }
@@ -312,8 +317,8 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
 .bar-title { flex: none; margin: 0 0 0 4px; padding-left: 14px; border-left: 1px solid var(--rule-2); font-size: var(--fs-small); font-weight: 600; line-height: 1.6; }
 .export { display: grid; grid-template-columns: 360px minmax(0, 1fr); }
 .ex-panel { position: sticky; top: var(--bar-h); display: flex; flex-direction: column; height: calc(100vh - var(--bar-h)); margin-top: var(--bar-h); border-right: 1px solid var(--rule); background: var(--paper); }
-.ex-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 24px 32px; }
-.ex-reset { margin: 24px 0 0 -10px; }
+.ex-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 24px 32px; }
+.ex-reset { width: 100%; margin-top: 28px; }
 .ex-actions { display: grid; gap: 8px; padding: 16px 24px 20px; border-top: 1px solid var(--rule); }
 :is(.ex-actions, .ex-bottom-bar) .btn { min-height: 48px; font-size: 16px; }
 :is(.ex-actions, .ex-bottom-bar) .btn svg { width: 18px; height: 18px; flex: none; }
@@ -339,11 +344,14 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
 /* options, in groups */
 .group { min-width: 0; margin: 0; padding: 0; border: 0; }
 .group + .group { margin-top: 28px; }
-.group > legend { margin-bottom: 10px; padding: 0; }
-.group-tools { display: flex; gap: 4px; margin: -4px 0 4px -10px; }
+/* the label in the middle of a line that spans the group */
+.group > legend { display: flex; align-items: center; gap: 12px; width: 100%; margin-bottom: 12px; padding: 0; }
+/* a border, since browsers round the height of a box by where it sits, which makes lines of unequal weight */
+.group > legend::before, .group > legend::after { content: ""; flex: 1; border-top: 1.5px solid var(--rule-2); }
+.group-tools { display: flex; gap: 8px; margin-bottom: 8px; }
 .row { display: grid; gap: 6px; }
 .row + .row { margin-top: 14px; }
-.row-inline { display: flex; align-items: center; justify-content: space-between; }
+.row .stepper { justify-self: start; }
 .row-label { font-size: var(--fs-caption); color: var(--ink-2); }
 /* choices side by side: the picked one is raised as a card */
 .seg { display: flex; gap: 3px; padding: 3px; border: 1px solid var(--rule); border-radius: var(--r); background: var(--well); }

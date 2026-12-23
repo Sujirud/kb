@@ -87,7 +87,7 @@ function Choice({ label, values, options, value, onChange }: Label & { options: 
 function Amount({ label, unit, min, max, value, onChange }: Label & { min: number; max: number; value: number; onChange: (value: number) => void }) {
   const id = useId();
   return (
-    <div className="row row-inline">
+    <div className="row">
       <span className="row-label" id={id}>{label}</span>
       <Stepper labelledBy={id} value={unit === undefined ? String(value) : `${value} ${unit}`} canDecrease={value > min} canIncrease={value < max} onStep={(by) => onChange(value + by)} decreaseLabel={`ลด${label}`} increaseLabel={`เพิ่ม${label}`} />
     </div>

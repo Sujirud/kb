@@ -29,7 +29,7 @@ export const ArrowLeftIcon = () => (
   <svg viewBox="0 0 24 24" {...stroke} aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
 );
 export const MoreIcon = () => (
-  <svg viewBox="0 0 24 24" {...stroke} strokeWidth={2.6} aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg>
+  <svg viewBox="0 0 24 24" {...stroke} strokeWidth={4} aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg>
 );
 export const DownloadIcon = () => (
   <svg viewBox="0 0 24 24" {...stroke} aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
@@ -39,6 +39,9 @@ export const FileIcon = () => (
 );
 export const BackIcon = () => (
   <svg viewBox="0 0 24 24" {...stroke} aria-hidden="true"><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
+);
+export const ResetIcon = () => (
+  <svg viewBox="0 0 24 24" {...stroke} aria-hidden="true"><path d="M4 4v5h5M4.6 9A8.5 8.5 0 1 1 3.5 13" /></svg>
 );
 export const ErrorIcon = () => (
   <svg viewBox="0 0 24 24" {...stroke} aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5h.01" /></svg>

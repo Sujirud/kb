@@ -5,7 +5,7 @@ import { ErrorBox } from './error-box.tsx';
 import { assemble, publicUrl } from './export.ts';
 import type { Exporter, Preview, PreviewPage, Progress } from './exporters/exporter.ts';
 import { FORMATS } from './exporters/index.ts';
-import { ArrowLeftIcon, CloseIcon, DownloadIcon, SettingsIcon } from './icons.tsx';
+import { ArrowLeftIcon, CloseIcon, DownloadIcon, ResetIcon, SettingsIcon } from './icons.tsx';
 import { Check, Group, OptionGroup } from './options-form.tsx';
 import { useMedia, usePref } from './prefs.ts';
 import { followLink, noteHref } from './router.ts';
@@ -149,7 +149,7 @@ function Choices({ note, notes, format, exporter, progress, ready }: ChoicesProp
           <Sections note={note} omitted={sections} onChange={setSections} />
           <Components note={note} omitted={omit} onChange={setOmit} />
           {rest}
-          <button className="text-btn ex-reset" type="button" onClick={reset}>คืนค่าเริ่มต้น</button>
+          <button className="btn btn-soft ex-reset" type="button" onClick={reset}><ResetIcon />คืนค่าเริ่มต้น</button>
         </div>
         <div className="ex-actions">
           {downloadButton}
@@ -244,8 +244,8 @@ function Sections({ note, omitted, onChange }: { note: Note; omitted: string[]; 
   return (
     <Group label="หัวข้อที่จะรวม">
       <div className="group-tools">
-        <button className="text-btn" type="button" onClick={() => onChange([])}>เลือกทั้งหมด</button>
-        <button className="text-btn" type="button" onClick={() => onChange(sections.map(({ id }) => id))}>ไม่เลือกเลย</button>
+        <button className="btn btn-small" type="button" onClick={() => onChange([])}>เลือกทั้งหมด</button>
+        <button className="btn btn-small" type="button" onClick={() => onChange(sections.map(({ id }) => id))}>ไม่เลือกเลย</button>
       </div>
       {sections.map(({ id, text }) => (
         <Check key={id} label={text} checked={!omitted.includes(id)} onChange={(included) => onChange(toggled(omitted, id, !included))} />
