@@ -37,16 +37,22 @@
 // Code shows as it is typed, so no two characters join into one.
 #show raw: set text(font: ("JetBrains Mono", "Bai Jamjuree"), ligatures: false, features: (calt: 0))
 #set raw(theme: none)
-#set highlight(extent: 0.2em)
+// Typst marks each piece of code apart, such as the Thai in it, which is of another font, and the parts of a broken word.
+// A mark lies over the piece before it, so each reaches out to the right, and only that of the first letter to the left.
 #show raw.where(block: false): it => {
-  // The parts of a broken word are marked apart, so a mark wider than its part would cover the end of the one before.
-  set highlight(extent: 0pt) if it.text.contains(long-word)
-  highlight(
-    fill: rgb("#F3EFE6"), radius: 2pt,
+  let paint = rgb("#F3EFE6")
+  let end = 0.4em + paint
+  // As tall as the letters of the font for code, in Thai too.
+  let mark = highlight.with(fill: paint, extent: 0pt, top-edge: 1.02em, bottom-edge: -0.3em)
+  let code = it.lines.map(line => line.text).join(" ", default: "")
+  let first = code.clusters().first(default: "")
+  context {
     // Typst makes code 0.8 of the text around it. Its line is as tall as that text's, so that a line of only code sits
     // where a line of text would.
-    context text(size: 1.05em, top-edge: text.top-edge / (0.8 * 1.05), bottom-edge: text.bottom-edge / (0.8 * 1.05), it),
-  )
+    set text(size: 1.05em, top-edge: text.top-edge / (0.8 * 1.05), bottom-edge: text.bottom-edge / (0.8 * 1.05))
+    mark(stroke: (left: end, right: end), radius: 2pt, first)
+    mark(stroke: (right: end), radius: (right: 2pt), code.slice(first.len()))
+  }
 }
 #show raw.where(block: true): it => block(
   width: 100%, fill: rgb("#F6F3EC"), stroke: rule, radius: 5pt, inset: (x: 12pt, y: 8pt),
@@ -142,19 +148,24 @@
 // An answer to a question, with its mark in the middle of its first line.
 #let option(mark, body) = block(above: 0.35em, grid(columns: (1.6em, 1fr), block(height: body-line * 1em, align(horizon, mark)), body))
 
-// What a cell of a table holds, where a word wider than the cell, such as the name of a setting, breaks after its
-// punctuation, and where that is not enough, after any letter.
-#let fitted(body) = layout(room => {
+// A word that Typst breaks nowhere but after a hyphen or a slash, such as the name of a setting.
+#let word = regex("[!-~]+")
+#let words(items) = items.map(it => {
+  if it.type == "text" { it.text.matches(word).map(found => strong(found.text)) }
+  else if it.type == "code" { it.text.matches(word).map(found => raw(found.text)) }
+  else if it.type != "footnote" { words(it.at("children", default: ())) }
+}).flatten()
+
+// What a cell of a table holds. A word wider than the cell breaks after its punctuation, and where that is not enough,
+// after any letter.
+#let fitted(items) = layout(room => {
   let wide(it) = measure(it).width > room.width
-  show raw: it => context {
-    set highlight(extent: 0pt) if wide(it)
-    it
-  }
-  show regex("[!-~]+"): it => context if wide(it) {
+  if not words(items).any(wide) { return inline(items) }
+  show word: it => context if wide(it) {
     let parts = it.text.matches(regex("[A-Za-z0-9]+[^A-Za-z0-9]*|[^A-Za-z0-9]+")).map(part => part.text)
     parts.map(part => if wide(part) { part.clusters() } else { part }).flatten().join(seam)
   } else { it }
-  body
+  inline(items)
 })
 
 #let small-table(..args) = {
@@ -167,19 +178,18 @@
 
 // As wide as the page, with the room left over shared out by what each column holds, as browsers do.
 #let data-table(head, rows, align) = together(layout(page => {
-  let cells = (head, ..rows).map(row => row.map(inline))
-  let count = calc.max(..cells.map(row => row.len()))
-  let cells = cells.map(row => row + (none,) * (count - row.len()))
-  let made(cells, columns) = small-table(
+  let count = calc.max(head.len(), ..rows.map(row => row.len()))
+  let rows = (head, ..rows).map(row => row + ((),) * (count - row.len()))
+  let made(columns, cell) = small-table(
     columns: columns,
     align: align.map(side => (left: left, center: center, right: right).at(if side == none { "left" } else { side })) + (left,) * (count - align.len()),
     // The head shows again on each page the table goes on to, unless that would number its footnotes again.
-    table.header(repeat: not head.any(noted), ..cells.first()),
-    ..cells.slice(1).flatten(),
+    table.header(repeat: not head.any(noted), ..rows.first().map(cell)),
+    ..rows.slice(1).map(row => row.map(cell)).flatten(),
   )
   let natural = (auto,) * count
-  if measure(made(cells, natural)).width > page.width { return made(cells.map(row => row.map(fitted)), natural) }
-  made(cells, range(count).map(i => measure(small-table(columns: 1, ..cells.map(row => row.at(i)))).width / 1pt * 1fr))
+  if measure(made(natural, inline)).width > page.width { return made(natural, fitted) }
+  made(range(count).map(i => measure(small-table(columns: 1, ..rows.map(row => inline(row.at(i))))).width / 1pt * 1fr), inline)
 }))
 
 // A picture is as large beside the text as on the page, and shrinks to fit the paper, below a heading. A drawing sits
@@ -242,7 +252,7 @@
     together(small-table(
       columns: (40%, 1fr),
       table.header([ด้านหน้า], [ด้านหลัง]),
-      ..b.cards.map(card => (fitted(inline(card.front)), fitted(inline(card.back)))).flatten(),
+      ..b.cards.map(card => (fitted(card.front), fitted(card.back))).flatten(),
     ))
   }
   else if b.type == "rule" { block(above: 2em, below: 2em, line(length: 100%, stroke: (paint: rule.paint, thickness: 1pt, dash: "dashed"))) }
