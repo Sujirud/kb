@@ -116,7 +116,8 @@ test('a note exports to the same pages from Chromium on a computer and WebKit on
 
 test('the labels of a diagram stand in the middle of their shapes and read as on the page', async ({ page }) => {
   await page.goto(`${site.url}drawings/?export=pdf`);
-  const { width, lines } = await firstPage(await save(page));
+  const [{ width, texts }] = await pagesOf(await save(page));
+  const lines = linesOf(texts);
   // In a column of shapes in the middle of the page, so is every label.
   const labels = ['คลังน้ำแข็ง', 'ใบสั่งซื้อ', 'ป้าย "น้ำ แข็ง" ที่ #1'];
   expect(labels.map((label) => lines.get(label)?.middle)).toEqual(labels.map(() => expect.closeTo(width / 2, 0)));
@@ -127,7 +128,8 @@ test('the labels of a diagram stand in the middle of their shapes and read as on
 
 test('a picture prints as large as on the page whatever its file is, and one that cannot be shown takes nothing else with it', async ({ page }) => {
   await page.goto(`${site.url}pictures/?export=pdf`);
-  const { width, lines } = await firstPage(await save(page));
+  const [{ width, texts }] = await pagesOf(await save(page));
+  const lines = linesOf(texts);
   const down = (from: string, to: string) => lines.get(from)!.y - lines.get(to)!.y;
   const [plain, sharp, modern, wide] = [
     down('รูปธรรมดา', 'รูปเดียวกันที่บอกความละเอียดไว้สูงกว่า'),
@@ -140,17 +142,34 @@ test('a picture prints as large as on the page whatever its file is, and one tha
   // tenth as tall as it is wide, which is all of the page between its margins of 20 millimetres.
   expect(wide - plain).toBeCloseTo((width - (40 / 25.4) * 72) / 10 - (40 / 18) * 11, 1);
 
-  const texts = [...lines.keys()].join('\n');
-  expect(texts).toContain('คำบรรยายแทนรูปที่เปิดไม่ได้');
-  expect(texts).toMatch(/น้ำเย็น\s*จัด/);
-  expect(texts).toContain('องค์ประกอบ widget แสดงไม่ได้');
-  expect(texts).toContain('ภาพที่เสีย');
-  expect(texts).not.toContain('ห้ามเห็นคำนี้');
+  const all = [...lines.keys()].join('\n');
+  expect(all).toContain('คำบรรยายแทนรูปที่เปิดไม่ได้');
+  expect(all).toMatch(/น้ำเย็น\s*จัด/);
+  expect(all).toContain('องค์ประกอบ widget แสดงไม่ได้');
+  expect(all).toContain('ภาพที่เสีย');
+  expect(all).not.toContain('ห้ามเห็นคำนี้');
+});
+
+test('on a small page, long names stay in their cells of a table, and the title and the address on the line of the header', async ({ page }) => {
+  const small = { paper: { paper: 'a5', size: 14 }, edges: { title: true, source: true } };
+  await page.addInitScript((choices) => localStorage.setItem('kb-export-pdf', choices), JSON.stringify(small));
+  await page.goto(`${site.url}names-too-long-for-the-room-they-have/?export=pdf`);
+  const pages = await pagesOf(await save(page));
+  for (const { width, height, texts } of pages) {
+    const seen = texts.filter((text) => text.width > 0);
+    const covered = seen.flatMap((a) => seen.filter((b) => a !== b && Math.abs(a.y - b.y) < 6 && a.x <= b.x && a.x + a.width > b.x + 0.5));
+    expect(covered).toEqual([]);
+    expect(seen.filter((text) => text.x < 0 || text.x + text.width > width || text.y < 0 || text.y > height - 14)).toEqual([]);
+    expect([...linesOf(texts).keys()][0]).toMatch(/^ชื่อที่ยาว[^…]*…[^…]*names-too-long[^…]*…$/);
+  }
+  const all = textsOf(pages).join('').replace(/\s/g, '');
+  const names = ['net.ipv4.tcp_max_syn_backlog', 'net.netfilter.nf_conntrack_max', 'net.ipv4.tcp_syn_retries', 'net.core.somaxconn_default', 'nf_conntrack_tcp_timeout_established'];
+  expect(names.filter((name) => !all.includes(name))).toEqual([]);
 });
 
 /** Downloads the file, and reads the text of its pages, which are as many as the preview shows. */
 async function download(page: Page): Promise<string[]> {
-  const pages = await readPages(await save(page));
+  const pages = textsOf(await pagesOf(await save(page)));
   await expect(page.getByRole('img', { name: /^หน้า/ })).toHaveCount(pages.length);
   return pages;
 }
@@ -164,29 +183,39 @@ async function save(page: Page): Promise<Buffer> {
   return readFile(await file.path());
 }
 
-/** The text of each page as pdf.js, the reader in Firefox, copies it. */
-async function readPages(pdf: Buffer): Promise<string[]> {
+/** Text as pdf.js, the reader in Firefox, copies it, with where it is in points from the left of the page and from its bottom. */
+interface Written {
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+}
+
+/** Each page of a PDF: its size, and its text in the order it is copied. */
+async function pagesOf(pdf: Buffer): Promise<{ width: number; height: number; texts: Written[] }[]> {
   const document = await getDocument({ data: new Uint8Array(pdf) }).promise;
   const pages = [];
   for (let n = 1; n <= document.numPages; n++) {
-    const { items } = await (await document.getPage(n)).getTextContent();
-    pages.push(items.map((item) => ('str' in item ? `${item.str}${item.hasEOL ? '\n' : ''}` : '')).join(''));
+    const page = await document.getPage(n);
+    const { items } = await page.getTextContent();
+    const texts = items.flatMap((item) =>
+      'str' in item ? [{ text: `${item.str}${item.hasEOL ? '\n' : ''}`, x: item.transform[4], y: item.transform[5], width: item.width }] : [],
+    );
+    pages.push({ width: page.view[2], height: page.view[3], texts });
   }
   return pages;
 }
 
-/** The width of the first page, and what is written along each line across it with its middle and its height above the bottom, in points. */
-async function firstPage(pdf: Buffer): Promise<{ width: number; lines: Map<string, { middle: number; y: number }> }> {
-  const page = await (await getDocument({ data: new Uint8Array(pdf) }).promise).getPage(1);
-  const { items } = await page.getTextContent();
-  const texts = items.flatMap((item) => ('str' in item && item.width > 0 ? [item] : []));
-  const rows = Map.groupBy(texts, (item) => Math.round(item.transform[5]));
+const textsOf = (pages: { texts: Written[] }[]) => pages.map(({ texts }) => texts.map(({ text }) => text).join(''));
+
+/** What is written along each line across a page, with the middle and the height of that. */
+function linesOf(texts: Written[]): Map<string, { middle: number; y: number }> {
+  const rows = Map.groupBy(texts.filter(({ width }) => width > 0), ({ y }) => Math.round(y));
   const lines = [...rows.values()].map((row) => {
-    const last = row.at(-1)!;
-    const middle = (row[0].transform[4] + last.transform[4] + last.width) / 2;
-    return [row.map((item) => item.str).join(''), { middle, y: row[0].transform[5] }] as const;
+    const [first, last] = [row[0], row.at(-1)!];
+    return [row.map(({ text }) => text).join('').trim(), { middle: (first.x + last.x + last.width) / 2, y: first.y }] as const;
   });
-  return { width: page.view[2], lines: new Map(lines) };
+  return new Map(lines);
 }
 
 /** Every run of text with Thai in it that the document of the note holds. */

@@ -31,17 +31,23 @@
 
 // A word too long for the narrowest page, such as a URL.
 #let long-word = regex("[!-~]{40,}")
+// Stands between the parts of a word that may break there.
+#let seam = box(width: 0pt)
 
 // Code shows as it is typed, so no two characters join into one.
 #show raw: set text(font: ("JetBrains Mono", "Bai Jamjuree"), ligatures: false, features: (calt: 0))
 #set raw(theme: none)
-#show raw.where(block: false): it => highlight(
-  // The parts of a long word are marked apart, so a mark wider than its part would cover the end of the one before.
-  fill: rgb("#F3EFE6"), radius: 2pt, extent: if it.text.contains(long-word) { 0pt } else { 0.2em },
-  // Typst makes code 0.8 of the text around it. Its line is as tall as that text's, so that a line of only code sits
-  // where a line of text would.
-  context text(size: 1.05em, top-edge: text.top-edge / (0.8 * 1.05), bottom-edge: text.bottom-edge / (0.8 * 1.05), it),
-)
+#set highlight(extent: 0.2em)
+#show raw.where(block: false): it => {
+  // The parts of a broken word are marked apart, so a mark wider than its part would cover the end of the one before.
+  set highlight(extent: 0pt) if it.text.contains(long-word)
+  highlight(
+    fill: rgb("#F3EFE6"), radius: 2pt,
+    // Typst makes code 0.8 of the text around it. Its line is as tall as that text's, so that a line of only code sits
+    // where a line of text would.
+    context text(size: 1.05em, top-edge: text.top-edge / (0.8 * 1.05), bottom-edge: text.bottom-edge / (0.8 * 1.05), it),
+  )
+}
 #show raw.where(block: true): it => block(
   width: 100%, fill: rgb("#F6F3EC"), stroke: rule, radius: 5pt, inset: (x: 12pt, y: 8pt),
   text(size: sized(9), ..lines(1.6), it),
@@ -68,6 +74,14 @@
 
 #let headed = opt.title or opt.source
 
+// Text on one line, cut short where the room for it ends.
+#let shortened(it, room) = {
+  if measure(it).width <= room { return it }
+  let letters = it.clusters()
+  while letters.len() > 0 and measure(letters.join() + "…").width > room { let _ = letters.pop() }
+  letters.join() + "…"
+}
+
 // The header and footer keep their size, and so their distance from the edges of the paper, whatever the text's.
 #set page(
   paper: opt.paper,
@@ -77,11 +91,17 @@
   footer-descent: 40%,
   header: if headed {
     set text(size: 8pt, fill: ink-2, ..lines(1.4))
-    grid(
-      columns: (1fr, auto), column-gutter: 2em,
-      if opt.title { doc.title },
-      if opt.source { link(opt.url, opt.url.replace(regex("^https?://"), "")) },
-    )
+    // On one line, since a second would come near the edge of the paper. The title gives way first, as the first page
+    // has it whole, but keeps a part of the line that tells the note.
+    layout(page => {
+      let gap = 16pt
+      let title = if opt.title { doc.title } else { "" }
+      let source = if opt.source { opt.url.replace(regex("^https?://"), "") } else { "" }
+      let source = shortened(source, calc.max(0.7 * page.width, page.width - gap - measure(title).width))
+      shortened(title, page.width - gap - measure(source).width)
+      h(1fr)
+      link(opt.url, source)
+    })
     v(0.6em, weak: true)
     line(length: 100%, stroke: rule)
   },
@@ -122,6 +142,21 @@
 // An answer to a question, with its mark in the middle of its first line.
 #let option(mark, body) = block(above: 0.35em, grid(columns: (1.6em, 1fr), block(height: body-line * 1em, align(horizon, mark)), body))
 
+// What a cell of a table holds, where a word wider than the cell, such as the name of a setting, breaks after its
+// punctuation, and where that is not enough, after any letter.
+#let fitted(body) = layout(room => {
+  let wide(it) = measure(it).width > room.width
+  show raw: it => context {
+    set highlight(extent: 0pt) if wide(it)
+    it
+  }
+  show regex("[!-~]+"): it => context if wide(it) {
+    let parts = it.text.matches(regex("[A-Za-z0-9]+[^A-Za-z0-9]*|[^A-Za-z0-9]+")).map(part => part.text)
+    parts.map(part => if wide(part) { part.clusters() } else { part }).flatten().join(seam)
+  } else { it }
+  body
+})
+
 #let small-table(..args) = {
   set text(size: sized(10))
   show table.cell.where(y: 0): set text(fill: ink-2, weight: 600)
@@ -135,16 +170,16 @@
   let cells = (head, ..rows).map(row => row.map(inline))
   let count = calc.max(..cells.map(row => row.len()))
   let cells = cells.map(row => row + (none,) * (count - row.len()))
-  let made(columns) = small-table(
+  let made(cells, columns) = small-table(
     columns: columns,
     align: align.map(side => (left: left, center: center, right: right).at(if side == none { "left" } else { side })) + (left,) * (count - align.len()),
     // The head shows again on each page the table goes on to, unless that would number its footnotes again.
     table.header(repeat: not head.any(noted), ..cells.first()),
     ..cells.slice(1).flatten(),
   )
-  let natural = made((auto,) * count)
-  if measure(natural).width > page.width { return natural }
-  made(range(count).map(i => measure(small-table(columns: 1, ..cells.map(row => row.at(i)))).width / 1pt * 1fr))
+  let natural = (auto,) * count
+  if measure(made(cells, natural)).width > page.width { return made(cells.map(row => row.map(fitted)), natural) }
+  made(cells, range(count).map(i => measure(small-table(columns: 1, ..cells.map(row => row.at(i)))).width / 1pt * 1fr))
 }))
 
 // A picture is as large beside the text as on the page, and shrinks to fit the paper, below a heading. A drawing sits
@@ -207,7 +242,7 @@
     together(small-table(
       columns: (40%, 1fr),
       table.header([ด้านหน้า], [ด้านหลัง]),
-      ..b.cards.map(card => (inline(card.front), inline(card.back))).flatten(),
+      ..b.cards.map(card => (fitted(inline(card.front)), fitted(inline(card.back)))).flatten(),
     ))
   }
   else if b.type == "rule" { block(above: 2em, below: 2em, line(length: 100%, stroke: (paint: rule.paint, thickness: 1pt, dash: "dashed"))) }
@@ -223,7 +258,7 @@
 #{
   // A long word breaks after every few letters, as a box between them lets it. Fewer would make the PDF large, since
   // each part of a link is a link of its own.
-  show long-word: it => it.text.matches(regex(".{1,8}")).map(part => part.text).join(box(width: 0pt))
+  show long-word: it => it.text.matches(regex(".{1,8}")).map(part => part.text).join(seam)
   blocks(doc.blocks)
 
   if doc.answers.len() > 0 {
