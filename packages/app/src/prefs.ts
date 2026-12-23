@@ -1,33 +1,16 @@
 import type { z } from '@kb/core';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
-/** A layout choice that React applies itself, kept across visits in localStorage when the browser allows it. */
-export function usePref(key: string): [boolean, (value: boolean) => void] {
-  const [value, setValue] = useState(() => {
-    try {
-      return localStorage.getItem(key) === 'true';
-    } catch {
-      return false;
-    }
-  });
-  const set = (next: boolean) => {
-    setValue(next);
-    try {
-      localStorage.setItem(key, String(next));
-    } catch {
-      // The choice then lasts until the page closes.
-    }
-  };
-  return [value, set];
-}
-
-/** Choices kept across visits as JSON; ones that no longer fit the schema give way to its defaults, which `{}` gives. */
-export function useChoices<S extends z.ZodType>(key: string, schema: S): [z.output<S>, (value: z.output<S>) => void] {
+/**
+ * A choice that React applies itself, kept across visits in localStorage when the browser allows it. One that does not
+ * fit the schema gives way to the fallback.
+ */
+export function usePref<S extends z.ZodType>(key: string, schema: S, fallback: z.input<S>): [z.output<S>, (value: z.output<S>) => void] {
   const [value, setValue] = useState<z.output<S>>(() => {
     try {
-      return schema.parse(JSON.parse(localStorage.getItem(key) ?? '{}'));
+      return schema.parse(JSON.parse(localStorage.getItem(key) ?? 'null'));
     } catch {
-      return schema.parse({});
+      return schema.parse(fallback);
     }
   });
   const set = (next: z.output<S>) => {
@@ -35,7 +18,7 @@ export function useChoices<S extends z.ZodType>(key: string, schema: S): [z.outp
     try {
       localStorage.setItem(key, JSON.stringify(next));
     } catch {
-      // The choices then last until the page closes.
+      // The choice then lasts until the page closes.
     }
   };
   return [value, set];

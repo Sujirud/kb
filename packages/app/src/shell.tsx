@@ -1,4 +1,4 @@
-import { titleOf, type NoteSummary } from '@kb/core';
+import { titleOf, z, type NoteSummary } from '@kb/core';
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { ChevronIcon, CloseIcon, MenuIcon, MoonIcon, SearchIcon, SidebarIcon, SunIcon } from './icons.tsx';
@@ -36,7 +36,7 @@ export function BarTools({ end = false, children }: { end?: boolean; children: R
  */
 export function Shell({ tree, current, home, children }: ShellProps) {
   const narrow = useMedia(NARROW);
-  const [hidden, setHidden] = usePref('kb-sidebar-hidden');
+  const [hidden, setHidden] = usePref('kb-sidebar-hidden', z.boolean(), false);
   const { open: drawerOpen, setOpen: setDrawerOpen, close: closeDrawer, opener: barButton, closer: sidebarButton } = useSheet();
   const [tools, setTools] = useState<HTMLElement | null>(null);
   const [end, setEnd] = useState<HTMLElement | null>(null);

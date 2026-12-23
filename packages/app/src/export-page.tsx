@@ -7,7 +7,7 @@ import type { Exporter, Preview, PreviewPage, Progress } from './exporters/expor
 import { FORMATS } from './exporters/index.ts';
 import { ArrowLeftIcon, CloseIcon, DownloadIcon, SettingsIcon } from './icons.tsx';
 import { Check, Group, OptionGroup } from './options-form.tsx';
-import { useChoices, useMedia } from './prefs.ts';
+import { useMedia, usePref } from './prefs.ts';
 import { followLink, noteHref } from './router.ts';
 import { useSheet } from './sheet.ts';
 import { SkipLink, ThemeButton } from './shell.tsx';
@@ -103,8 +103,8 @@ interface ChoicesProps {
 function Choices({ note, notes, format, exporter, progress, ready }: ChoicesProps) {
   const { label } = FORMATS[format];
   const [sections, setSections] = useState<string[]>([]);
-  const [omit, setOmit] = useChoices('kb-export', omitted);
-  const [options, setOptions] = useChoices(`kb-export-${format}`, exporter.options);
+  const [omit, setOmit] = usePref('kb-export', omitted, {});
+  const [options, setOptions] = usePref(`kb-export-${format}`, exporter.options, {});
   const chosen = useMemo(() => ({ sections, ...omit, options }), [sections, omit, options]);
   const { made, updating, retry } = useMade(note, notes, exporter, ready, chosen);
   const preview = made && 'preview' in made ? made.preview : undefined;
