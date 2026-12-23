@@ -69,6 +69,8 @@
 #let leads(url, body) = link(url, text(fill: blue, underline(stroke: 0.5pt, offset: 0.2em, body)))
 #let address = opt.url.replace(regex("^https?://"), "")
 
+#let headed = opt.title or opt.source
+
 // The header and footer keep their size, and so their distance from the edges of the paper, whatever the text's.
 #set page(
   paper: opt.paper,
@@ -76,7 +78,7 @@
   margin: (rest: margin, bottom: margin + 3mm),
   header-ascent: 22%,
   footer-descent: 40%,
-  header: if opt.title or opt.source {
+  header: if headed {
     set text(size: 8pt, fill: ink-2, ..lines(1.4))
     grid(
       columns: (1fr, auto), column-gutter: 2em,
@@ -227,8 +229,9 @@
   else if b.type == "rule" { block(above: 2em, below: 2em, line(length: 100%, stroke: (paint: rule.paint, thickness: 1pt, dash: "dashed"))) }
 }
 
-// Room under the header, which a block's own space above leaves out at the top of a page.
-#v(sized(8))
+// Room under the header, which a block's own space above leaves out at the top of a page. With no header, the capitals
+// of the title start at the margin: its line, 1.25 tall, has 0.275em above them.
+#v(if headed { sized(8) } else { -0.275 * sized(25) })
 #heading(level: 1, doc.title)
 #if doc.summary != "" { block(above: 0.6em, text(size: sized(13), fill: ink-2, doc.summary)) }
 #if doc.tags.len() > 0 { block(above: 0.8em, text(size: sized(8), fill: ink-2, doc.tags.map(tag => "#" + tag).join("  "))) }
