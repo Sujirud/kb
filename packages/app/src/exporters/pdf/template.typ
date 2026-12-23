@@ -180,14 +180,6 @@
   else if b.type == "table" { data-table(b.head, b.rows, b.align) }
   else if b.type == "code" { raw(b.text, block: true) }
   else if b.type == "image" { picture(b) }
-  else if b.type == "link" {
-    let code = image(read("/qr", encoding: none), format: (encoding: "luma8", width: opt.qr, height: opt.qr), scaling: "pixelated", width: 23mm)
-    block(breakable: false, grid(
-      columns: (auto, 1fr), column-gutter: 5mm, align: horizon,
-      code,
-      text(size: sized(9), fill: ink-2)[#b.label \ #leads(opt.url, address)],
-    ))
-  }
   else if b.type == "quote" {
     block(stroke: (left: 1.5pt + rule.paint), inset: (left: 1em), {
       set text(fill: ink-2)

@@ -1,5 +1,4 @@
 import { z, type Doc, type Inline } from '@kb/core';
-import { encode } from 'uqr';
 import { defineExporter, labels } from '../exporter.ts';
 import { preview } from './preview.ts';
 import template from './template.typ?raw';
@@ -29,16 +28,13 @@ export const pdf = defineExporter({
   load,
   preview,
   async render(doc, chosen, { files, noteUrl, date }) {
-    const url = noteUrl(doc.slug);
-    const qr = qrCode(url);
-    const around = { ...chosen.paper, ...chosen.edges, url, qr: qr.size, exported: thaiDate(date) };
+    const around = { ...chosen.paper, ...chosen.edges, url: noteUrl(doc.slug), exported: thaiDate(date) };
     const pdf = compile(
       template,
       new Map([
         // The note's text reaches the template only as data, so nothing in it can be read as Typst.
         ['/doc.json', text.encode(printable(doc, noteUrl))],
         ['/options.json', text.encode(JSON.stringify(around))],
-        ['/qr', qr.pixels],
         ...[...files].map(([name, bytes]) => [`/files/${name}`, bytes] as const),
       ]),
     );
@@ -54,7 +50,7 @@ function printable(doc: Doc<never>, noteUrl: (slug: string, id?: string) => stri
   const noted = new Set<string>();
   // The values come in the order of the text: the body, then the answers.
   return JSON.stringify(doc, (_, value: Inline | null) => {
-    if (value?.type === 'link' && 'href' in value) return { type: 'link', url: absolute(value.href, noteUrl(doc.slug)), children: value.children };
+    if (value?.type === 'link') return { type: 'link', url: absolute(value.href, noteUrl(doc.slug)), children: value.children };
     if (value?.type === 'note-link') return { type: 'link', url: noteUrl(value.slug, value.id), children: value.children };
     if (value?.type === 'footnote') {
       const { type, label, children } = value;
@@ -78,15 +74,4 @@ function absolute(href: string, url: string): string | null {
 function thaiDate(date: Date): string {
   const parts = new Intl.DateTimeFormat('th-TH-u-ca-buddhist-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }).formatToParts(date);
   return ['day', 'month', 'year'].map((type) => parts.find((part) => part.type === type)!.value).join(' ');
-}
-
-/** Enough pixels for each square of a QR code that a reader of PDFs which smooths pictures leaves it sharp. */
-const SQUARE = 8;
-
-/** The QR code of a URL as the brightness of each pixel, row by row; as a drawing of squares, it would show seams between them. */
-function qrCode(url: string): { size: number; pixels: Uint8Array } {
-  const { data, size: squares } = encode(url, { ecc: 'M', border: 0 });
-  const size = squares * SQUARE;
-  const at = (i: number) => Math.floor(i / SQUARE);
-  return { size, pixels: Uint8Array.from({ length: size * size }, (_, i) => (data[at(Math.floor(i / size))][at(i % size)] ? 0 : 255)) };
 }

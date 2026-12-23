@@ -44,11 +44,6 @@ export type DocBlock<D = Drawing> =
   | { type: 'table'; align: Align[]; head: Inline[][]; rows: Inline[][][] }
   | { type: 'code'; language?: string; text: string }
   | Image
-  /**
-   * A line that leads to the note's page on the public website, for what works only there, such as a widget; the
-   * label says what the reader finds there and comes before the address, which an exporter writes.
-   */
-  | { type: 'link'; label: string }
   | { type: 'quote'; blocks: DocBlock<D>[] }
   /** Content set apart from the text around it, such as a callout, in one of the tones a callout has. */
   | { type: 'box'; tone: 'note' | 'tip' | 'warning'; title?: Inline[]; blocks: DocBlock<D>[] }
@@ -142,7 +137,6 @@ const docBlock: z.ZodType<DocBlock> = z.lazy(() =>
     z.strictObject({ type: z.literal('code'), language: z.string().optional(), text: z.string() }),
     z.strictObject({ type: z.literal('image'), file: z.string(), alt: z.string(), textSize: z.number().positive().optional() }),
     z.strictObject({ type: z.literal('drawing'), node: z.custom<KbNode>((node) => typeof node === 'object' && node !== null) }),
-    z.strictObject({ type: z.literal('link'), label: z.string() }),
     z.strictObject({ type: z.literal('quote'), blocks: z.array(docBlock) }),
     z.strictObject({ type: z.literal('box'), tone: z.enum(['note', 'tip', 'warning']), title: z.array(inline).optional(), blocks: z.array(docBlock) }),
     z.strictObject({
