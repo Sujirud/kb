@@ -1,5 +1,8 @@
 import { defineComponent, idSchema, isTag, nodesSchema, someNode, strayParts, straySchema, z, type KbNode } from '@kb/core';
 
+/** What readers call them. */
+export const LABEL = 'แฟลชการ์ด';
+
 export interface Card {
   /** Missing only until kb fmt writes it, which kb check asks for. */
   id?: string;
@@ -66,10 +69,10 @@ export default defineComponent({
       .transform(({ cards }) => cards),
   },
   toDocument: ({ children }, context) => [
-    { type: 'cards', cards: children.map((card) => ({ front: context.inline(card.front), back: context.inline(card.back) })) },
+    { type: 'cards', label: LABEL, cards: children.map((card) => ({ front: context.inline(card.front), back: context.inline(card.back) })) },
   ],
   // Search finds a card by its front, and never by its back, which answers it.
   searchText: (cards) => cards.map((card) => card.front),
-  omittable: { label: 'แฟลชการ์ด' },
+  omittable: { label: LABEL },
   render: () => import('./Flashcards.tsx'),
 });

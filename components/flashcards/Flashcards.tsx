@@ -1,6 +1,6 @@
 import type { ViewProps } from '@kb/core';
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
-import type { Card } from './component.ts';
+import { LABEL, type Card } from './component.ts';
 import './flashcards.css';
 
 // The turned card goes by its id, so a card added before it while the note is open does not show its back; a card
@@ -32,9 +32,9 @@ export default function Flashcards({ data: { children: cards }, markdown }: View
   const [shown, hidden] = turned ? (['back', 'front'] as const) : (['front', 'back'] as const);
 
   return (
-    <section className="tray" aria-label="แฟลชการ์ด" onKeyDown={onKeyDown}>
+    <section className="tray" aria-label={LABEL} onKeyDown={onKeyDown}>
       <div className="tray-head">
-        <p className="kicker">แฟลชการ์ด</p>
+        <p className="kicker">{LABEL}</p>
         {count > 1 && <span className="tray-count">{at + 1} / {count}</span>}
       </div>
       <button type="button" className={`flashcard${turned ? ' is-turned' : ''}`} aria-pressed={turned} onClick={turn}>

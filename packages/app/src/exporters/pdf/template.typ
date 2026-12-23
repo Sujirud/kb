@@ -223,7 +223,7 @@
     })
   }
   else if b.type == "choices" {
-    kicker[แบบทดสอบ]
+    kicker(b.label)
     for q in b.questions {
       together(grid(columns: (2em, 1fr), text(weight: 700)[#q.number.], {
         set par(spacing: 0.4em)
@@ -238,7 +238,7 @@
     }
   }
   else if b.type == "cards" {
-    kicker[แฟลชการ์ด]
+    kicker(b.label)
     together(small-table(
       columns: (40%, 1fr),
       table.header([ด้านหน้า], [ด้านหลัง]),

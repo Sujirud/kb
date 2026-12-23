@@ -1,6 +1,6 @@
 import type { KbNode, ViewProps } from '@kb/core';
 import { useRef, useState, type ReactNode } from 'react';
-import type { Option, Question } from './component.ts';
+import { LABEL, type Option, type Question } from './component.ts';
 import './quiz.css';
 
 /** The options a reader chose in a question, and whether the answer shows; nothing is kept once the page closes. */
@@ -69,9 +69,9 @@ export default function Quiz({ data: { children: questions }, markdown }: ViewPr
   const right = answer.shown && isRight(question, answer);
 
   return (
-    <section className="quiz tray" aria-label="แบบทดสอบ">
+    <section className="quiz tray" aria-label={LABEL}>
       <div className="tray-head">
-        <p className="kicker">แบบทดสอบ</p>
+        <p className="kicker">{LABEL}</p>
         {count > 1 && <span className="tray-count">{at + 1} / {count}</span>}
       </div>
       {/* Moving to another question reads it out, as turning a card does. */}

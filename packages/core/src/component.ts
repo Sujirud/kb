@@ -20,8 +20,11 @@ export interface DocumentContext {
   inline(nodes: KbNode[]): Inline[];
   /** The place of the picture this use of the component draws in the browser, such as a diagram. */
   drawing(): DocBlock;
-  /** Questions to answer by choosing: the block shows them with a number each, and their answers go to the end of the document. */
-  choices(questions: AnsweredQuestion[]): DocBlock;
+  /**
+   * Questions to answer by choosing: the block shows them with a number each, under what readers call the component in
+   * Thai, and their answers go to the end of the document.
+   */
+  choices(label: string, questions: AnsweredQuestion[]): DocBlock;
 }
 
 /** The reader's theme, which a view that draws its own colours, such as a diagram, follows. */

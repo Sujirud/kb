@@ -1,5 +1,8 @@
 import { defineComponent, idSchema, isTag, nodesSchema, someNode, strayParts, straySchema, z, type KbNode, type Range } from '@kb/core';
 
+/** What readers call it. */
+export const LABEL = 'แบบทดสอบ';
+
 /** An answer to choose, from an item of the question's list; `correct` when it starts with [x]. */
 export interface Option {
   correct: boolean;
@@ -111,6 +114,7 @@ export default defineComponent({
   },
   toDocument: ({ children }, context) => [
     context.choices(
+      LABEL,
       children.map((question) => ({
         prompt: context.blocks(question.prompt),
         options: question.options.map((option) => ({ correct: option.correct, blocks: context.blocks(option.content) })),
@@ -121,6 +125,6 @@ export default defineComponent({
   // Search finds a quiz by its questions and options, without the marks of the right ones, and never by its
   // explanations, which give the answers away.
   searchText: (questions) => questions.flatMap((question) => [question.prompt, ...question.options.map((option) => option.content)]),
-  omittable: { label: 'แบบทดสอบ', answers: true },
+  omittable: { label: LABEL, answers: true },
   render: () => import('./Quiz.tsx'),
 });

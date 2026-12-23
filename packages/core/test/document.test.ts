@@ -39,6 +39,7 @@ const ask = defineComponent({
   childTags: { q: z.object({ right: z.string() }) },
   toDocument: ({ children }, context) => [
     context.choices(
+      'ถาม',
       children.filter((node) => isTag(node, 'q')).map((q) => ({
         prompt: context.blocks(q.children),
         options: ['a', 'b'].map((name) => ({ correct: String(q.attributes.right).includes(name), blocks: [paragraph(name)] })),
@@ -147,8 +148,8 @@ describe('buildDocument', () => {
     const body = `{% ask %}\n${question('b', 'หนึ่ง')}\n\n${question('ab', 'สอง')}\n{% /ask %}\n\n{% box %}\n{% ask %}\n${question('a', 'สาม')}\n{% /ask %}\n{% /box %}\n`;
     const { blocks, answers } = document(body);
     expect(blocks).toEqual([
-      { type: 'choices', questions: [asked(1, false, 'หนึ่ง'), asked(2, true, 'สอง')] },
-      { type: 'box', tone: 'note', blocks: [{ type: 'choices', questions: [asked(3, false, 'สาม')] }] },
+      { type: 'choices', label: 'ถาม', questions: [asked(1, false, 'หนึ่ง'), asked(2, true, 'สอง')] },
+      { type: 'box', tone: 'note', blocks: [{ type: 'choices', label: 'ถาม', questions: [asked(3, false, 'สาม')] }] },
     ]);
     expect(answers).toEqual([
       { number: 1, right: [[paragraph('b')]], explain: [paragraph('because b')] },
@@ -177,7 +178,7 @@ describe('buildDocument', () => {
       paragraph('นำ'),
       { type: 'heading', level: 2, id: 'ข', text: [text('ข')] },
       { type: 'paragraph', text: [text('บี'), { type: 'footnote', label: 'b', children: [text('เชิงอรรถบี')] }] },
-      { type: 'choices', questions: [asked(1, false, 'ของ ข')] },
+      { type: 'choices', label: 'ถาม', questions: [asked(1, false, 'ของ ข')] },
     ]);
     expect(answers.map(({ number, right }) => [number, right])).toEqual([[1, [[paragraph('b')]]]]);
   });
@@ -229,7 +230,7 @@ test('fillPictures puts pictures in place of the drawings and images of the body
     blocks: [
       { type: 'list', ordered: false, items: [[paragraph('one'), drawing('list')]] },
       { type: 'quote', blocks: [{ type: 'box', tone: 'tip', blocks: [drawing('box'), drawing('none')] }] },
-      { type: 'choices', questions: [{ number: 1, several: false, prompt: [drawing('prompt')], options: [[drawing('option')], [paragraph('b')]] }] },
+      { type: 'choices', label: 'ถาม', questions: [{ number: 1, several: false, prompt: [drawing('prompt')], options: [[drawing('option')], [paragraph('b')]] }] },
       { type: 'image', file: 'notes/a/cat.png', alt: 'cat' },
     ],
     answers: [{ number: 1, right: [[drawing('right')]], explain: [drawing('explain')] }],
@@ -247,7 +248,7 @@ test('fillPictures puts pictures in place of the drawings and images of the body
     blocks: [
       { type: 'list', ordered: false, items: [[paragraph('one'), picture('list')]] },
       { type: 'quote', blocks: [{ type: 'box', tone: 'tip', blocks: [picture('box')] }] },
-      { type: 'choices', questions: [{ number: 1, several: false, prompt: [picture('prompt')], options: [[picture('option')], [paragraph('b')]] }] },
+      { type: 'choices', label: 'ถาม', questions: [{ number: 1, several: false, prompt: [picture('prompt')], options: [[picture('option')], [paragraph('b')]] }] },
       picture('cat'),
     ],
     answers: [{ number: 1, right: [[picture('right')]], explain: [picture('explain')] }],

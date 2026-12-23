@@ -63,10 +63,10 @@ export type DocBlock<P = ImageFile | Drawing> =
   | { type: 'quote'; blocks: DocBlock<P>[] }
   /** Content set apart from the text around it, such as a callout, in one of the tones a callout has. */
   | { type: 'box'; tone: 'note' | 'tip' | 'warning'; title?: Inline[]; blocks: DocBlock<P>[] }
-  /** Questions to answer by choosing, such as a quiz. What answers them is in the document's `answers`, never here. */
-  | { type: 'choices'; questions: Choice<P>[] }
-  /** Cards to recall, such as flashcards, each with the text of its front and of its back. */
-  | { type: 'cards'; cards: { front: Inline[]; back: Inline[] }[] }
+  /** Questions to answer by choosing, under what readers call them, as a quiz. What answers them is in the document's `answers`, never here. */
+  | { type: 'choices'; label: string; questions: Choice<P>[] }
+  /** Cards to recall, under what readers call them, as flashcards, each with the text of its front and of its back. */
+  | { type: 'cards'; label: string; cards: { front: Inline[]; back: Inline[] }[] }
   | { type: 'rule' };
 
 /** One question of a `choices` block, with its number in the document. */
@@ -147,6 +147,7 @@ const docBlock: z.ZodType<DocBlock> = z.lazy(() =>
     z.strictObject({ type: z.literal('box'), tone: z.enum(['note', 'tip', 'warning']), title: z.array(inline).optional(), blocks: z.array(docBlock) }),
     z.strictObject({
       type: z.literal('choices'),
+      label: z.string(),
       questions: z.array(z.strictObject({
         number: z.int().positive(),
         several: z.boolean(),
@@ -154,7 +155,7 @@ const docBlock: z.ZodType<DocBlock> = z.lazy(() =>
         options: z.array(z.array(docBlock)),
       })),
     }),
-    z.strictObject({ type: z.literal('cards'), cards: z.array(z.strictObject({ front: z.array(inline), back: z.array(inline) })) }),
+    z.strictObject({ type: z.literal('cards'), label: z.string(), cards: z.array(z.strictObject({ front: z.array(inline), back: z.array(inline) })) }),
     z.strictObject({ type: z.literal('rule') }),
   ]),
 );
@@ -241,9 +242,10 @@ export function buildDocument(note: Note, registry: Registry, notes: LinkIndex, 
     return result.data;
   }
 
-  function choices(questions: AnsweredQuestion[]): DocBlock {
+  function choices(label: string, questions: AnsweredQuestion[]): DocBlock {
     return {
       type: 'choices',
+      label,
       questions: questions.map(({ prompt, options, explain }) => {
         const number = answers.length + 1;
         const right = options.filter((option) => option.correct).map((option) => option.blocks);
