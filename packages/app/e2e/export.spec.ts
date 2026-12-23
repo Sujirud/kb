@@ -80,10 +80,11 @@ test('on a phone, the formats take the place of the menu when a reader presses t
 });
 
 test('an exporter that could not load says so, and loads when asked again', async ({ page }) => {
-  await page.route('**/*.wasm', (route) => route.abort());
+  // Typst, and the worker that reads the pages for the preview.
+  await page.route('**/*.{wasm,mjs}', (route) => route.abort());
   await page.goto(`${site.url}paper/?export=pdf`);
   await expect(page.getByRole('alert')).toContainText('สร้าง PDF ไม่สำเร็จ');
-  await page.unroute('**/*.wasm');
+  await page.unroute('**/*.{wasm,mjs}');
   await page.getByRole('button', { name: 'ลองใหม่' }).click();
   await expect(page.getByRole('img', { name: 'หน้า 1 จาก' })).toBeVisible();
 });

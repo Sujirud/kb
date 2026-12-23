@@ -1,8 +1,8 @@
 import { z, type Doc, type Image, type Inline } from '@kb/core';
 import { defineExporter, labels } from '../exporter.ts';
-import { preview } from './preview.ts';
+import { loadReader, preview } from './preview.ts';
 import template from './template.typ?raw';
-import { compile, load, reads } from './typst.ts';
+import { compile, loadCompiler, reads } from './typst.ts';
 
 const options = z.object({
   paper: z.object({
@@ -25,7 +25,9 @@ const text = new TextEncoder();
 
 export const pdf = defineExporter({
   options,
-  load,
+  async load(progress) {
+    await Promise.all([loadCompiler(progress), loadReader()]);
+  },
   reads,
   preview,
   async render(doc, chosen, { files, noteUrl, date }) {

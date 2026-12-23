@@ -42,7 +42,10 @@ export interface Exporter<Options extends z.ZodObject = z.ZodObject> {
    * a maximum, or a boolean.
    */
   options: Options;
-  /** Loads what `render` needs, which the page says while it waits. Rejects when some of it could not be loaded. */
+  /**
+   * Loads what `render` and `preview` need, which the page says while it waits. Rejects when some of it could not be
+   * loaded, and tries that again when the reader asks for it.
+   */
   load(progress: (progress: Progress) => void): Promise<void>;
   /** Whether a file can hold the picture in these bytes as it is. The app makes a PNG of any other, which every exporter reads. */
   reads(picture: Uint8Array): boolean;

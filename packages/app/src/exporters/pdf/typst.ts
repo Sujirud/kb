@@ -22,7 +22,7 @@ let compiler: TypstCompiler | undefined;
  * Loads Typst with its fonts, about 11 MB, once. The progress is that of the compiler alone, which is nearly all of it,
  * and counts the bytes that travel, which a website compresses.
  */
-export async function load(progress: (progress: Progress) => void): Promise<void> {
+export async function loadCompiler(progress: (progress: Progress) => void): Promise<void> {
   compiler ??= await start(progress);
 }
 
@@ -93,7 +93,7 @@ export function reads(picture: Uint8Array): boolean {
   });
 }
 
-/** What `use` makes of a source and its files, once `load` is done. */
+/** What `use` makes of a source and its files, once `loadCompiler` is done. */
 function inWorld<T>(source: string, files: Map<string, Uint8Array>, use: (world: TypstCompileWorld) => T): T {
   if (compiler === undefined) throw new Error('Typst has not been loaded.');
   compiler.reset_shadow();
