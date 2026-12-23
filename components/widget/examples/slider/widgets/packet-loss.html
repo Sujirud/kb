@@ -26,16 +26,28 @@
   const slider = document.getElementById('loss');
   // The average time to connect at an RTT of 50 ms, when a lost SYN or SYN-ACK waits a 1 s timeout.
   const time = (loss) => 50 + (1 / (1 - loss) ** 2 - 1) * 1000;
-  const draw = () => {
-    const chosen = Number(slider.value);
-    let bars = '';
+  // `look` gives the attributes that colour a bar: classes on the page, and colours of its own on paper.
+  const bars = (look) => {
+    let out = '';
     for (let i = 0; i <= 20; i++) {
       const h = (time(i / 100) / time(0.2)) * 140;
-      bars += `<rect class="bar${i === chosen ? ' chosen' : ''}" x="${i * 25}" y="${140 - h}" width="20" height="${h}" rx="3"/>`;
+      out += `<rect ${look(i === Number(slider.value))} x="${i * 25}" y="${140 - h}" width="20" height="${h}" rx="3"/>`;
     }
-    document.getElementById('chart').innerHTML = bars;
-    document.getElementById('loss-out').textContent = `${chosen}%`;
+    return out;
+  };
+  const draw = () => {
+    document.getElementById('chart').innerHTML = bars((chosen) => `class="bar${chosen ? ' chosen' : ''}"`);
+    document.getElementById('loss-out').textContent = `${slider.value}%`;
   };
   slider.addEventListener('input', draw);
   draw();
+
+  // Paper has no slider, so the picture says in words what the reader chose.
+  kb.onExport(() => {
+    const loss = Number(slider.value);
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 180" width="520" height="180" font-family="Bai Jamjuree" font-size="16">
+      <text y="20" fill="#2A2833">หาย ${loss}% เชื่อมต่อเฉลี่ย ${Math.round(time(loss / 100))} ms</text>
+      <g transform="translate(0 40)">${bars((chosen) => `fill="${chosen ? '#2950B0' : '#948D80'}"`)}</g>
+    </svg>`;
+  });
 </script>
