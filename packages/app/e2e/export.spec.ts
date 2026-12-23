@@ -72,7 +72,7 @@ test('an exporter that could not load says so, and loads when asked again', asyn
 
 test('a note exports to the same pages in Chromium and WebKit, with every Thai text as written', async ({ playwright, browserName }) => {
   test.skip(browserName !== 'chromium', 'One run opens both browsers.');
-  const setups = [{}, { paper: { paper: 'a5', margin: 'narrow', size: 14 } }];
+  const setups = [{}, { paper: { paper: 'a5', margin: 'narrow', size: 14 }, edges: { title: true, source: true, date: true } }];
   const exported = await Promise.all(
     [playwright.chromium, playwright.webkit].map(async (type) => {
       const browser = await type.launch();

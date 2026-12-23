@@ -14,9 +14,9 @@ const options = z.object({
     size: z.int().min(9).max(14).default(11).register(labels, { label: 'ขนาดตัวอักษร', unit: 'pt' }),
   }).prefault({}).register(labels, { label: 'กระดาษ' }),
   edges: z.object({
-    title: z.boolean().default(true).register(labels, { label: 'ชื่อเรื่อง' }),
-    source: z.boolean().default(true).register(labels, { label: 'ลิงก์ต้นทาง' }),
-    date: z.boolean().default(true).register(labels, { label: 'วันที่ส่งออก' }),
+    title: z.boolean().default(false).register(labels, { label: 'ชื่อเรื่อง' }),
+    source: z.boolean().default(false).register(labels, { label: 'ลิงก์ต้นทาง' }),
+    date: z.boolean().default(false).register(labels, { label: 'วันที่ส่งออก' }),
     pages: z.boolean().default(true).register(labels, { label: 'เลขหน้า' }),
   }).prefault({}).register(labels, { label: 'หัวและท้ายกระดาษ' }),
 });
