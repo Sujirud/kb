@@ -1,6 +1,6 @@
 import { componentUses, documentSections, linkIndex, titleOf, z, type Note, type NoteSummary, type Omittable } from '@kb/core';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { registry, stops } from './components.tsx';
+import { registry } from './components.tsx';
 import { ErrorBox } from './error-box.tsx';
 import { assemble, publicUrl } from './export.ts';
 import type { Exporter, Preview, PreviewPage, Progress } from './exporters/exporter.ts';
@@ -161,7 +161,10 @@ function Choices({ note, notes, format, exporter, progress, ready }: ChoicesProp
         {made === undefined ? (
           <Loading label={label} progress={progress} />
         ) : 'error' in made ? (
-          <div className="ex-message"><Failure note={note} title={`สร้าง ${label} ไม่สำเร็จ`} error={made.error} retry={retry} /></div>
+          <div className="ex-message">
+            <ErrorBox title={`สร้าง ${label} ไม่สำเร็จ`} message={made.error instanceof Error ? made.error.message : String(made.error)} />
+            <Retry onClick={retry} />
+          </div>
         ) : (
           <>
             {/* The pages dim while a choice takes effect; this says so to readers who do not see them. */}
@@ -218,13 +221,6 @@ function useMade(note: Note, notes: NoteSummary[], exporter: Exporter, ready: bo
     if (made && 'preview' in made) made.preview.close();
   }, [made]);
   return { made, updating, retry: () => setAttempt(attempt + 1) };
-}
-
-/** Why no file could be made: what kb check reports about a component that cannot be shown, which only the note's writer can mend, or the error. */
-function Failure({ note, title, error, retry }: { note: Note; title: string; error: unknown; retry: () => void }) {
-  const issue = note.issues.find(stops);
-  if (issue) return <ErrorBox title={title} message={`${issue.message}\n${issue.hint}`} where={`${note.path}:${issue.line}:${issue.col}`} />;
-  return <><ErrorBox title={title} message={error instanceof Error ? error.message : String(error)} /><Retry onClick={retry} /></>;
 }
 
 function Loading({ label, progress }: { label: string; progress?: Progress }) {

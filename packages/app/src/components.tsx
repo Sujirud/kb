@@ -4,8 +4,8 @@ import {
   createRegistry,
   inNoteFolder,
   type ComponentData,
-  type Issue,
   type KbNode,
+  type Note,
   type Picture,
   type PictureProps,
   type SomeComponent,
@@ -96,7 +96,7 @@ export async function drawPicture(component: SomeComponent, node: KbNode, urls: 
 export const livePictures = new Map<KbNode, () => Promise<Picture | undefined>>();
 
 /** The note whose body is showing: its path and issues place an error box. */
-export const NoteFile = createContext<{ path: string; issues: Issue[] }>({ path: '', issues: [] });
+export const NoteFile = createContext<Pick<Note, 'path' | 'issues'>>({ path: '', issues: [] });
 
 interface TagProps {
   component: SomeComponent;
@@ -119,11 +119,19 @@ export function ComponentTag(props: TagProps) {
 /** The title of what stands in place of a component that cannot be shown. */
 export const failed = (component: SomeComponent) => `องค์ประกอบ ${component.name} แสดงไม่ได้`;
 const STOPS = /^(component|tag|file)\//;
-/** Whether kb check reports in this issue that a component's tag or fence cannot be shown. */
-export const stops = (issue: Issue) => issue.severity === 'error' && STOPS.test(issue.rule);
+
+/**
+ * Why a component's tag or fence cannot be shown, and where, when kb check reports it at the tag or inside it, in the
+ * words an author fixes it by. Only an error about the tag, its attributes or its files stops a component; one about a
+ * link or a footnote inside it does not.
+ */
+export function problemOf(node: KbNode, { path, issues }: Pick<Note, 'path' | 'issues'>): { message: string; where: string } | undefined {
+  const issue = issues.find(({ severity, rule, line }) => severity === 'error' && STOPS.test(rule) && line >= node.loc.start && line <= node.loc.end);
+  return issue && { message: `${issue.message}\n${issue.hint}`, where: `${path}:${issue.line}:${issue.col}` };
+}
 
 function ComponentView({ component, node, markdown, documentUrl, fileUrl }: TagProps) {
-  const { path, issues } = useContext(NoteFile);
+  const noteFile = useContext(NoteFile);
   const [theme] = useRootPref<Theme>('theme', 'light');
   const livePicture = useCallback((draw: () => Promise<Picture | undefined>) => {
     livePictures.set(node, draw);
@@ -131,13 +139,10 @@ function ComponentView({ component, node, markdown, documentUrl, fileUrl }: TagP
       livePictures.delete(node);
     };
   }, [node]);
-  // kb check reports why a use cannot be shown at the tag or inside it, in the words an author fixes it by. Only an
-  // error about the tag, its attributes or its files stops it; one about a link or a footnote inside it does not.
   const reported = (error: unknown) => {
-    const issue = issues.find((i) => stops(i) && i.line >= node.loc.start && i.line <= node.loc.end);
-    if (issue === undefined) throw error;
-    const message = `${issue.message}\n${issue.hint}`;
-    return <ErrorBox title={failed(component)} message={message} where={`${path}:${issue.line}:${issue.col}`} />;
+    const problem = problemOf(node, noteFile);
+    if (problem === undefined) throw error;
+    return <ErrorBox title={failed(component)} {...problem} />;
   };
   let data;
   try {
@@ -155,8 +160,8 @@ function ComponentView({ component, node, markdown, documentUrl, fileUrl }: TagP
   const start = node.open?.end ?? node.loc.start;
   const errorBox = ({ title, message, line, file }: { title: string; message: string; line?: number; file?: string }) => {
     const where = file === undefined
-      ? `${path}:${line === undefined ? node.loc.start : start + line}`
-      : `${node.files?.[file] ?? path}${line === undefined ? '' : `:${line}`}`;
+      ? `${noteFile.path}:${line === undefined ? node.loc.start : start + line}`
+      : `${node.files?.[file] ?? noteFile.path}${line === undefined ? '' : `:${line}`}`;
     return <ErrorBox title={title} message={message} where={where} />;
   };
   return <View data={data} markdown={markdown} theme={theme} documentUrl={documentUrl} fileUrl={fileUrl} errorBox={errorBox} livePicture={livePicture} />;

@@ -139,9 +139,10 @@ test('the labels of a diagram stand in the middle of their shapes and read as on
   expect([...lines.keys()].join('')).toContain('[ทุกหนึ่งนาทีจนกว่าจะตอบ]');
 });
 
-test('a picture prints as large as on the page whatever its file is, and one that cannot be shown takes nothing else with it', async ({ page }) => {
+test('a picture prints as large as on the page whatever its file is, and what cannot be shown takes nothing else with it', async ({ page }) => {
   await page.goto(`${site.url}pictures/?export=pdf`);
-  const [{ width, texts }] = await pagesOf(await save(page));
+  const pages = await pagesOf(await save(page));
+  const [{ width, texts }] = pages;
   const lines = linesOf(texts);
   const down = (from: string, to: string) => lines.get(from)!.y - lines.get(to)!.y;
   const [plain, sharp, modern, wide] = [
@@ -155,9 +156,11 @@ test('a picture prints as large as on the page whatever its file is, and one tha
   // tenth as tall as it is wide, which is all of the page between its margins of 20 millimetres.
   expect(wide - plain).toBeCloseTo((width - (40 / 25.4) * 72) / 10 - (40 / 18) * 11, 1);
 
-  const all = [...lines.keys()].join('\n');
+  const all = textsOf(pages).join('\n');
   expect(all).toContain('คำบรรยายแทนรูปที่เปิดไม่ได้');
   expect(all).toMatch(/น้ำเย็น\s*จัด/);
+  // The box says why, as on the page.
+  expect(all).toMatch(/องค์ประกอบ quiz แสดงไม่ได้\s*The content of \{% quiz %\} does not fit/);
   expect(all).toContain('องค์ประกอบ widget แสดงไม่ได้');
   expect(all).toContain('ภาพที่เสีย');
   expect(all).not.toContain('ห้ามเห็นคำนี้');

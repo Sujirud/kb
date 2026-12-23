@@ -166,6 +166,11 @@ describe('buildDocument', () => {
     expect(buildDocument(note, registry, linkIndex([]), { omitSections: ids }).blocks).toEqual([paragraph('นำ')]);
   });
 
+  test('holds a component that its schema rejects as the place for what the app says of it, beside the rest of the note', () => {
+    const place = expect.objectContaining({ type: 'drawing', node: expect.objectContaining({ name: 'box' }) });
+    expect(blocks('ก่อน\n\n{% box title=5 %}\nในกล่อง\n{% /box %}\n\nหลัง\n')).toEqual([paragraph('ก่อน'), place, paragraph('หลัง')]);
+  });
+
   test('leaves out sections with all they hold, footnotes and questions included, and numbers the rest from 1', () => {
     const body = [
       'นำ',

@@ -28,7 +28,10 @@ export interface ImageFile {
   alt: string;
 }
 
-/** The place of a picture that only a browser can draw, such as a diagram, with the tag or fence it is drawn from. */
+/**
+ * The place of what only the app can make of a component's tag or fence: a picture that a browser draws, such as a
+ * diagram, or what says why the component cannot be shown.
+ */
 export interface Drawing {
   type: 'drawing';
   node: KbNode;
@@ -162,7 +165,8 @@ const docBlock: z.ZodType<DocBlock> = z.lazy(() =>
 
 /**
  * Turns a note into the document exporters read. A component's tag or fence becomes what its toDocument returns,
- * checked against DocBlock so a mistake shows up at its component; any other tag becomes its content. A link to a
+ * checked against DocBlock so a mistake shows up at its component; one that its schemas reject becomes a `drawing`,
+ * for the app to say why; any other tag becomes its content. A link to a
  * note that is not in `notes`, such as a draft left off the website, becomes its text. Each reference to a footnote
  * holds the footnote's text, wherever its definition is, and the definitions themselves add nothing, so the document
  * has only the footnotes of what it includes. Questions are numbered from 1 through the whole document, so that a
@@ -234,8 +238,14 @@ export function buildDocument(note: Note, registry: Registry, notes: LinkIndex, 
   }
 
   function component(definition: SomeComponent, node: KbNode): DocBlock[] {
-    const context: DocumentContext = { blocks, inline: inlines, drawing: () => ({ type: 'drawing', node }), choices };
-    const result = z.array(docBlock).safeParse(definition.toDocument(componentData(definition, node), context));
+    const drawing = (): Drawing => ({ type: 'drawing', node });
+    let data;
+    try {
+      data = componentData(definition, node);
+    } catch {
+      return [drawing()];
+    }
+    const result = z.array(docBlock).safeParse(definition.toDocument(data, { blocks, inline: inlines, drawing, choices }));
     if (!result.success) {
       throw new Error(`toDocument of ${definition.name} returned blocks that are not DocBlocks:\n${z.prettifyError(result.error)}`);
     }

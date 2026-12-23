@@ -1,5 +1,5 @@
 import { buildDocument, componentOf, fillPictures, PAGE, type Doc, type DocBlock, type DocumentOptions, type Drawing, type Image, type ImageFile, type KbNode, type LinkIndex, type Note, type Picture } from '@kb/core';
-import { drawPicture, failed, livePictures, registry } from './components.tsx';
+import { drawPicture, failed, livePictures, problemOf, registry } from './components.tsx';
 import type { Exporter } from './exporters/exporter.ts';
 import { attributeUrls, fileUrl, revisionOf } from './vault.ts';
 
@@ -72,7 +72,8 @@ export async function assemble(note: Note, notes: LinkIndex, { reads }: Exporter
       files.set(file, bytes);
       return [{ type: 'image', file, alt: '', width: width / picture.textSize, height: height / picture.textSize, drawn: true }];
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const problem = problemOf(node, note);
+      const message = problem ? `${problem.message}\n${problem.where}` : error instanceof Error ? error.message : String(error);
       return [{ type: 'box', tone: 'warning', title: [{ type: 'text', text: failed(componentOf(registry, node)!) }], blocks: [{ type: 'code', text: message }] }];
     }
   }

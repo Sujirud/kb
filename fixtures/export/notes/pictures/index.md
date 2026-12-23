@@ -27,6 +27,10 @@ summary: รูปทุกใบพิมพ์ออกมาเท่าห�
 ภาพที่เขียนแบบหน้าเว็บ
 {% /widget %}
 
+{% quiz %}
+แบบทดสอบที่ไม่มีคำถาม
+{% /quiz %}
+
 {% widget src="widgets/broken.html" height=60 %}
 ภาพที่เสีย
 {% /widget %}
