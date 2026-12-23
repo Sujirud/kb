@@ -66,9 +66,6 @@
   grid(columns: (2em, 1fr), text(fill: ink-2, weight: 600)[#number.], it.note.body)
 }
 
-#let leads(url, body) = link(url, text(fill: blue, underline(stroke: 0.5pt, offset: 0.2em, body)))
-#let address = opt.url.replace(regex("^https?://"), "")
-
 #let headed = opt.title or opt.source
 
 // The header and footer keep their size, and so their distance from the edges of the paper, whatever the text's.
@@ -83,7 +80,7 @@
     grid(
       columns: (1fr, auto), column-gutter: 2em,
       if opt.title { doc.title },
-      if opt.source { link(opt.url, address) },
+      if opt.source { link(opt.url, opt.url.replace(regex("^https?://"), "")) },
     )
     v(0.6em, weak: true)
     line(length: 100%, stroke: rule)
@@ -104,7 +101,10 @@
   else if it.type == "em" { emph(inline(it.children)) }
   else if it.type == "strike" { strike(inline(it.children)) }
   else if it.type == "code" { raw(it.text) }
-  else if it.type == "link" { if it.url == none { inline(it.children) } else { leads(it.url, inline(it.children)) } }
+  else if it.type == "link" {
+    let body = inline(it.children)
+    if it.url == none { body } else { link(it.url, text(fill: blue, underline(stroke: 0.5pt, offset: 0.2em, body))) }
+  }
   else if it.type == "footnote" {
     if "children" in it [#footnote(inline(it.children))#label(it.label)] else { footnote(label(it.label)) }
   }

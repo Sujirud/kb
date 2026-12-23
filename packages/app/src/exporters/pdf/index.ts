@@ -28,17 +28,16 @@ export const pdf = defineExporter({
   load,
   preview,
   async render(doc, chosen, { files, noteUrl, date }) {
-    const around = { ...chosen.paper, ...chosen.edges, url: noteUrl(doc.slug), exported: thaiDate(date) };
-    const pdf = compile(
+    const bytes = compile(
       template,
       new Map([
         // The note's text reaches the template only as data, so nothing in it can be read as Typst.
         ['/doc.json', text.encode(printable(doc, noteUrl))],
-        ['/options.json', text.encode(JSON.stringify(around))],
-        ...[...files].map(([name, bytes]) => [`/files/${name}`, bytes] as const),
+        ['/options.json', text.encode(JSON.stringify({ ...chosen.paper, ...chosen.edges, url: noteUrl(doc.slug), exported: thaiDate(date) }))],
+        ...[...files].map(([name, content]) => [`/files/${name}`, content] as const),
       ]),
     );
-    return new Blob([pdf], { type: 'application/pdf' });
+    return new Blob([bytes], { type: 'application/pdf' });
   },
 });
 

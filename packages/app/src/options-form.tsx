@@ -39,6 +39,9 @@ interface OptionGroupProps {
   onChange: (value: Record<string, unknown>) => void;
 }
 
+/** How many values of an enum fit side by side on a phone. */
+const SIDE_BY_SIDE = 4;
+
 /** The controls of a group of an exporter's options, each made from its schema and its label. */
 export function OptionGroup({ schema, value, onChange }: OptionGroupProps) {
   const { shape } = unwrapped(schema) as z.ZodObject;
@@ -56,7 +59,7 @@ function Option({ name, schema, value, onChange }: { name: string; schema: z.cor
   if (text === undefined) throw new Error(`The option ${name} has no label.`);
   const type = unwrapped(schema);
   if (type instanceof z.ZodBoolean) return <Check label={text.label} checked={value as boolean} onChange={onChange} />;
-  if (type instanceof z.ZodEnum) return <Choice {...text} options={type.options.map(String)} value={value as string} onChange={onChange} />;
+  if (type instanceof z.ZodEnum && type.options.length <= SIDE_BY_SIDE) return <Choice {...text} options={type.options.map(String)} value={value as string} onChange={onChange} />;
   if (type instanceof z.ZodNumber && Number.isFinite(type.minValue) && Number.isFinite(type.maxValue)) {
     return <Amount {...text} min={type.minValue!} max={type.maxValue!} value={value as number} onChange={onChange} />;
   }
