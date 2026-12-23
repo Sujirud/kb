@@ -70,6 +70,17 @@ With the owner's approval, as for any code:
 
 To change a component, keep its guide, examples and `describe` texts true to it, since agents write notes from them, and run `npx --no kb check` over the whole knowledge base: every note that uses it must still pass. kb fmt writes attributes in the order `attributes` lists them, so reordering that schema rewrites the tag in every note that uses the component the next time the note is formatted.
 
+## Adding an exporter
+
+With the owner's approval, as for any code, and for each library it brings:
+
+1. Make `packages/app/src/exporters/<format>/index.ts`, which exports what `defineExporter` gives (`exporters/exporter.ts` says what each part does), and add the format to `FORMATS` in `exporters/index.ts` under the ending of its files, with an import that loads it only when a reader exports. The … menu, the page and its address follow from that line.
+2. Give `options` one object per group, each option with a default and a Thai label in `labels`. The first group shows above the choice of sections and components, and the rest below it. An option whose schema has no control yet needs one in `options-form.tsx`.
+3. In `render`, turn every type of `DocBlock` and `Inline` in `packages/core/src/document.ts` into the format, and the document's `answers` into a part of their own at the end. Pass the text of a note as data or escape it, since it may hold the format's own markup. A `drawing` has already become an `image`, whose bytes are in `files` and whose `textSize`, when it has one, gives its size (see Exporting). Write a `link` block and every `note-link` as a URL from `noteUrl`, and `date` as the day of export, never the clock.
+4. In `preview`, draw the pages from the file itself, not from the document, so that readers see what they download. The page shows pictures of pages; a format without pages needs a preview of its own there.
+5. Load what `render` needs in `load`, and report its progress. The CSP allows only files of the app itself and no `eval`, and both the local server and `e2e/pages-server.ts` need the MIME type of any new kind of file.
+6. Test it in `e2e/export.spec.ts` as the PDF is: the note in `fixtures/export/`, which uses everything a note can, holds the same text from Chromium and WebKit, with every Thai text as written.
+
 ## Widgets
 
 A widget is an HTML file in a note's folder that runs in a document of its own, inside a frame with `sandbox="allow-scripts"` only, so its script has an opaque origin and cannot reach the app, its storage or the network. The file holds only the body's content; `widgetDocument` (`packages/app/node/widget.ts`) makes the page around it:
