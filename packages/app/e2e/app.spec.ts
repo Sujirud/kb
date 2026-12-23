@@ -631,6 +631,14 @@ for (const [width, hideSidebar, left] of [[1280, false, 272], [1280, true, 0], [
   });
 }
 
+test('hiding and showing the sidebar from the keyboard leaves focus on the button that takes it back', async ({ page }) => {
+  await page.goto(`${server.url}tcp-handshake/`);
+  await page.getByRole('button', { name: 'ซ่อนแถบข้าง' }).press('Enter');
+  await expect(page.getByRole('button', { name: 'แสดงแถบข้าง' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'ซ่อนแถบข้าง' })).toBeFocused();
+});
+
 test('switching the theme keeps focus on the button from the keyboard, and shows no focus ring after a click', async ({ page }) => {
   // Safari on iOS colours its status bar from the top bar only as the bar appears, so a theme change takes the bar
   // off the page for a frame, which takes focus from the button in it.

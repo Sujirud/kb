@@ -1,6 +1,6 @@
 import { titleOf, type NoteSummary } from '@kb/core';
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { ChevronIcon, CloseIcon, MenuIcon, MoonIcon, SearchIcon, SidebarIcon, SunIcon } from './icons.tsx';
 import { DraftBadge } from './note-list.tsx';
 import { useMedia, usePref, useRootPref } from './prefs.ts';
@@ -44,16 +44,9 @@ export function Shell({ tree, current, home, children }: ShellProps) {
   const barButton = useRef<HTMLButtonElement>(null);
   const sidebarButton = useRef<HTMLButtonElement>(null);
   const sidebar = useRef<HTMLElement>(null);
-  // The button that hides or shows the sidebar disappears, so focus moves to the one that takes its place.
-  const focusAfterToggle = useRef<HTMLButtonElement | null>(null);
   useSlashKey();
 
   useEffect(() => setDrawerOpen(false), [current?.slug]);
-
-  useEffect(() => {
-    focusAfterToggle.current?.focus();
-    focusAfterToggle.current = null;
-  }, [hidden]);
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -76,16 +69,13 @@ export function Shell({ tree, current, home, children }: ShellProps) {
     setDrawerOpen(false);
     barButton.current?.focus();
   };
-  const showSidebar = () => {
-    if (narrow) return setDrawerOpen(true);
-    focusAfterToggle.current = sidebarButton.current;
-    setHidden(false);
+  // The button that hides or shows the sidebar disappears, so focus moves to the one that takes its place.
+  const hideBeside = (hide: boolean) => {
+    flushSync(() => setHidden(hide));
+    (hide ? barButton : sidebarButton).current?.focus();
   };
-  const hideSidebar = () => {
-    if (narrow) return closeDrawer();
-    focusAfterToggle.current = barButton.current;
-    setHidden(true);
-  };
+  const showSidebar = () => (narrow ? setDrawerOpen(true) : hideBeside(false));
+  const hideSidebar = () => (narrow ? closeDrawer() : hideBeside(true));
   const barLabel = narrow ? 'เปิดรายการโน้ต' : 'แสดงแถบข้าง';
   const search = (event: MouseEvent<HTMLAnchorElement>) => {
     openSearch(event);
