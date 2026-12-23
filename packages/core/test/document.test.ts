@@ -130,18 +130,14 @@ describe('buildDocument', () => {
     expect(() => blocks('{% broken /%}\n')).toThrow(/^toDocument of broken returned blocks that are not DocBlocks:/);
   });
 
-  test("gives a component's code fence the blocks of its toDocument, and leaves other fences as code", () => {
-    expect(blocks('```chart\n1 2\n```\n\n```js\nlet a;\n```\n')).toEqual([
-      { type: 'drawing', node: expect.objectContaining({ type: 'fence' }) },
-      paragraph('1 2'),
+  test("gives a component's code fence the blocks of its toDocument, each drawing with the node that asked for it, and leaves other fences as code", () => {
+    const drawing = (content: string) => ({ type: 'drawing', node: expect.objectContaining({ type: 'fence', attributes: expect.objectContaining({ content }) }) });
+    expect(blocks('```chart\n1\n```\n\n{% box %}\n```chart\n2\n```\n{% /box %}\n\n```js\nlet a;\n```\n')).toEqual([
+      drawing('1\n'),
+      paragraph('1'),
+      { type: 'box', tone: 'note', blocks: [drawing('2\n'), paragraph('2')] },
       { type: 'code', language: 'js', text: 'let a;' },
     ]);
-  });
-
-  test('gives each drawing the node of the component that asked for it, inside another component too', () => {
-    const drawn = (list: DocBlock[]): string[] =>
-      list.flatMap((b) => (b.type === 'drawing' ? [String(b.node.attributes.content)] : b.type === 'box' ? drawn(b.blocks) : []));
-    expect(drawn(blocks('```chart\n1\n```\n\n{% box %}\n```chart\n2\n```\n{% /box %}\n'))).toEqual(['1\n', '2\n']);
   });
 
   const question = (right: string, prompt: string) => `{% q right="${right}" %}\n${prompt}\n{% /q %}`;
