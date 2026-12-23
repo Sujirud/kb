@@ -14,16 +14,18 @@
   warning: (paper: rgb("#FCEADF"), ink: rgb("#A4401A")),
 )
 
-// Every size is given for text of 11pt and follows the size the reader chose.
+// Every size but those of the header and footer is given for text of 11pt and follows the size the reader chose.
 #let base = opt.size * 1pt
 #let sized(points) = base * points / 11
 #let margin = (narrow: 14mm, normal: 20mm, wide: 27mm).at(opt.margin)
 
-// Lines of text this far apart, in em. Thai marks need the room above the letters, so each line holds its own.
-#let lines(height) = (top-edge: (height / 2 + 0.2) * 1em, bottom-edge: (0.2 - height / 2) * 1em)
+// Lines of text this far apart, in em. Thai marks need the room above the letters, so each line holds its own. The
+// middle of a line is that of its capitals and digits, which are 0.7em tall, so text sits in the middle of what holds it.
+#let lines(height) = (top-edge: (height / 2 + 0.35) * 1em, bottom-edge: (0.35 - height / 2) * 1em)
+#let body-line = 1.7
 
 #set document(title: doc.title, date: none)
-#set text(font: "Bai Jamjuree", size: base, fill: ink, lang: "th", ..lines(1.7))
+#set text(font: "Bai Jamjuree", size: base, fill: ink, lang: "th", ..lines(body-line))
 #set par(leading: 0pt, spacing: 1.1em)
 #set super(typographic: false, size: 0.7em)
 
@@ -36,7 +38,9 @@
 #show raw.where(block: false): it => highlight(
   // The parts of a long word are marked apart, so a mark wider than its part would cover the end of the one before.
   fill: rgb("#F3EFE6"), radius: 2pt, extent: if it.text.contains(long-word) { 0pt } else { 0.2em },
-  text(size: 1.05em, it),
+  // Typst makes code 0.8 of the text around it. Its line is as tall as that text's, so that a line of only code sits
+  // where a line of text would.
+  context text(size: 1.05em, top-edge: text.top-edge / (0.8 * 1.05), bottom-edge: text.bottom-edge / (0.8 * 1.05), it),
 )
 #show raw.where(block: true): it => block(
   width: 100%, fill: rgb("#F6F3EC"), stroke: rule, radius: 5pt, inset: (x: 12pt, y: 8pt),
@@ -65,6 +69,7 @@
 #let leads(url, body) = link(url, text(fill: blue, underline(stroke: 0.5pt, offset: 0.2em, body)))
 #let address = opt.url.replace(regex("^https?://"), "")
 
+// The header and footer keep their size, and so their distance from the edges of the paper, whatever the text's.
 #set page(
   paper: opt.paper,
   flipped: opt.direction == "landscape",
@@ -72,7 +77,7 @@
   header-ascent: 22%,
   footer-descent: 40%,
   header: if opt.title or opt.source {
-    set text(size: sized(8), fill: ink-2, ..lines(1.4))
+    set text(size: 8pt, fill: ink-2, ..lines(1.4))
     grid(
       columns: (1fr, auto), column-gutter: 2em,
       if opt.title { doc.title },
@@ -82,7 +87,7 @@
     line(length: 100%, stroke: rule)
   },
   footer: if opt.date or opt.pages {
-    set text(size: sized(8), fill: ink-2, ..lines(1.4))
+    set text(size: 8pt, fill: ink-2, ..lines(1.4))
     grid(
       columns: (1fr, auto),
       if opt.date [ส่งออกเมื่อ #opt.exported],
@@ -111,6 +116,9 @@
 })
 
 #let kicker(body) = block(sticky: true, below: 0.5em, text(size: sized(8), weight: 600, fill: ink-2, body))
+
+// An answer to a question, with its mark in the middle of its first line.
+#let option(mark, body) = block(above: 0.35em, grid(columns: (1.6em, 1fr), block(height: body-line * 1em, align(horizon, mark)), body))
 
 #let small-table(..args) = {
   set text(size: sized(10))
@@ -200,10 +208,10 @@
         set par(spacing: 0.4em)
         text(weight: 700, blocks(q.prompt))
         if q.several { par(text(size: sized(9), fill: ink-2)[เลือกทุกข้อที่ถูก]) }
-        for option in q.options {
-          // Each option has an empty mark at the middle of its first line: a square when more than one is right.
-          let mark = box(width: 0.75em, height: 0.75em, stroke: 0.6pt + ink-2, radius: if q.several { 1pt } else { 50% })
-          block(above: 0.35em, grid(columns: (1.6em, 1fr), pad(top: 0.4em, mark), blocks(option)))
+        for items in q.options {
+          // The mark is empty: a square when more than one is right.
+          let mark = block(width: 0.75em, height: 0.75em, stroke: 0.6pt + ink-2, radius: if q.several { 1pt } else { 50% })
+          option(mark, blocks(items))
         }
       }))
     }
@@ -219,6 +227,8 @@
   else if b.type == "rule" { block(above: 2em, below: 2em, line(length: 100%, stroke: (paint: rule.paint, thickness: 1pt, dash: "dashed"))) }
 }
 
+// Room under the header, which a block's own space above leaves out at the top of a page.
+#v(sized(8))
 #heading(level: 1, doc.title)
 #if doc.summary != "" { block(above: 0.6em, text(size: sized(13), fill: ink-2, doc.summary)) }
 #if doc.tags.len() > 0 { block(above: 0.8em, text(size: sized(8), fill: ink-2, doc.tags.map(tag => "#" + tag).join("  "))) }
@@ -235,9 +245,9 @@
     for answer in doc.answers {
       together(grid(columns: (2em, 1fr), text(weight: 700)[#answer.number.], {
         set par(spacing: 0.4em)
-        for option in answer.right {
+        for items in answer.right {
           let check = curve(stroke: 1pt + tones.tip.ink, curve.move((0em, 0.35em)), curve.line((0.25em, 0.6em)), curve.line((0.7em, 0.05em)))
-          block(above: 0.35em, grid(columns: (1.6em, 1fr), pad(top: 0.45em, check), blocks(option)))
+          option(check, blocks(items))
         }
         blocks(answer.explain)
       }))

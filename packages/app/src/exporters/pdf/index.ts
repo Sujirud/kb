@@ -11,7 +11,7 @@ const options = z.object({
     paper: z.enum(['a4', 'a5', 'us-letter']).default('a4').register(labels, { label: 'ขนาด', values: { a4: 'A4', a5: 'A5', 'us-letter': 'Letter' } }),
     direction: z.enum(['portrait', 'landscape']).default('portrait').register(labels, { label: 'แนว', values: { portrait: 'แนวตั้ง', landscape: 'แนวนอน' } }),
     margin: z.enum(['narrow', 'normal', 'wide']).default('normal').register(labels, { label: 'ระยะขอบ', values: { narrow: 'แคบ', normal: 'ปกติ', wide: 'กว้าง' } }),
-    /** The height of the text, which every other size follows. */
+    /** The height of the text, which every other size follows but those of the header and footer. */
     size: z.int().min(9).max(14).default(11).register(labels, { label: 'ขนาดตัวอักษร', unit: 'pt' }),
   }).prefault({}).register(labels, { label: 'กระดาษ' }),
   edges: z.object({
