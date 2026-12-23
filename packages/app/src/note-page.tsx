@@ -2,11 +2,12 @@ import { linkIndex, titleOf, type Heading, type NoteSummary } from '@kb/core';
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { CloseIcon, SettingsIcon, TocIcon } from './icons.tsx';
 import { NoteBody } from './markdown.tsx';
-import { DraftBadge, NoteList } from './note-list.tsx';
 import { MoreMenu } from './more-menu.tsx';
+import { DraftBadge, NoteList } from './note-list.tsx';
 import { usePopover } from './popover.ts';
 import { useMedia, useRootPref } from './prefs.ts';
 import { followLink, holdPlace, homeHref, scrollToHash, searchHref } from './router.ts';
+import { useSheet } from './sheet.ts';
 import { BarTools } from './shell.tsx';
 import { Stepper } from './stepper.tsx';
 import { anchorOf, sections, type Folder } from './topics.ts';
@@ -32,34 +33,16 @@ export function NotePage({ tree, notes, summary: listed }: { tree: Folder; notes
 
   const sheet = useMedia(SHEET);
   const [, setContentsPlace] = useRootPref<ContentsPlace>('toc', 'shown');
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const { open: sheetOpen, setOpen: setSheetOpen, close: closeSheet, opener: sheetButton, closer: sheetClose } = useSheet();
   const settingsButton = useRef<HTMLButtonElement>(null);
-  const sheetButton = useRef<HTMLButtonElement>(null);
-  const sheetClose = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => setSheetOpen(false), [listed.slug, sheet]);
+  useEffect(() => setSheetOpen(false), [listed.slug, sheet, setSheetOpen]);
 
   // After every render, since a link to a heading of this note changes the URL and not the note.
   useEffect(() => {
     if (note) scrollToHash();
   });
 
-  useEffect(() => {
-    if (!sheetOpen) return;
-    sheetClose.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      setSheetOpen(false);
-      sheetButton.current?.focus();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [sheetOpen]);
-
-  const closeSheet = () => {
-    setSheetOpen(false);
-    sheetButton.current?.focus();
-  };
   const hideContents = () => {
     setContentsPlace('hidden');
     settingsButton.current?.focus();

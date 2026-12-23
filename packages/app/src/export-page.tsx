@@ -9,6 +9,7 @@ import { ArrowLeftIcon, CloseIcon, DownloadIcon, SettingsIcon } from './icons.ts
 import { Check, Group, OptionGroup } from './options-form.tsx';
 import { useChoices, useMedia } from './prefs.ts';
 import { followLink, noteHref } from './router.ts';
+import { useSheet } from './sheet.ts';
 import { SkipLink, ThemeButton } from './shell.tsx';
 import { readNote, useNote } from './vault.ts';
 
@@ -124,21 +125,8 @@ function Choices({ note, notes, format, exporter, progress, ready }: ChoicesProp
   );
 
   const narrow = useMedia(SHEET);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const sheetButton = useRef<HTMLButtonElement>(null);
-  const sheetClose = useRef<HTMLButtonElement>(null);
-  const closeSheet = () => setSheetOpen(false);
-  useEffect(() => setSheetOpen(false), [narrow]);
-  useEffect(() => {
-    if (!sheetOpen) return;
-    sheetClose.current?.focus();
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && closeSheet();
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      sheetButton.current?.focus();
-    };
-  }, [sheetOpen]);
+  const { open: sheetOpen, setOpen: setSheetOpen, close: closeSheet, opener: sheetButton, closer: sheetClose } = useSheet();
+  useEffect(() => setSheetOpen(false), [narrow, setSheetOpen]);
 
   const [first, ...rest] = Object.entries(exporter.options.shape).map(([name, schema]) => (
     <OptionGroup key={name} schema={schema} value={options[name] as Record<string, unknown>} onChange={(value) => setOptions({ ...options, [name]: value })} />

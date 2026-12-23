@@ -6,6 +6,7 @@ import { DraftBadge } from './note-list.tsx';
 import { useMedia, usePref, useRootPref } from './prefs.ts';
 import { followLink, homeHref, noteHref } from './router.ts';
 import { openSearch, useSlashKey } from './search.tsx';
+import { useSheet } from './sheet.ts';
 import type { Folder } from './topics.ts';
 
 /** Below this width the sidebar is a drawer over the page. */
@@ -36,39 +37,21 @@ export function BarTools({ end = false, children }: { end?: boolean; children: R
 export function Shell({ tree, current, home, children }: ShellProps) {
   const narrow = useMedia(NARROW);
   const [hidden, setHidden] = usePref('kb-sidebar-hidden');
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const { open: drawerOpen, setOpen: setDrawerOpen, close: closeDrawer, opener: barButton, closer: sidebarButton } = useSheet();
   const [tools, setTools] = useState<HTMLElement | null>(null);
   const [end, setEnd] = useState<HTMLElement | null>(null);
   const slots = useMemo(() => ({ tools, end }), [tools, end]);
   const bar = useRef<HTMLElement>(null);
-  const barButton = useRef<HTMLButtonElement>(null);
-  const sidebarButton = useRef<HTMLButtonElement>(null);
   const sidebar = useRef<HTMLElement>(null);
   useSlashKey();
 
-  useEffect(() => setDrawerOpen(false), [current?.slug]);
-
-  useEffect(() => {
-    if (!drawerOpen) return;
-    sidebarButton.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      setDrawerOpen(false);
-      barButton.current?.focus();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [drawerOpen]);
+  useEffect(() => setDrawerOpen(false), [current?.slug, setDrawerOpen]);
 
   useLayoutEffect(() => {
     sidebar.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
   }, [current?.slug]);
 
   const sidebarShown = narrow ? drawerOpen : !hidden;
-  const closeDrawer = () => {
-    setDrawerOpen(false);
-    barButton.current?.focus();
-  };
   // The button that hides or shows the sidebar disappears, so focus moves to the one that takes its place.
   const hideBeside = (hide: boolean) => {
     flushSync(() => setHidden(hide));
