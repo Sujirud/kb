@@ -12,8 +12,8 @@ import { recordViolations } from './violations.ts';
 
 const VAULT = path.join(REPO_ROOT, 'fixtures/export');
 const NOTE = 'notes/paper/index.md';
-/** The text inside the pictures of the note, which the document does not hold. */
-const DRAWN = ['น้ำแข็ง', 'เย็นจัด', 'ร้อนขึ้น', 'แข็งหรือยัง', 'ระดับน้ำในตู้'];
+/** The text inside the pictures of the note, and in the box in place of one that cannot be drawn, which the document does not hold. */
+const DRAWN = ['น้ำแข็ง', 'เย็นจัด', 'ร้อนขึ้น', 'แข็งหรือยัง', 'ระดับน้ำในตู้', 'องค์ประกอบ widget แสดงไม่ได้', 'kb.onExport needs a function that returns an <svg> element'];
 
 let root: string;
 let site: Awaited<ReturnType<typeof servePages>>;
@@ -31,8 +31,9 @@ test.afterAll(async () => {
 
 test('a reader exports a note with a widget as they left it, and what they choose shows in the file and stays chosen', async ({ page }) => {
   const violations = await recordViolations(page);
+  await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto(`${site.url}paper/`);
-  const widget = page.locator('.widget iframe');
+  const widget = page.getByTitle('widget level');
   await widget.scrollIntoViewIfNeeded();
   await widget.contentFrame().getByRole('button', { name: 'เติมน้ำ' }).click();
   await page.getByRole('button', { name: 'การทำงานอื่น' }).click();

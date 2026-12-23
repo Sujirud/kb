@@ -72,6 +72,10 @@ flowchart TD
 ระดับน้ำสูงขึ้นทุกวัน จนถึงเก้าเซนติเมตรในวันที่สาม
 {% /widget %}
 
+{% widget src="widgets/broken.html" height=60 %}
+ข้อความใต้ widget ที่วาดภาพไม่ได้
+{% /widget %}
+
 {% quiz %}
 {% question id="q1" %}
 น้ำแข็งละลายที่กี่องศา

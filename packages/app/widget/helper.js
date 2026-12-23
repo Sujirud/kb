@@ -145,21 +145,15 @@
     check();
   });
 
-  // The widget as it is now, drawn in the light theme for paper. The theme changes and changes back within one
-  // task, so the page never paints it.
+  // The widget as it is now, in the theme the app has given it for paper.
   const picture = () => {
     if (exporter === undefined) return null;
-    const shown = latest.theme;
-    const relight = shown !== undefined && shown.mode !== 'light';
-    if (relight) applyTheme(Object.freeze({ ...shown, mode: 'light' }));
     try {
       const image = exporter();
       if (typeof image === 'string' && (/^\s*<svg[\s>]/.test(image) || image.startsWith('data:image/png;base64,'))) return image;
       report('kb.onExport needs a function that returns an <svg> element as text or a PNG data URL.');
     } catch (error) {
       report(error);
-    } finally {
-      if (relight) applyTheme(shown);
     }
     return null;
   };
@@ -174,10 +168,8 @@
       applyTheme(Object.freeze({ mode: message.mode, fontSize: message.fontSize }));
     } else if (message.type === 'data' && 'data' in message) {
       deliver('data', message.data);
-    } else if (message.type === 'export') {
-      const send = () => post({ type: 'export', image: picture() });
-      if (message.width === undefined) send();
-      else settled(message.width).then(send);
+    } else if (message.type === 'export' && Number.isFinite(message.width)) {
+      settled(message.width).then(() => post({ type: 'export', image: picture() }));
     }
   });
 

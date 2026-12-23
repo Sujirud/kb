@@ -104,19 +104,6 @@ const files: Record<string, string> = {
   });
 </script>
 `,
-  // A bar in the theme's colour, and the same bar for paper.
-  'paper.html': `<svg id="chart" viewBox="0 0 100 20"><rect id="bar" width="100" height="20"/></svg>
-<script>
-  const bar = document.getElementById('bar');
-  kb.onTheme(() => bar.setAttribute('fill', getComputedStyle(document.documentElement).getPropertyValue('--bar').trim()));
-  kb.onExport(() => document.getElementById('chart').outerHTML);
-</script>
-`,
-  'no-picture.html': `<p>ไม่มีภาพ</p>
-<script>
-  kb.onExport(() => 42);
-</script>
-`,
   // Asks another site for a page and a picture, and says what came of each.
   'network.html': `<p id="out"></p>
 <script>
@@ -164,7 +151,7 @@ test.beforeAll(async () => {
       widget('rows.html', 60, ' data="data/broken.csv"'),
       widget('json.html', 60, ' data="data/broken.json"'),
     ],
-    themes: [widget('theme.html', 60), widget('noisy.html', 60), widget('paper.html', 60), widget('no-picture.html', 60)],
+    themes: [widget('theme.html', 60), widget('noisy.html', 60)],
     recover: [widget('checked.html', 60, ' data="data/state.json"')],
   };
   for (const [slug, uses] of Object.entries(notes)) {
@@ -344,21 +331,4 @@ test('a widget takes messages only from its own document in the helper\'s shape,
   const theme = page.frameLocator('iframe[title="widget theme"]');
   await expect(theme.locator('#heard')).toHaveText('ได้ข้อความปลอม');
   await expect(theme.locator('#theme')).toHaveText('light 18');
-});
-
-test('asked for its picture, a widget draws itself in the light theme for paper, and the reader keeps seeing the page\'s', async ({ page }) => {
-  await openWidgets(page, 'themes');
-  await page.getByRole('button', { name: 'เปลี่ยนเป็นโหมดมืด' }).click();
-  const fill = () => page.frameLocator('iframe[title="widget paper"]').locator('#bar').getAttribute('fill');
-  await expect.poll(fill).toBe('#77747E');
-  const picture = (title: string) => page.evaluate((title) => new Promise<unknown>((resolve) => {
-    const frame = document.querySelector<HTMLIFrameElement>(`iframe[title="${title}"]`)!;
-    addEventListener('message', (event) => event.source === frame.contentWindow && event.data?.type === 'export' && resolve(event.data.image));
-    frame.contentWindow!.postMessage({ kb: 1, type: 'export' }, '*');
-  }), title);
-
-  expect(await picture('widget paper')).toBe('<svg id="chart" viewBox="0 0 100 20"><rect id="bar" width="100" height="20" fill="#948D80"></rect></svg>');
-  expect(await fill()).toBe('#77747E');
-  expect(await picture('widget no-picture')).toBeNull();
-  await expect(page.getByRole('alert')).toContainText('kb.onExport needs a function that returns an <svg> element as text or a PNG data URL.');
 });
