@@ -190,6 +190,25 @@ describe('buildDocument', () => {
     });
   });
 
+  test('leaves out the boxes, quotes and list items that an omitted component leaves empty, with headings and lines in them, and no other', () => {
+    const chart = '```chart\n1\n```';
+    const body = [
+      `{% box title="หาย" %}\n### ในกล่อง\n\n${chart}\n{% /box %}`,
+      `> ${chart.replaceAll('\n', '\n> ')}`,
+      `- ${chart.replaceAll('\n', '\n  ')}`,
+      `- เหลือ\n- ${chart.replaceAll('\n', '\n  ')}\n-\n`,
+      `### หายพร้อมเส้น\n\n${chart}\n\n---\n\n### ต่อไป`,
+      '{% box %}\n{% /box %}',
+      '---',
+    ].join('\n\ntext\n\n');
+    expect(document(body, { omitComponents: ['chart'] }).blocks.filter((b) => b.type !== 'paragraph')).toEqual([
+      { type: 'list', ordered: false, items: [[paragraph('เหลือ')], []] },
+      { type: 'heading', level: 3, id: 'ต่อไป', text: [text('ต่อไป')] },
+      { type: 'box', tone: 'note', blocks: [] },
+      { type: 'rule' },
+    ]);
+  });
+
   test('leaves out a heading that an omitted component leaves empty, and the headings above it left empty too', () => {
     const quiz = `{% ask %}\n${question('a', 'ถาม')}\n{% /ask %}`;
     const headings = (body: string[], options?: DocumentOptions) =>

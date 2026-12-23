@@ -111,7 +111,7 @@ export interface DocumentOptions {
   omitSections?: string[];
   /**
    * The names of components, such as "quiz", left out wherever a note uses them, with their content and answers, and
-   * with each heading that is left with nothing under it.
+   * with what that leaves empty: a heading with nothing under it, a list item, a quote or a box.
    */
   omitComponents?: string[];
   omitAnswers?: boolean;
@@ -172,48 +172,48 @@ export function buildDocument(note: Note, registry: Registry, notes: LinkIndex, 
   const inlines = (nodes: KbNode[]) => inlineText(nodes, notes, note.footnotes, []);
   const answers: Answer[] = [];
   const isOmitted = (node: KbNode) => omitComponents.includes(componentOf(registry, node)?.name ?? '');
+  /** Whether an omitted component left nothing of these nodes, whose blocks these are; what the author left empty stays. */
+  const isEmptied = (nodes: KbNode[], blocks: DocBlock[]) => blocks.every(isHollow) && someNode(nodes, isOmitted);
 
-  /** The blocks of the note's body, without the headings that an omitted component leaves with nothing under them. */
-  function body(nodes: KbNode[]): DocBlock[] {
-    const parts = nodes.map((node) => ({ node, level: node.type === 'heading' ? Number(node.attributes.level) : undefined, blocks: blocks([node]) }));
+  /** The blocks of nodes one after another, such as those of a body or a box, without the headings left with nothing under them. */
+  function blocks(nodes: KbNode[]): DocBlock[] {
+    const parts = inRuns(nodes).map((run) => {
+      const [first] = run;
+      return { run, level: first.type === 'heading' ? Number(first.attributes.level) : undefined, blocks: INLINE.has(first.type) ? paragraphs(run) : block(first) };
+    });
     // From the last heading up, since a heading whose subheadings all go has nothing under it either.
     for (const [i, part] of [...parts.entries()].reverse()) {
       const { level } = part;
       if (level === undefined) continue;
       const end = parts.findIndex((next, j) => j > i && next.level !== undefined && next.level <= level);
       const under = parts.slice(i + 1, end === -1 ? undefined : end);
-      // A heading with nothing under it in the note itself stays, as the author left it.
-      if (under.every((p) => p.blocks.length === 0) && someNode(under.map((p) => p.node), isOmitted)) part.blocks = [];
+      if (isEmptied(under.flatMap((p) => p.run), under.flatMap((p) => p.blocks))) for (const p of [part, ...under]) p.blocks = [];
     }
     return parts.flatMap((part) => part.blocks);
   }
 
-  function blocks(nodes: KbNode[]): DocBlock[] {
-    const out: DocBlock[] = [];
-    // A tight list item holds its text directly, without a paragraph around it.
-    let run: KbNode[] = [];
-    for (const node of nodes) {
-      if (INLINE.has(node.type)) {
-        run.push(node);
-        continue;
-      }
-      out.push(...paragraphs(run), ...block(node));
-      run = [];
-    }
-    return [...out, ...paragraphs(run)];
+  function block(node: KbNode): DocBlock[] {
+    if (isOmitted(node)) return [];
+    const made = blocksOf(node);
+    return isEmptied(node.children, made) ? [] : made;
   }
 
-  function block(node: KbNode): DocBlock[] {
+  function blocksOf(node: KbNode): DocBlock[] {
     const a = node.attributes;
     const definition = componentOf(registry, node);
-    if (definition) return isOmitted(node) ? [] : component(definition, node);
+    if (definition) return component(definition, node);
     switch (node.type) {
       case 'paragraph':
         return paragraphs(node.children);
       case 'heading':
         return [{ type: 'heading', level: Number(a.level), id: String(a.id), text: inlines(node.children) }];
-      case 'list':
-        return [{ type: 'list', ordered: Boolean(a.ordered), items: node.children.map((item) => blocks(item.children)) }];
+      case 'list': {
+        const items = node.children.flatMap(({ children }) => {
+          const item = blocks(children);
+          return isEmptied(children, item) ? [] : [item];
+        });
+        return [{ type: 'list', ordered: Boolean(a.ordered), items }];
+      }
       case 'blockquote':
         return [{ type: 'quote', blocks: blocks(node.children) }];
       case 'hr':
@@ -289,8 +289,25 @@ export function buildDocument(note: Note, registry: Registry, notes: LinkIndex, 
   }
 
   const { summary, tags } = note.frontmatter;
-  const included = body(withoutSections(note.body.children, omitSections));
+  const included = blocks(withoutSections(note.body.children, omitSections));
   return { slug: note.slug, title: titleOf(note), summary, tags, blocks: included, answers: omitAnswers ? [] : answers };
+}
+
+/** Nodes in order, those of text next to each other as one run, since a tight list item holds its text without a paragraph around it. */
+function inRuns(nodes: KbNode[]): KbNode[][] {
+  const runs: KbNode[][] = [];
+  for (const node of nodes) {
+    const last = runs.at(-1);
+    if (last && INLINE.has(node.type) && INLINE.has(last[0].type)) last.push(node);
+    else runs.push([node]);
+  }
+  return runs;
+}
+
+/** Whether a block shows nothing of its own: a line between others, or a list, quote or box with nothing in it. */
+function isHollow(block: DocBlock): boolean {
+  if (block.type === 'list') return block.items.every((item) => item.length === 0);
+  return block.type === 'rule' || ((block.type === 'quote' || block.type === 'box') && block.blocks.length === 0);
 }
 
 /**
